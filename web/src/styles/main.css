@@ -559,19 +559,18 @@ textarea {
 .assumptions {
   display: grid;
   gap: var(--spacing-xs);
+  margin: 0;
+  padding-left: var(--spacing-lg);
+  list-style: disc;
   font-size: var(--text-body-sm);
   line-height: var(--leading-body-sm);
 }
 
 .assumptions li {
-  padding-left: var(--spacing-md);
-  position: relative;
+  display: list-item;
 }
 
-.assumptions li::before {
-  content: "—";
-  position: absolute;
-  left: 0;
+.assumptions li::marker {
   color: var(--color-ink-muted);
 }
 
