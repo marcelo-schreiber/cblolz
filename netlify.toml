@@ -1,5 +1,6 @@
 # The front-end (web/) on Netlify. The API is on Render (api/); this site calls it directly, and the
-# API allows this origin (api.cors.allowed-origins).
+# API allows this origin (api.cors.allowed-origins). Feedback on answers goes to a Cloudflare Worker
+# (feedback/), which allows this origin too (ALLOWED_ORIGINS in feedback/wrangler.jsonc).
 [build]
   base = "web"
   command = "pnpm run verify"
@@ -11,12 +12,15 @@
   PNPM_VERSION = "12.28.0"
   # Where the site sends the questions; change here (or in Netlify's UI) if the API moves.
   VITE_API_URL = "https://cblolz.onrender.com"
+  # Where "right/wrong" on an answer goes: the Cloudflare Worker in feedback/ (also in the CSP below).
+  VITE_FEEDBACK_URL = "https://cblolz-feedback.marcelorissette15.workers.dev"
 
 [[headers]]
   for = "/*"
   [headers.values]
-    # Everything the page loads is its own; it only talks to the API. Nothing inline, no frames.
-    Content-Security-Policy = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self' https://cblolz.onrender.com; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    # Everything the page loads is its own; it only talks to the API and the feedback Worker.
+    # Nothing inline, no frames.
+    Content-Security-Policy = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self' https://cblolz.onrender.com https://cblolz-feedback.marcelorissette15.workers.dev; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
     Referrer-Policy = "no-referrer"
     X-Content-Type-Options = "nosniff"
     Permissions-Policy = "camera=(), microphone=(), geolocation=(), interest-cohort=()"

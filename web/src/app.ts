@@ -4,6 +4,7 @@
  */
 import { ask, type AskError, type ServerStatus } from "./api";
 import { MAX_QUESTION_LENGTH } from "./config";
+import { renderFeedback, sendFeedback } from "./feedback";
 import { formatWait } from "./format";
 import { renderAnswer, renderError, renderLoading } from "./render";
 import { badgeFor, createServerMonitor, type ShownStatus } from "./server";
@@ -24,6 +25,8 @@ export interface AppOptions {
   refreshMs?: number;
   /** A status check slower than this means the server is waking up. */
   slowCheckMs?: number;
+  /** Where "right/wrong" on an answer goes (the feedback Worker); without it, no such buttons. */
+  feedbackUrl?: string;
 }
 
 export interface App {
@@ -218,7 +221,19 @@ export function start(root: ParentNode, options: AppOptions): App {
       stopAsking();
       if (stopped) return;
       if (outcome.ok) {
-        show(renderAnswer(question, outcome.response));
+        const view = renderAnswer(question, outcome.response);
+        if (options.feedbackUrl !== undefined) {
+          const feedbackCall = {
+            baseUrl: options.feedbackUrl,
+            ...(options.fetch ? { fetch: options.fetch } : {}),
+          };
+          view.append(
+            renderFeedback(question, outcome.response, (payload) =>
+              sendFeedback(payload, feedbackCall),
+            ),
+          );
+        }
+        show(view);
       } else {
         showError(outcome.error);
       }

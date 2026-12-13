@@ -13,12 +13,14 @@ POST /api/ask  {"question": "Quem teve mais first bloods no split 2 de 2025?"}
 The site and the answers are in Portuguese because the users are in Brazil. The code and the docs
 are in English.
 
-The repository has two parts:
+The repository has three parts:
 
 - [`api/`](api/): the backend (Java 25, Spring Boot, DuckDB), with the ingestion, the
   transformation, the evals and the Docker image that runs on Render (`https://cblolz.onrender.com`);
 - [`web/`](web/): the site (Vite + TypeScript, no framework), published on Netlify, which calls the
-  API.
+  API;
+- [`feedback/`](feedback/): a Cloudflare Worker with a D1 (SQLite) database that stores the "right
+  or wrong" visitors give an answer, as candidates for the eval dataset. Render does no work for it.
 
 ## The data
 
@@ -89,6 +91,21 @@ pnpm run verify  # Prettier, tsc, tests and the production build (what CI and Ne
 
 The look follows [`web/DESIGN.md`](web/DESIGN.md) (a getdesign.md analysis), with Inter Tight, Inter
 and JetBrains Mono (OFL license) served by the site itself.
+
+### The feedback Worker
+
+Same Node and pnpm as the site (`cd feedback && mise install`).
+
+```bash
+cd feedback
+pnpm install
+pnpm dev         # wrangler dev on localhost:8787 with a local D1; the site's dev server proxies /feedback
+pnpm run verify  # Prettier, tsc, tests (the real migrations on Node's SQLite) and wrangler's bundle
+```
+
+First deploy: `pnpm wrangler login`, `pnpm wrangler d1 create cblolz-feedback` (put the
+`database_id` it prints into `wrangler.jsonc`), then `pnpm run deploy` (applies the migrations and
+deploys). `pnpm run export` lists the latest feedback.
 
 ## Stack
 

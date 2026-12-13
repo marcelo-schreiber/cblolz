@@ -2,7 +2,7 @@
 
 cblolz is a pocket CBLOL analyst: the user asks in Portuguese ("quem teve mais first bloods no split 2 de 2025?"), an LLM generates SQL, the SQL runs on a read-only DuckDB, and the API (`POST /api/ask`) returns `{answer, items, assumptions, data}` (the SQL stays on the server).
 
-**Repository in two folders**: `api/` is the backend (Java, Maven, Dockerfile, scripts, evals, data) and deploys to Render with Root Directory `api`; `web/` is the front end (Vite + TypeScript) and deploys to Netlify (`netlify.toml` at the root, base `web`). The root only holds this file, README, LICENSE, `netlify.toml`, `docs/` (`docs/SECURITY.md`, the public summary of security and of what gets logged), `.github/` and `.claude/`. **Every backend command runs from inside `api/`** (`cd api`): the paths on this page (`scripts/`, `src/`, `data/`, `raw/`, `dist/`, `evals/`, `security/`, `.env`) are relative to it.
+**Repository in three folders**: `api/` is the backend (Java, Maven, Dockerfile, scripts, evals, data) and deploys to Render with Root Directory `api`; `web/` is the front end (Vite + TypeScript) and deploys to Netlify (`netlify.toml` at the root, base `web`); `feedback/` is the Cloudflare Worker + D1 that stores visitors' "right/wrong" on answers (deployed by hand with wrangler, see "Feedback on answers"). The root only holds this file, README, LICENSE, `netlify.toml`, `docs/` (`docs/SECURITY.md`, the public summary of security and of what gets logged), `.github/` and `.claude/`. **Every backend command runs from inside `api/`** (`cd api`): the paths on this page (`scripts/`, `src/`, `data/`, `raw/`, `dist/`, `evals/`, `security/`, `.env`) are relative to it.
 
 ## Language (user decision, 2026-12-11)
 
@@ -17,6 +17,7 @@ cblolz is a pocket CBLOL analyst: the user asks in Portuguese ("quem teve mais f
 - Spring Boot 3.5.16, Spring AI 1.1.8 (only `spring-ai-openai`, no starter: the app builds the client and starts without a key), duckdb_jdbc 2.0.1.0.
 - **Pinned above what the BOM manages, for Trivy's fixable HIGH/CRITICAL findings** (2026-12-11): `tomcat.version` 10.1.63 and `jackson-bom.version` 2.21.9 in the pom (remove each once Spring Boot's own is at least that), and `libc6 libc-bin locales` named in the final stage's `apt-get install` of the `Dockerfile` (a no-op once the pinned base image has the glibc fix). Spring Framework 6.2.19 is the last 6.2: its three findings (CVE-2026-47884, 47890, 47892) are fixed only in 7.x, do not apply (no views, SSE or WebFlux endpoints) and are in `api/.trivyignore` with the reason.
 - Deploy: Render (Docker, 512 MB RAM, 0.1 CPU on the free plan): the app has to be light.
+- Feedback Worker (`feedback/`): same Node and pnpm (`feedback/.tool-versions`, `packageManager`), wrangler 4.168.0 (pulls workerd and esbuild, allowed to run install scripts in `feedback/pnpm-workspace.yaml`), TypeScript 7.0.2 (strict), Vitest 5.1.2, Prettier 3.10.2, `@types/node` 26.6.10, compatibility date 2026-11-24. No runtime dependencies: the bundle is only `src/` (~9 KB). `ws` is overridden to 8.23.0 in `feedback/pnpm-workspace.yaml` for a fixable HIGH (GHSA-37g9-w4hg-h9qr, in wrangler's local dev server; remove once wrangler's miniflare depends on ≥ 8.23.0).
 - Front end: Node 26.15.0 LTS and pnpm 12.28.0 (`packageManager` in `package.json`; CI uses `pnpm/action-setup` and the Node from `.tool-versions`; Netlify, `NODE_VERSION` and `PNPM_VERSION` in `netlify.toml`), Vite 8.4.2, TypeScript 7.0.2 (strict), Vitest 5.1.2 + happy-dom 21.0.4, Prettier 3.10.2, `@fontsource-variable` 5.3.1 fonts (Inter Tight, Inter, JetBrains Mono). No framework: plain DOM, ~12 KB of JS. pnpm only (no `package-lock.json`).
 
 ## Local environment (user decision, 2026-12-11)
@@ -50,6 +51,13 @@ Front end (from inside `web/`, after `pnpm install`):
 - `pnpm run verify`: Prettier (`--check`), `tsc --noEmit`, Vitest and the production build (`dist/`). What CI (job `web`) and Netlify run.
 - `pnpm run format`: formats with Prettier.
 
+Feedback Worker (from inside `feedback/`, after `pnpm install`):
+
+- `pnpm dev`: applies the migrations to a local D1 and runs `wrangler dev` on `localhost:8787` (no Cloudflare login needed). `pnpm dev` in `web/` proxies `/feedback` there (`CBLOLZ_DEV_FEEDBACK` changes the address), stripping `Origin` like the `/api` proxy.
+- `pnpm run verify`: Prettier, `tsc --noEmit`, Vitest (the real `migrations/` on Node's built-in SQLite, `test/fakes.ts`) and `wrangler deploy --dry-run` (the bundle, no account). What CI (job `feedback`) runs.
+- `pnpm run deploy`: applies `migrations/` to the remote D1 and deploys (needs `pnpm wrangler login` once).
+- `pnpm run export`: the latest 200 feedback rows as JSON. Anything else: `pnpm wrangler d1 execute cblolz-feedback --remote --command "..."`.
+
 ## Conventions
 
 - **Commits**: English, Conventional Commits (`feat:`, `fix:`, `chore:`, `test:`...), ending with Claude's `Co-Authored-By` line.
@@ -67,6 +75,7 @@ Backend in `./mvnw verify`, front end in `pnpm run verify`, except gitleaks, the
 - Spotless (google-java-format); compilation with `-Xlint:all -Xlint:-processing -Werror`; unit and integration tests; line coverage ≥ `coverage.minLines` (default 0.70, JaCoCo, excluding `CblolzApplication`); enforcer; COMMENT on every table, view and column (`SchemaCommentsTest`). Mockito runs as a static `-javaagent` (`test.argLine` in the pom).
 - CI: gitleaks over the whole history (job `secrets`); Trivy on the image and on `pnpm-lock.yaml` (job `docker`; binary pinned by SHA-256 like gitleaks, because the action's tags were hijacked in 2026; fails on fixable `HIGH`/`CRITICAL`; what does not apply goes into `api/.trivyignore` with the reason and date); the Docker image and `scripts/docker-check.sh` (job `docker`, with the raw data of Release `DATA_TAG` downloaded through `gh`); weekly Dependabot (Maven, Docker, pnpm, Actions); minimum eval accuracy with a real LLM (workflow `Evals`).
 - Front end (job `web`): Prettier, strict `tsc` (`noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`), Vitest and the build.
+- Feedback Worker (job `feedback`): Prettier, strict `tsc`, Vitest and wrangler's dry-run bundle; Trivy also scans `feedback/pnpm-lock.yaml` (job `docker`).
 
 ## Workflow
 
@@ -228,6 +237,15 @@ In tests, `QueryEngine` over `TestDatabase.fixture()` runs the SQL for real with
 - Besides `/api/ask` and `/api/status`, only `/actuator/health`, without the `/actuator` index (RT-013). `/error` answers in the `{error, message}` format (`ApiErrorController`, RT-012); called directly, it is 404 `NOT_FOUND`.
 - **CORS** (`ApiCors`, `CorsProperties`): a servlet filter on `/api/*`, before all others, so every API response (413, 404 and 405 included) carries the headers. Only the origins in `api.cors.allowed-origins` (`API_CORS_ORIGINS`, comma-separated; default `https://cblolz.netlify.app`; with a custom domain, add it on Render: `API_CORS_ORIGINS=https://cblolz.netlify.app,https://cblolz.com`), each exact (`https://host` or `http://localhost:port`; `*`, a path or public `http` stop the app from starting). GET and POST, only the `Content-Type` header, no credentials, `Retry-After` exposed, preflight cached 1 h. Another origin (Netlify deploy previews included) gets 403 `ORIGIN_NOT_ALLOWED` before the controllers: another site cannot spend the daily cap through its visitors' browsers. Without `Origin` (curl, same origin), passes.
 
+## Feedback on answers (`feedback/`, roadmap 13.4)
+
+- **Where** (user decision, 2026-12-12): a Cloudflare Worker (`cblolz-feedback`, `https://cblolz-feedback.marcelorissette15.workers.dev`) writing to D1 (SQLite, `cblolz-feedback`). The browser posts straight to it, so Render does no work and the API stays without a writable database. Free plan: 100k requests and 100k row writes per day, 5 GB; past a daily D1 limit only feedback fails until midnight UTC (nothing else goes down). Netlify Functions were rejected: on Netlify's credit plan, running out of credits pauses the whole site.
+- **What the site sends** (`web/src/feedback.ts`, `renderFeedback` under every 200 answer, none under errors): `verdict` (`right`/`wrong`), `comment` (only after "Errada", optional, ≤ 500), `question`, and the answer as shown (`answer`, `items`, `assumptions`, `notes`, `data`; `data` becomes null if the body would pass 30 KB). Never the SQL (the site never has it): rerun the question with the `ask` command to see it. One verdict per answer; a failed send can be retried.
+- **What the Worker enforces** (`feedback/src/`): exact origins in `ALLOWED_ORIGINS` (no `Origin` passes, like the API); POST only; the rate limiting binding, 5/min per IPv4 or IPv6 /64 (`clientKey`, per Cloudflare location, approximate); `application/json`, ≤ 32 KB, valid UTF-8; a fixed shape (`parseFeedback`: strict types, generous lengths, unknown fields dropped, never coerced); no control characters (other than tab and line breaks) or bidi overrides anywhere, because the rows are read in a terminal; `DAILY_LIMIT` (500) rows per UTC day across everyone, counted in `feedback_days` in the same transaction as the insert (bounds what many IPs can fill). Errors in the API's `{error, message}` shape (`RATE_LIMITED`, `DAILY_LIMIT` with `Retry-After`, `INVALID_REQUEST`, `PAYLOAD_TOO_LARGE`, `ORIGIN_NOT_ALLOWED`, `UNAVAILABLE`, `INTERNAL`). Stores no IP or user agent; logs only the kind of a failure. Workers observability is off (it would log request metadata).
+- **Schema** in `feedback/migrations/` (applied by `pnpm run deploy`; a new column is a new numbered file, never an edit of an applied one).
+- **From feedback to evals**: rows are candidates, never truth. A good one becomes a `test` item in `evals/dataset.yaml` with a hand-written `reference_sql` and `verified: false` until the user checks it; the prompt is never tuned on them (same rule as `test`). Delete rows once reviewed.
+- **Not done**: proving a feedback came from a real answer (an HMAC token from the API, checked by the Worker) and Turnstile. Add only if spam shows up.
+
 ## LLM provider: EmpirioLabs AI
 
 The full docs are in `EMPIRO-LABS-DOCS.md`, local and outside git: pasted by the user and **must not be committed**.
@@ -259,7 +277,8 @@ Three agents (user request, 2026-12-10), which can run at the same time (each wi
 - **Checked on Render** (2026-12-10): the client IP from `x-forwarded-for-last` is the real one; forged `X-Forwarded-For` values do not dodge the limit. When repeating the test, run everything within a few seconds (the per-minute limit refills 1 question every 12 s), otherwise a 200 proves nothing.
 - **Repository privacy**: the image's `ADD` of the raw data needs a public Release; with a private repository, Render cannot build the image (alternative: build in GitHub Actions and push to a registry Render pulls from).
 - **Render with Root Directory `api`**: the Dockerfile and build context are `api/`'s, and only changes in `api/` trigger an automatic deploy.
-- **Netlify** (`netlify.toml` at the root, free; user decision, 2026-12-10): base `web`, runs `pnpm run verify` (the same gates as CI) and publishes `web/dist`. `VITE_API_URL` tells the site where to send questions (`https://cblolz.onrender.com`). Headers: strict CSP (only the site's files; `connect-src` only itself and the API), `Referrer-Policy: no-referrer`, `nosniff`, no frames, immutable cache on `/assets/*`. If the API moves, change `VITE_API_URL` **and** the CSP.
+- **Netlify** (`netlify.toml` at the root, free; user decision, 2026-12-10): base `web`, runs `pnpm run verify` (the same gates as CI) and publishes `web/dist`. `VITE_API_URL` tells the site where to send questions (`https://cblolz.onrender.com`). Headers: strict CSP (only the site's files; `connect-src` only itself and the API), `Referrer-Policy: no-referrer`, `nosniff`, no frames, immutable cache on `/assets/*`. If the API moves, change `VITE_API_URL` **and** the CSP; the same for the feedback Worker and `VITE_FEEDBACK_URL`.
+- **Cloudflare (feedback Worker)**: deployed by hand from `feedback/` with `pnpm run deploy` (not from CI: no Cloudflare token in GitHub). First time: `pnpm wrangler login`, `pnpm wrangler d1 create cblolz-feedback` and its `database_id` into `feedback/wrangler.jsonc` (an id, not a secret). With a custom domain on the site, add its origin to `ALLOWED_ORIGINS` in `wrangler.jsonc` and redeploy.
 - **Plan: free for now** (user decision, 2026-12-10); the US$ 7/month plan (512 MB, 0.5 CPU, does not sleep) once the site is live and in use.
 
 ## Roadmap
@@ -269,7 +288,7 @@ Three agents (user request, 2026-12-10), which can run at the same time (each wi
     - 13.1 ✅ Stack and hosting: static site on Netlify (takes load off Render's 0.1 CPU); Vite + TypeScript, no framework; repository split into `api/` + `web/`; self-hosted fonts; CORS only for `cblolz.netlify.app` (and `cblolz.com` later, through the variable).
     - 13.2 ✅ Question and answer screen: text, data table, collapsible assumptions, 3 example questions, `?q=` link (fills the box, never asks on its own: each question spends the cap). One page with little text.
     - 13.3 ✅ Waiting and errors: `GET /api/status` in the corner (`Conectando`, `Pronto`, `Acordando`, `Sem conexão`, `Indisponível`). The first call goes out as soon as the page opens and already wakes Render while the person types; with the tab visible, the site checks again every 60 s and on returning to the tab (a hidden tab does not keep the server awake), and a `Pronto` older than 60 s is rechecked before asking. A slow check (over 3 s) or one that fails while the site still retries (Render's proxy answers without CORS while waking) shows as `Acordando`; `Sem conexão` only when the site gives up (3 min); a question with the server asleep waits for it to wake (up to 2 min); with the worker `unavailable`, it goes anyway (the question makes it retry); 429/503 disable the button for `Retry-After`; 504 and network errors have their own message; credits (CC BY-SA 3.0 and Riot's notice) in the footer.
-    - 13.4 (Optional, not done) Right/wrong feedback on the answer, as eval item candidates: needs somewhere to store it (the app has no writable database).
+    - 13.4 ✅ Right/wrong feedback on the answer, as eval item candidates: Cloudflare Worker + D1 (`feedback/`), off Render (see "Feedback on answers").
 14. Every CBLOL (see "Data scope")
     - 14.1 Survey on Leaguepedia: CBLOL tournaments per year, Riot JSON and timeline coverage, draft and role format; decide what to do with games without JSON or timeline.
     - 14.2 Untie the code from 2025 and LTA South: `raw/` path, Release tag, ingestion queries, `transform.organizations`, `transform.stages`, COMMENTs and prompt rules.

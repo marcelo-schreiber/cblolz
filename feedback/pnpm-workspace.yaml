@@ -1,0 +1,9 @@
+# pnpm runs no install scripts unless listed: these two set up the local Workers runtime for wrangler.
+allowBuilds:
+  esbuild: true
+  workerd: true
+
+# Above what wrangler 4.168.0's miniflare pins, for a fixable HIGH (GHSA-37g9-w4hg-h9qr, local dev
+# server only; 2026-12-12). Remove once wrangler's miniflare depends on ws 8.23.0 or later.
+overrides:
+  ws: 8.23.0
