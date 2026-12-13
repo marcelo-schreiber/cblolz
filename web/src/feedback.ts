@@ -129,7 +129,9 @@ export function renderFeedback(
     for (const button of [right, wrong, submit]) button.disabled = true;
     comment.disabled = true;
     status.textContent = "Enviando…";
-    const ok = await send(feedbackPayload(question, response, verdict, comment.value));
+    const ok = await send(
+      feedbackPayload(question, response, verdict, verdict === "wrong" ? comment.value : ""),
+    );
     sending = false;
     if (ok) {
       choices.hidden = true;

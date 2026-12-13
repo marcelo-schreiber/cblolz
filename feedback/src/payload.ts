@@ -47,9 +47,11 @@ const MAX = {
 
 /**
  * C0 controls other than tab, line feed and carriage return; DEL and C1 controls (terminal escape
- * sequences); and the bidirectional overrides and isolates that reorder what a terminal shows.
+ * sequences); the bidirectional marks, overrides and isolates that reorder what a terminal shows;
+ * and the Unicode line and paragraph separators.
  */
-const FORBIDDEN = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f‪-‮⁦-⁩]/;
+const FORBIDDEN =
+  /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069]/;
 
 function text(value: unknown, max: number, allowEmpty = true): value is string {
   return (
