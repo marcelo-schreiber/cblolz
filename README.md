@@ -58,8 +58,8 @@ scripts/fetch-data.sh data-lta-south-2025-v2   # downloads, checks the SHA-256, 
 
 ## Running
 
-Requirements: Java 25 (the exact version is in `api/.tool-versions`, for asdf). For the data
-scripts: `bash`, `curl` and `zstd`. Backend commands run from inside `api/`.
+Requirements: Java 25 (the exact version is in `api/.tool-versions`; with [mise](https://mise.jdx.dev),
+`cd api && mise install`). For the data scripts: `bash`, `curl` and `zstd`. Backend commands run from inside `api/`.
 
 ```bash
 cd api
@@ -76,7 +76,9 @@ rate limit).
 
 ### The site
 
-Requirements: Node 26 and pnpm (versions in `web/.tool-versions` and `package.json`).
+Requirements: Node 26 and pnpm (versions in `web/.tool-versions` and `package.json`). With
+[mise](https://mise.jdx.dev): `cd web && mise install`, then `mise use -g pnpm@12.28.0` (Node 26 does
+not ship Corepack, and `.tool-versions` does not pin pnpm).
 
 ```bash
 cd web

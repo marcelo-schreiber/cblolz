@@ -12,12 +12,18 @@ cblolz is a pocket CBLOL analyst: the user asks in Portuguese ("quem teve mais f
 
 ## Stack (pinned versions)
 
-- **Always the latest LTS** of Java and Node (user request, 2026-12-10), pinned by asdf in `api/.tool-versions` and `web/.tool-versions`. When a new LTS comes out, change it everywhere listed below.
-- Java 25 LTS (Temurin 25.0.5+8 in asdf; `--release 25` and enforcer `[25,)` in the pom; CI on Temurin 25; images `eclipse-temurin:25-jdk-noble` and `25-jre-noble` pinned by digest in the `Dockerfile`), Maven Wrapper 3.3.4 → Maven 3.10.2 (SHA-256 pinned).
+- **Always the latest LTS** of Java and Node (user request, 2026-12-10), pinned in `api/.tool-versions` and `web/.tool-versions` (the user's machine runs mise, which reads these files; see "Local environment"). When a new LTS comes out, change it everywhere listed below.
+- Java 25 LTS (Temurin 25.0.5+8 in `.tool-versions`; `--release 25` and enforcer `[25,)` in the pom; CI on Temurin 25; images `eclipse-temurin:25-jdk-noble` and `25-jre-noble` pinned by digest in the `Dockerfile`), Maven Wrapper 3.3.4 → Maven 3.10.2 (SHA-256 pinned).
 - Spring Boot 3.5.16, Spring AI 1.1.8 (only `spring-ai-openai`, no starter: the app builds the client and starts without a key), duckdb_jdbc 2.0.1.0.
 - **Pinned above what the BOM manages, for Trivy's fixable HIGH/CRITICAL findings** (2026-12-11): `tomcat.version` 10.1.63 and `jackson-bom.version` 2.21.9 in the pom (remove each once Spring Boot's own is at least that), and `libc6 libc-bin locales` named in the final stage's `apt-get install` of the `Dockerfile` (a no-op once the pinned base image has the glibc fix). Spring Framework 6.2.19 is the last 6.2: its three findings (CVE-2026-47884, 47890, 47892) are fixed only in 7.x, do not apply (no views, SSE or WebFlux endpoints) and are in `api/.trivyignore` with the reason.
 - Deploy: Render (Docker, 512 MB RAM, 0.1 CPU on the free plan): the app has to be light.
 - Front end: Node 26.15.0 LTS and pnpm 12.28.0 (`packageManager` in `package.json`; CI uses `pnpm/action-setup` and the Node from `.tool-versions`; Netlify, `NODE_VERSION` and `PNPM_VERSION` in `netlify.toml`), Vite 8.4.2, TypeScript 7.0.2 (strict), Vitest 5.1.2 + happy-dom 21.0.4, Prettier 3.10.2, `@fontsource-variable` 5.3.1 fonts (Inter Tight, Inter, JetBrains Mono). No framework: plain DOM, ~12 KB of JS. pnpm only (no `package-lock.json`).
+
+## Local environment (user decision, 2026-12-11)
+
+- The desktop runs **CachyOS (Arch-based) with mise**, no asdf. mise reads the `.tool-versions` files as they are (`java temurin-25.0.5+8.0.LTS`, `nodejs 26.15.0`), so they stay the single pin for CI (`actions/setup-node` reads `web/.tool-versions`), asdf and mise: do not replace them with `mise.toml`. `cd api && mise install` and `cd web && mise install` fetch the toolchains.
+- pnpm is not in `.tool-versions` (its pin is `packageManager` in `web/package.json` and `PNPM_VERSION` in `netlify.toml`) and Node 26 has no Corepack: install it with `mise use -g pnpm@<version of packageManager>`.
+- Never suggest `apt`, `apt-get` or `brew` for the local machine; system packages are `pacman` (`zstd`, `curl`, `docker`, `gh`...). `apt-get` stays correct inside the `Dockerfile` (Debian/Ubuntu base images) and the CI runners.
 
 ## Commands
 

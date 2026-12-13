@@ -104,7 +104,7 @@ jobs:
         with:
           package_json_file: web/package.json
 
-      # Node's version comes from web/.tool-versions (asdf), the same as locally.
+      # Node's version comes from web/.tool-versions (read by mise or asdf), the same as locally.
       - uses: actions/setup-node@v7
         with:
           node-version-file: web/.tool-versions
