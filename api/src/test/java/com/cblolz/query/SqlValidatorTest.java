@@ -391,6 +391,17 @@ class SqlValidatorTest {
           .append(" AS \"Verso número %d do poema\"".formatted(i));
     }
     assertThat(feedback(sql.toString())).contains("somam mais de 200");
+    // Every other way of naming a header counts too.
+    String verse = "Um verso com mais de quarenta caracteres, sim";
+    for (String named :
+        new String[] {
+          "SELECT * FROM (SELECT 1) AS t(\"%s\")",
+          "WITH t(\"%s\") AS (SELECT 1) SELECT * FROM t",
+          "SELECT * RENAME (name AS \"%s\") FROM teams",
+          "SELECT list_filter([1], lambda \"%s\" : true)",
+        }) {
+      assertThat(feedback(named.formatted(verse))).as(named).contains("no máximo 40");
+    }
   }
 
   /** RT-019: list_aggregate runs an aggregate named by a string the allowlist never sees. */

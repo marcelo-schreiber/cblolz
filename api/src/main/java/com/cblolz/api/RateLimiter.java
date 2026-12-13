@@ -56,6 +56,9 @@ final class RateLimiter {
     LocalDate spendDay;
     BigDecimal spentUsd = BigDecimal.ZERO;
 
+    /** The day {@link #shareFor} last refused this client: forgetting it would reset its share. */
+    LocalDate refusedDay;
+
     Client(Bucket questions) {
       this.questions = questions;
     }
@@ -135,6 +138,7 @@ final class RateLimiter {
       roll(client, today);
       BigDecimal left = limits.perIpDailyUsd().subtract(client.spentUsd);
       if (left.compareTo(worstUsd) < 0) {
+        client.refusedDay = today;
         throw new RateLimitedException(new Refusal(Reason.SPENT, untilTomorrow()));
       }
       return left;
@@ -214,7 +218,10 @@ final class RateLimiter {
 
   /** Whether forgetting this client would lift something that holds it back. */
   private boolean heldBack(String ip, Client client, long now, LocalDate today) {
-    return now < client.blockedUntilNanos || outOfShare(client, today) || inFlight.contains(ip);
+    return now < client.blockedUntilNanos
+        || outOfShare(client, today)
+        || today.equals(client.refusedDay)
+        || inFlight.contains(ip);
   }
 
   private Client client(String ip, long now, LocalDate today) {

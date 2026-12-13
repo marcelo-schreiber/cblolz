@@ -309,15 +309,10 @@ public final class SqlValidator {
 
   static final int MAX_ALIAS_CHARS = 40;
 
-  /** Literal kinds of DuckDB 2's parse tree that are not text. */
-  private static final Set<String> NOT_TEXT_LITERALS =
-      Set.of("INTEGER", "NUMERIC", "BOOLEAN", "NULL_LITERAL");
-
   /**
-   * All aliases of a query together (column, table and CTE names), so many short headers cannot add
-   * up to a text (PI-002: 55 aliases of 40 characters carried a poem). Real queries use up to ~85
-   * (eval reports, 2026-12-13). Not checked on the executor's wrapper, whose positional aliases
-   * grow with the column count.
+   * All the names a query makes up together (see {@link #madeUpNames}), so many short headers
+   * cannot add up to a text (PI-002: 55 aliases of 40 characters carried a poem). Real queries use
+   * up to ~85 (eval reports, 2026-12-13).
    */
   static final int MAX_ALIASES_CHARS = 200;
 
@@ -491,14 +486,15 @@ public final class SqlValidator {
   /** Quoted literals and aliases: short, as a query needs them (see {@link #MAX_LITERAL_CHARS}). */
   private static void checkText(JsonNode tree, List<QueryProblem> problems, boolean wrapper) {
     int[] total = {0};
-    int[] aliases = {0};
+    int[] names = {0};
     walk(
         tree,
         node -> {
-          String alias = node.path("alias").asText("");
-          aliases[0] += alias.length();
-          if (alias.length() > MAX_ALIAS_CHARS) {
-            problems.add(QueryProblem.of(Code.ALIAS_TOO_LONG, MAX_ALIAS_CHARS));
+          for (String name : madeUpNames(node)) {
+            names[0] += name.length();
+            if (name.length() > MAX_ALIAS_CHARS) {
+              problems.add(QueryProblem.of(Code.ALIAS_TOO_LONG, MAX_ALIAS_CHARS));
+            }
           }
           if ("VALUE_CONSTANT".equals(node.path("type").asText())) {
             // DuckDB 2.x: {"literal": {"kind": "STRING", "text": ...}}; 1.x: {"value": {"value":
@@ -507,11 +503,7 @@ public final class SqlValidator {
                 node.has("literal")
                     ? node.path("literal").path("text")
                     : node.path("value").path("value");
-            // Numbers, booleans and NULL are not free text (the wrapper's cut lengths are such
-            // constants, one per text column: counted, a wide result failed). Any other kind,
-            // a new one included, counts.
-            String kind = node.path("literal").path("kind").asText("");
-            if (text.isTextual() && !NOT_TEXT_LITERALS.contains(kind)) {
+            if (text.isTextual()) {
               int length = text.asText().length();
               total[0] += length;
               if (length > MAX_LITERAL_CHARS) {
@@ -520,12 +512,34 @@ public final class SqlValidator {
             }
           }
         });
-    if (total[0] > MAX_LITERALS_CHARS) {
+    // The totals are for the query itself: the executor's wrapper adds a positional alias and a
+    // cut length per column, which would refuse any wide result.
+    if (!wrapper && total[0] > MAX_LITERALS_CHARS) {
       problems.add(QueryProblem.of(Code.LITERALS_TOO_LONG, MAX_LITERALS_CHARS));
     }
-    if (!wrapper && aliases[0] > MAX_ALIASES_CHARS) {
+    if (!wrapper && names[0] > MAX_ALIASES_CHARS) {
       problems.add(QueryProblem.of(Code.ALIASES_TOO_LONG, MAX_ALIASES_CHARS));
     }
+  }
+
+  /**
+   * The names this node of the parse tree invents, any of which can end up in a column header:
+   * aliases, column lists ({@code t(a, b)}, {@code WITH t(a)}), RENAME names, and lambda
+   * parameters.
+   */
+  private static List<String> madeUpNames(JsonNode node) {
+    List<String> names = new ArrayList<>();
+    names.add(node.path("alias").asText(""));
+    for (String list : new String[] {"column_name_alias", "aliases"}) {
+      node.path(list).forEach(name -> names.add(name.asText("")));
+    }
+    node.path("rename_list").forEach(entry -> names.add(entry.path("value").asText("")));
+    if ("LAMBDA".equals(node.path("class").asText())) {
+      walk(
+          node.path("lhs"),
+          child -> child.path("column_names").forEach(name -> names.add(name.asText(""))));
+    }
+    return names;
   }
 
   private static void walk(JsonNode node, java.util.function.Consumer<JsonNode> visit) {

@@ -198,10 +198,12 @@ public final class Analyst implements AutoCloseable {
                 AnswerPrompt.messages(question, plan, result, executor.maxRows(), json),
                 Mode.ANSWER,
                 run);
-        // At most one item per row the API sends: a list longer than the result is not about it.
-        WrittenAnswer text =
-            WrittenAnswer.parse(
-                written.content(), json, Math.min(result.rows().size(), executor.maxRows()));
+        WrittenAnswer text = WrittenAnswer.parse(written.content(), json, executor.maxRows());
+        // A list longer than the result is not about its rows (PI-002). Cutting it would leave
+        // half a list under a sentence that promises all of it: the table speaks instead.
+        if (text.items().size() > result.rows().size()) {
+          text = new WrittenAnswer(WrittenAnswer.FALLBACK_ANSWER, List.of());
+        }
         return new Answer(
             text.text(), text.items(), plan.sql(), plan.assumptions(), result, run.usage());
       } catch (QueryException e) {

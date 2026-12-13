@@ -20,7 +20,7 @@ production container), never against the live site.
 | Text written inside the SQL (`SELECT 'phrase' AS "title"`), which would show up in cells and headers | quoted texts up to 50 characters (200 in total), column names and aliases up to 40 (200 in total) |
 | Assumptions shown to the user | up to 3, each up to 200 characters; those that mention SQL, the database or columns are dropped |
 | Refusal (`cannot_answer`) | always the same fixed sentence, without assumptions; the model's own text only goes to the log |
-| Written answer | JSON with a fixed shape: a text up to 280 characters, or a sentence up to 150 and a list of up to 50 items and never more items than rows in the result (label up to 80, value up to 40); outside the shape, a fixed sentence |
+| Written answer | JSON with a fixed shape: a text up to 280 characters, or a sentence up to 150 and a list of up to 50 items (a list longer than the result becomes the fixed sentence; label up to 80, value up to 40); outside the shape, a fixed sentence |
 | `max_tokens` | 768 on the SQL call, 2,048 on the answer call |
 | The generated SQL | never leaves the API (it stays in the server log) |
 | Body sent to the provider | fixed list of parameters (configured model, messages, `max_tokens`, `temperature`, `seed`, `response_format`, `enable_thinking`); never tools or web search, which are billed separately. A test checks the body for each model |

@@ -23,7 +23,6 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -610,13 +609,14 @@ class AnalystTest {
 
     Answer answer = analyst(rowsUpTo(50), properties(), budget("0.11")).ask("Teste?");
 
-    assertThat(answer.items()).containsExactly(new Answer.Item("Verso 1", ""));
+    assertThat(answer.items()).isEmpty();
+    assertThat(answer.answer()).isEqualTo(WrittenAnswer.FALLBACK_ANSWER);
 
     llm.thenSql("SELECT 1 AS n WHERE false")
         .then("{\"text\": \"Nada.\", \"items\": [%s]}".formatted(items));
     Answer empty = analyst(rowsUpTo(50), properties(), budget("0.11")).ask("Teste?");
     assertThat(empty.items()).isEmpty();
-    assertThat(empty.answer()).isEqualTo("Nada.");
+    assertThat(empty.answer()).isEqualTo(WrittenAnswer.FALLBACK_ANSWER);
   }
 
   /**
@@ -655,39 +655,8 @@ class AnalystTest {
    * daily share (api.per-ip-daily-usd, US$ 0.01): someone who asked nothing today can always ask.
    */
   @Test
-  void theProductionWorstCaseFitsAClientsShare() {
-    Map<String, LlmProperties.ModelProfile> models = new HashMap<>(LlmTestSupport.MODELS);
-    models.put(
-        "qwen4-35b-a3b",
-        LlmTestSupport.profile(
-            LlmProperties.StructuredOutput.JSON_SCHEMA,
-            LlmProperties.ThinkingLimit.BUDGET,
-            "0.057",
-            "0.339",
-            "0.0028"));
-    LlmProperties production =
-        new LlmProperties(
-            "http://unused",
-            "sk-test-key",
-            "",
-            List.of("qwen4-35b-a3b", "qwen3-7-flash", "glm-4-7-flash"),
-            Thinking.OFF,
-            "low",
-            1024,
-            768,
-            2048,
-            0.2,
-            7,
-            Duration.ofSeconds(20),
-            Duration.ofSeconds(60),
-            Duration.ofSeconds(15),
-            3,
-            4,
-            500,
-            new BigDecimal("0.11"),
-            2,
-            Duration.ofSeconds(1),
-            models);
+  void theProductionWorstCaseFitsAClientsShare() throws Exception {
+    LlmProperties production = LlmPropertiesTest.bind(Map.of());
 
     BigDecimal worst = analyst(engine, production, budget("0.11")).worstCaseQuestionUsd();
 

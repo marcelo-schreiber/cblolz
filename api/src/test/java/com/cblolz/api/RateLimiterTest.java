@@ -1,6 +1,7 @@
 package com.cblolz.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.cblolz.api.ApiProperties.ClientIpSource;
 import com.cblolz.api.RateLimiter.Reason;
@@ -210,18 +211,25 @@ class RateLimiterTest {
   /** Flooding the table with new addresses must not erase a penalty (finding: LRU eviction). */
   @Test
   void aClientInBackoffOrOutOfItsShareIsNotForgottenForNewcomers() {
-    RateLimiter limiter = limiter(60, 600, 3);
+    RateLimiter limiter = limiter(60, 600, 4);
     assertThat(limiter.start("heavy")).isNull();
     limiter.finish("heavy", 1, BigDecimal.ZERO);
     assertThat(limiter.start("spender")).isNull();
     limiter.finish("spender", 0, new BigDecimal("0.01"));
+    // Refused because the rest of its share does not cover a question (PI-001).
+    assertThat(limiter.start("short")).isNull();
+    limiter.finish("short", 0, new BigDecimal("0.008"));
+    assertThatThrownBy(() -> limiter.shareFor("short", new BigDecimal("0.004")))
+        .isInstanceOf(RateLimitedException.class);
     for (int i = 0; i < 50; i++) {
       ask(limiter, "flood-" + i, 0);
     }
 
-    assertThat(limiter.trackedIps()).isEqualTo(3);
+    assertThat(limiter.trackedIps()).isEqualTo(4);
     assertThat(limiter.start("heavy").reason()).isEqualTo(Reason.BACKOFF);
     assertThat(limiter.start("spender").reason()).isEqualTo(Reason.SPENT);
+    assertThatThrownBy(() -> limiter.shareFor("short", new BigDecimal("0.004")))
+        .isInstanceOf(RateLimitedException.class);
   }
 
   @Test
