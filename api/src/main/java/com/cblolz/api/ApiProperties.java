@@ -25,6 +25,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param maxConcurrentQuestions questions answered at the same time, from everyone together (each
  *     holds LLM calls and SQL; Render's free plan has 0.1 CPU)
  * @param questionWait how long a question waits for a free slot before a 503 BUSY
+ * @param probePerMinute requests per client per minute to {@code /api/status} and {@code
+ *     /actuator/health} (cheap, but not unlimited: BB-001)
  */
 @ConfigurationProperties(prefix = "api")
 public record ApiProperties(
@@ -38,7 +40,8 @@ public record ApiProperties(
     int heavyPerMinute,
     int maxBodyBytes,
     int maxConcurrentQuestions,
-    Duration questionWait) {
+    Duration questionWait,
+    int probePerMinute) {
 
   public ApiProperties {
     Objects.requireNonNull(clientIp, "api.client-ip");
@@ -61,6 +64,7 @@ public record ApiProperties(
         || heavyPerMinute < 1
         || maxBodyBytes < 64
         || maxConcurrentQuestions < 1
+        || probePerMinute < 1
         || questionWait.isNegative()) {
       throw new IllegalArgumentException("api.* limits must be positive (per-hour >= per-minute)");
     }

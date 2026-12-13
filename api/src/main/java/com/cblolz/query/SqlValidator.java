@@ -280,8 +280,6 @@ public final class SqlValidator {
           "list_apply",
           "list_filter",
           "array_filter",
-          "list_aggregate",
-          "list_aggr",
           "list_sum",
           "list_min",
           "list_max",
@@ -310,6 +308,18 @@ public final class SqlValidator {
   static final int MAX_LITERALS_CHARS = 200;
 
   static final int MAX_ALIAS_CHARS = 40;
+
+  /** Literal kinds of DuckDB 2's parse tree that are not text. */
+  private static final Set<String> NOT_TEXT_LITERALS =
+      Set.of("INTEGER", "NUMERIC", "BOOLEAN", "NULL_LITERAL");
+
+  /**
+   * All aliases of a query together (column, table and CTE names), so many short headers cannot add
+   * up to a text (PI-002: 55 aliases of 40 characters carried a poem). Real queries use up to ~85
+   * (eval reports, 2026-12-13). Not checked on the executor's wrapper, whose positional aliases
+   * grow with the column count.
+   */
+  static final int MAX_ALIASES_CHARS = 200;
 
   /** Levels the executor's wrapper adds around a validated query (subquery and per-type cuts). */
   static final int WRAPPER_DEPTH = 16;
@@ -353,20 +363,21 @@ public final class SqlValidator {
    * @throws QueryRejectedException with a reason the LLM can act on
    */
   String validate(Connection connection, String sql, Set<String> tables) throws SQLException {
-    return validate(connection, sql, tables, queryJson);
+    return validate(connection, sql, tables, queryJson, false);
   }
 
   /** Validates the executor's wrapper around an already validated query: a little deeper. */
   String validateWrapped(Connection connection, String sql, Set<String> tables)
       throws SQLException {
-    return validate(connection, sql, tables, wrappedJson);
+    return validate(connection, sql, tables, wrappedJson, true);
   }
 
   int maxDepth() {
     return maxDepth;
   }
 
-  private String validate(Connection connection, String sql, Set<String> tables, ObjectMapper json)
+  private String validate(
+      Connection connection, String sql, Set<String> tables, ObjectMapper json, boolean wrapper)
       throws SQLException {
     checkLength(sql, maxSqlLength);
     String serialized = scalar(connection, "SELECT json_serialize_sql(?)::VARCHAR", sql);
@@ -409,7 +420,7 @@ public final class SqlValidator {
     collectCteNames(tree, cteNames);
     List<QueryProblem> problems = new ArrayList<>();
     check(tree, tables, cteNames, problems);
-    checkText(tree, problems);
+    checkText(tree, problems, wrapper);
     if (!problems.isEmpty()) {
       throw new QueryRejectedException(problems);
     }
@@ -478,12 +489,14 @@ public final class SqlValidator {
   }
 
   /** Quoted literals and aliases: short, as a query needs them (see {@link #MAX_LITERAL_CHARS}). */
-  private static void checkText(JsonNode tree, List<QueryProblem> problems) {
+  private static void checkText(JsonNode tree, List<QueryProblem> problems, boolean wrapper) {
     int[] total = {0};
+    int[] aliases = {0};
     walk(
         tree,
         node -> {
           String alias = node.path("alias").asText("");
+          aliases[0] += alias.length();
           if (alias.length() > MAX_ALIAS_CHARS) {
             problems.add(QueryProblem.of(Code.ALIAS_TOO_LONG, MAX_ALIAS_CHARS));
           }
@@ -494,7 +507,11 @@ public final class SqlValidator {
                 node.has("literal")
                     ? node.path("literal").path("text")
                     : node.path("value").path("value");
-            if (text.isTextual()) {
+            // Numbers, booleans and NULL are not free text (the wrapper's cut lengths are such
+            // constants, one per text column: counted, a wide result failed). Any other kind,
+            // a new one included, counts.
+            String kind = node.path("literal").path("kind").asText("");
+            if (text.isTextual() && !NOT_TEXT_LITERALS.contains(kind)) {
               int length = text.asText().length();
               total[0] += length;
               if (length > MAX_LITERAL_CHARS) {
@@ -505,6 +522,9 @@ public final class SqlValidator {
         });
     if (total[0] > MAX_LITERALS_CHARS) {
       problems.add(QueryProblem.of(Code.LITERALS_TOO_LONG, MAX_LITERALS_CHARS));
+    }
+    if (!wrapper && aliases[0] > MAX_ALIASES_CHARS) {
+      problems.add(QueryProblem.of(Code.ALIASES_TOO_LONG, MAX_ALIASES_CHARS));
     }
   }
 

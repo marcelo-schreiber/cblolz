@@ -69,6 +69,10 @@ public final class QueryFeedback {
       case ALIAS_TOO_LONG ->
           "Nomes de coluna e apelidos têm no máximo %s caracteres; use um nome curto."
               .formatted(p.arg(0));
+      case ALIASES_TOO_LONG ->
+          ("Os nomes de coluna e apelidos da consulta somam mais de %s caracteres; traga só as"
+                  + " colunas que respondem à pergunta, com nomes curtos.")
+              .formatted(p.arg(0));
       case LITERAL_TOO_LONG ->
           ("Textos entre aspas têm no máximo %s caracteres; compare nomes com ILIKE e um trecho"
                   + " curto.")

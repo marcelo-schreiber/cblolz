@@ -32,8 +32,17 @@ final class QuestionRun {
   /** The models that answered, in order (more than one when the chain fell back). */
   private final Set<String> models = new LinkedHashSet<>();
 
+  /** The most this question may cost (the client's share left today), or null for no cap. */
+  private final BigDecimal costCapUsd;
+
   QuestionRun(LongSupplier nanoTime, LlmProperties properties, boolean writeAnswer) {
+    this(nanoTime, properties, writeAnswer, null);
+  }
+
+  QuestionRun(
+      LongSupplier nanoTime, LlmProperties properties, boolean writeAnswer, BigDecimal costCapUsd) {
     this.nanoTime = nanoTime;
+    this.costCapUsd = costCapUsd;
     this.configuredModel = properties.model();
     this.thinking = properties.thinking() == LlmProperties.Thinking.ON;
     this.start = nanoTime.getAsLong();
@@ -62,6 +71,11 @@ final class QuestionRun {
 
   BigDecimal cost() {
     return cost;
+  }
+
+  /** Whether a call that may cost up to {@code worstUsd} could take the question past its cap. */
+  boolean overCap(BigDecimal worstUsd) {
+    return costCapUsd != null && cost.add(worstUsd).compareTo(costCapUsd) > 0;
   }
 
   /** Who answered: the models that replied, or the configured one before any reply. */

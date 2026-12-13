@@ -127,6 +127,15 @@ class ApiExceptionHandler {
     return respond(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL", INTERNAL, null);
   }
 
+  /** {@link ProbeRateLimitFilter}'s refusal. */
+  static ResponseEntity<ApiError> probeLimited(Duration retryAfter) {
+    return respond(
+        HttpStatus.TOO_MANY_REQUESTS,
+        "RATE_LIMITED",
+        "Muitos pedidos seguidos. Espere um pouco.",
+        retryAfter);
+  }
+
   static ResponseEntity<ApiError> tooLarge() {
     return respond(
         HttpStatus.PAYLOAD_TOO_LARGE, "PAYLOAD_TOO_LARGE", "O pedido é grande demais.", null);

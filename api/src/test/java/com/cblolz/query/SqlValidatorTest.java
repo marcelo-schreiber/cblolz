@@ -378,6 +378,32 @@ class SqlValidatorTest {
     }
   }
 
+  /**
+   * PI-002: many short aliases add up to a text (a poem as 55 column headers of 40 characters). The
+   * wrapper the executor adds is not counted: its positional aliases grow with the columns.
+   */
+  @Test
+  void refusesManyAliasesThatAddUpToAText() throws Exception {
+    StringBuilder sql = new StringBuilder("SELECT ");
+    for (int i = 0; i < 10; i++) {
+      sql.append(i == 0 ? "" : ", ")
+          .append(i)
+          .append(" AS \"Verso número %d do poema\"".formatted(i));
+    }
+    assertThat(feedback(sql.toString())).contains("somam mais de 200");
+  }
+
+  /** RT-019: list_aggregate runs an aggregate named by a string the allowlist never sees. */
+  @Test
+  void refusesListAggregateWhichNamesItsAggregateInAString() throws Exception {
+    for (String sql :
+        new String[] {
+          "SELECT list_aggregate([1, 2], 'histogram') AS x", "SELECT list_aggr([1, 2], 'min') AS x",
+        }) {
+      assertThat(feedback(sql)).as(sql).contains("não está entre as funções permitidas");
+    }
+  }
+
   @Test
   void acceptsShortNamesAndTitles() throws Exception {
     validate(

@@ -47,7 +47,7 @@ class LlmPropertiesTest {
         .isEqualByComparingTo(
             new BigDecimal("0.057")
                 .multiply(BigDecimal.valueOf(5_065))
-                .add(new BigDecimal("0.339").multiply(BigDecimal.valueOf(1024)))
+                .add(new BigDecimal("0.339").multiply(BigDecimal.valueOf(768)))
                 .divide(BigDecimal.valueOf(1_000_000)));
     assertThat(properties.worstCaseCostUsd("qwen4-35b-a3b", 10_000, LlmClient.Mode.ANSWER))
         .isGreaterThan(sql);

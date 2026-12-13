@@ -13,10 +13,10 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 /**
- * LLM calls within a question's limits: call count, the daily budget and the deadline. A call's
- * worst case is reserved on the budget first and settled afterwards with what it cost: the reply's
- * cost, or the worst case when the call is abandoned at the deadline or fails after the provider
- * may have billed it.
+ * LLM calls within a question's limits: call count, the question's cost cap (the client's share
+ * left today), the daily budget and the deadline. A call's worst case is reserved on the budget
+ * first and settled afterwards with what it cost: the reply's cost, or the worst case when the call
+ * is abandoned at the deadline or fails after the provider may have billed it.
  */
 final class GuardedLlm implements AutoCloseable {
 
@@ -40,8 +40,15 @@ final class GuardedLlm implements AutoCloseable {
       throw new AnalystException(Kind.TIMEOUT, "Question deadline passed");
     }
     List<Message> snapshot = List.copyOf(messages);
-    DailyBudget.Reservation reservation =
-        budget.reserve(properties.worstCaseCostUsd(Message.chars(snapshot), mode));
+    BigDecimal worst = properties.worstCaseCostUsd(Message.chars(snapshot), mode);
+    if (run.overCap(worst)) {
+      // The client's share left today does not cover this call's worst case (PI-001).
+      throw new AnalystException(
+          Kind.BUDGET_EXCEEDED,
+          "The client's daily LLM share would pass its cap (spent US$ %s, this call up to US$ %s)"
+              .formatted(run.cost().toPlainString(), worst.toPlainString()));
+    }
+    DailyBudget.Reservation reservation = budget.reserve(worst);
     run.llmCalls++;
     BigDecimal charged = reservation.worstUsd();
     try {

@@ -1,0 +1,100 @@
+package com.cblolz.api;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.time.Duration;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.function.LongSupplier;
+import org.springframework.http.HttpHeaders;
+import org.springframework.lang.NonNull;
+import org.springframework.web.filter.OncePerRequestFilter;
+
+/**
+ * A loose per-client limit on the cheap read-only endpoints ({@code /api/status} and {@code
+ * /actuator/health}), which sit outside the questions' {@link RateLimiter}: at most {@code
+ * api.probe-per-minute} requests per client per fixed one-minute window. The site polls at most
+ * every 2 s while the server wakes, so a real visitor never gets near it; one machine flooding them
+ * (BB-001: ~400 requests a second pinned Render's 0.1 CPU) gets a short 429 instead of the full
+ * Spring MVC path.
+ *
+ * <p>Deliberately simple: one counter per client, all forgotten when the minute turns. At most
+ * {@code api.max-tracked-ips} clients are counted in a window; past that, new clients pass
+ * uncounted (a many-IP flood is the platform's to absorb, and refusing everyone would be worse).
+ */
+final class ProbeRateLimitFilter extends OncePerRequestFilter {
+
+  private static final long WINDOW_NANOS = Duration.ofMinutes(1).toNanos();
+
+  private final int perMinute;
+  private final int maxTrackedIps;
+  private final ApiProperties.ClientIpSource clientIp;
+  private final ObjectMapper json;
+  private final LongSupplier nanoTime;
+  private final Map<String, Integer> counts = new HashMap<>();
+  private long windowStart;
+
+  ProbeRateLimitFilter(ApiProperties properties, ObjectMapper json) {
+    this(properties, json, System::nanoTime);
+  }
+
+  ProbeRateLimitFilter(ApiProperties properties, ObjectMapper json, LongSupplier nanoTime) {
+    this.perMinute = properties.probePerMinute();
+    this.maxTrackedIps = properties.maxTrackedIps();
+    this.clientIp = properties.clientIp();
+    this.json = json;
+    this.nanoTime = nanoTime;
+    this.windowStart = nanoTime.getAsLong();
+  }
+
+  @Override
+  protected void doFilterInternal(
+      @NonNull HttpServletRequest request,
+      @NonNull HttpServletResponse response,
+      @NonNull FilterChain chain)
+      throws ServletException, IOException {
+    long waitNanos = refusal(ClientIp.of(request, clientIp));
+    if (waitNanos == 0) {
+      chain.doFilter(request, response);
+      return;
+    }
+    var refusal = ApiExceptionHandler.probeLimited(Duration.ofNanos(waitNanos));
+    response.setStatus(refusal.getStatusCode().value());
+    refusal
+        .getHeaders()
+        .forEach((name, values) -> values.forEach(v -> response.addHeader(name, v)));
+    response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
+    response.setContentType("application/json");
+    response.setCharacterEncoding("UTF-8");
+    json.writeValue(response.getOutputStream(), refusal.getBody());
+  }
+
+  /**
+   * Counts one request of {@code client}.
+   *
+   * @return 0 if it may go ahead, otherwise the nanoseconds until the window turns
+   */
+  synchronized long refusal(String client) {
+    long now = nanoTime.getAsLong();
+    if (now - windowStart >= WINDOW_NANOS) {
+      windowStart = now;
+      counts.clear();
+    }
+    Integer count = counts.get(client);
+    if (count == null) {
+      if (counts.size() < maxTrackedIps) {
+        counts.put(client, 1);
+      }
+      return 0;
+    }
+    if (count >= perMinute) {
+      return Math.max(1, windowStart + WINDOW_NANOS - now);
+    }
+    counts.put(client, count + 1);
+    return 0;
+  }
+}

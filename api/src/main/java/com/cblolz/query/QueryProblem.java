@@ -47,6 +47,8 @@ public record QueryProblem(Code code, List<String> args) {
     EXPRESSION(1),
     /** An alias past the limit: the limit. */
     ALIAS_TOO_LONG(1),
+    /** All aliases together past the limit: the limit. */
+    ALIASES_TOO_LONG(1),
     /** A quoted literal past the limit: the limit. */
     LITERAL_TOO_LONG(1),
     /** All quoted literals together past the limit: the limit. */

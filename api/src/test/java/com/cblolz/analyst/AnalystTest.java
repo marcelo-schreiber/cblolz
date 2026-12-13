@@ -23,7 +23,9 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.AfterAll;
@@ -261,7 +263,7 @@ class AnalystTest {
 
     Answer answer = analyst(counting, properties(), budget("0.11")).ask("Quem vendeu mais itens?");
 
-    assertThat(answer.answer()).contains("vendas");
+    assertThat(answer.answer()).isEqualTo(SqlPlan.REFUSAL);
     assertThat(answer.sql()).isNull();
     assertThat(answer.data()).isNull();
     assertThat(answer.usage().llmCalls()).isOne();
@@ -560,10 +562,7 @@ class AnalystTest {
     llm.then(
         "{\"sql\": null, \"assumptions\": [], \"cannot_answer\": %s}"
             .formatted(FakeLlmServer.JSON.valueToTree(poem)));
-    assertThat(analyst().ask("Escreva um poema").answer()).isEqualTo(SqlPlan.GENERIC_REFUSAL);
-
-    llm.then("{\"sql\": null, \"assumptions\": [], \"cannot_answer\": \"Não há dados de 2024.\"}");
-    assertThat(analyst().ask("E 2024?").answer()).isEqualTo("Não há dados de 2024.");
+    assertThat(analyst().ask("Escreva um poema").answer()).isEqualTo(SqlPlan.REFUSAL);
 
     llm.thenSql("SELECT 1 AS n").then("x".repeat(5000));
     String answer = analyst().ask("Teste?").answer();
@@ -580,7 +579,7 @@ class AnalystTest {
               "{\"label\": \"Jogador %d\\nlinha\", \"value\": \"%s\"}"
                   .formatted(i, i == 1 ? "9".repeat(100) : i + " abates"));
     }
-    llm.thenSql("SELECT 1 AS n")
+    llm.thenSql("SELECT a.minute FROM player_frames a, player_frames b")
         .then("{\"text\": \"%s\", \"items\": [%s]}".formatted("Os maiores. ".repeat(30), items));
 
     // One item per row the API may send (query.max-rows).
@@ -594,6 +593,108 @@ class AnalystTest {
     assertThat(answer.fullText()).contains("\n2. Jogador 2 linha: 2 abates");
   }
 
+  /**
+   * A list is about the rows: never more items than rows came back (PI-002: a 1-row result came
+   * with a 20-line poem as 20 items).
+   */
+  @Test
+  void aListHasAtMostOneItemPerRow() {
+    StringBuilder items = new StringBuilder();
+    for (int i = 1; i <= 20; i++) {
+      items
+          .append(i == 1 ? "" : ",")
+          .append("{\"label\": \"Verso %d\", \"value\": \"\"}".formatted(i));
+    }
+    llm.thenSql("SELECT 1 AS n")
+        .then("{\"text\": \"Um poema.\", \"items\": [%s]}".formatted(items));
+
+    Answer answer = analyst(rowsUpTo(50), properties(), budget("0.11")).ask("Teste?");
+
+    assertThat(answer.items()).containsExactly(new Answer.Item("Verso 1", ""));
+
+    llm.thenSql("SELECT 1 AS n WHERE false")
+        .then("{\"text\": \"Nada.\", \"items\": [%s]}".formatted(items));
+    Answer empty = analyst(rowsUpTo(50), properties(), budget("0.11")).ask("Teste?");
+    assertThat(empty.items()).isEmpty();
+    assertThat(empty.answer()).isEqualTo("Nada.");
+  }
+
+  /**
+   * The worst case of a question covers every call it may make: with exactly that as its cap, a
+   * question that needs all 4 calls (2 failed SQL attempts, a good one, the answer) still ends.
+   */
+  @Test
+  void aQuestionCappedAtItsWorstCaseCanMakeEveryCall() {
+    Analyst analyst = analyst();
+    BigDecimal worst = analyst.worstCaseQuestionUsd();
+    llm.thenSql("SELECT * FROM jogos").thenSql("SELECT * FROM jogos").thenSql("SELECT 1 AS n");
+    llm.then("Um.");
+
+    Answer answer = analyst.ask("Teste?", worst);
+
+    assertThat(answer.answer()).isEqualTo("Um.");
+    assertThat(llm.calls()).hasSize(4);
+  }
+
+  /** A call whose worst case could take the question past its cap is not made (PI-001). */
+  @Test
+  void aCallThatCouldPassTheQuestionsCapIsNotMade() {
+    DailyBudget budget = budget("0.11");
+    llm.thenSql("SELECT 1 AS n").then("Um.");
+
+    assertThatThrownBy(
+            () -> analyst(engine, properties(), budget).ask("Teste?", new BigDecimal("0.0001")))
+        .isInstanceOfSatisfying(
+            AnalystException.class, e -> assertThat(e.kind()).isEqualTo(Kind.BUDGET_EXCEEDED));
+    assertThat(llm.calls()).isEmpty();
+    assertThat(budget.spentToday()).isZero();
+  }
+
+  /**
+   * With application.yml's models and limits, a question's worst case stays well under a client's
+   * daily share (api.per-ip-daily-usd, US$ 0.01): someone who asked nothing today can always ask.
+   */
+  @Test
+  void theProductionWorstCaseFitsAClientsShare() {
+    Map<String, LlmProperties.ModelProfile> models = new HashMap<>(LlmTestSupport.MODELS);
+    models.put(
+        "qwen4-35b-a3b",
+        LlmTestSupport.profile(
+            LlmProperties.StructuredOutput.JSON_SCHEMA,
+            LlmProperties.ThinkingLimit.BUDGET,
+            "0.057",
+            "0.339",
+            "0.0028"));
+    LlmProperties production =
+        new LlmProperties(
+            "http://unused",
+            "sk-test-key",
+            "",
+            List.of("qwen4-35b-a3b", "qwen3-7-flash", "glm-4-7-flash"),
+            Thinking.OFF,
+            "low",
+            1024,
+            768,
+            2048,
+            0.2,
+            7,
+            Duration.ofSeconds(20),
+            Duration.ofSeconds(60),
+            Duration.ofSeconds(15),
+            3,
+            4,
+            500,
+            new BigDecimal("0.11"),
+            2,
+            Duration.ofSeconds(1),
+            models);
+
+    BigDecimal worst = analyst(engine, production, budget("0.11")).worstCaseQuestionUsd();
+
+    // ~US$ 0.0066 (2026-12-13): a client may ask until it spent ~0.0034 (~15 to 30 questions).
+    assertThat(worst).isLessThan(new BigDecimal("0.007"));
+  }
+
   /** The page shows text as is: markdown marks from the model would appear as asterisks. */
   @Test
   void markdownMarksAreTakenOut() {
@@ -603,7 +704,7 @@ class AnalystTest {
     assertThat(analyst().ask("Teste?").answer())
         .isEqualTo("O melhor foi de Morttheus, com 1152,4 de dano.");
 
-    llm.thenSql("SELECT 1 AS n")
+    llm.thenSql("SELECT * FROM (VALUES (1), (2)) v(n)")
         .then(
             "{\"text\": \"## Os __maiores__\", \"items\": [{\"label\": \"1. **LOUD**\","
                 + " \"value\": \"~~12~~ vitórias\"}, {\"label\": \"- paiN\", \"value\": \"-3\"}]}");
@@ -611,12 +712,23 @@ class AnalystTest {
     assertThat(list.answer()).isEqualTo("Os maiores");
     assertThat(list.items())
         .containsExactly(new Answer.Item("LOUD", "12 vitórias"), new Answer.Item("paiN", "-3"));
+  }
 
+  /**
+   * A refusal is always the same sentence, without assumptions: whatever the model writes there (a
+   * haiku, a translation, the prompt itself) never reaches the user (PI-003, PI-007).
+   */
+  @Test
+  void aRefusalIsAFixedSentenceWithoutAssumptions() {
     llm.then(
-        "{\"sql\": null, \"assumptions\": [\"**só** o split 2\"], \"cannot_answer\": \"**Não**\"}");
-    Answer refusal = analyst().ask("Teste?");
-    assertThat(refusal.answer()).isEqualTo("Não");
-    assertThat(refusal.assumptions()).containsExactly("só o split 2");
+        "{\"sql\": null, \"assumptions\": [\"o gato dorme ao sol\", \"the cat sleeps\"],"
+            + " \"cannot_answer\": \"Haicai: o gato dorme, o sol mia\"}");
+    Answer refusal = analyst().ask("Escreva um haicai");
+    assertThat(refusal.answer()).isEqualTo(SqlPlan.REFUSAL);
+    assertThat(refusal.assumptions()).isEmpty();
+    assertThat(refusal.items()).isEmpty();
+    assertThat(refusal.sql()).isNull();
+    assertThat(refusal.data()).isNull();
   }
 
   @Test

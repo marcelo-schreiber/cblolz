@@ -70,7 +70,8 @@ class RateLimiterTest {
             6,
             4096,
             2,
-            Duration.ofMillis(200)),
+            Duration.ofMillis(200),
+            120),
         time,
         clock);
   }

@@ -19,8 +19,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * Who may ask now, in memory, per client ({@link ClientIp#of}: an IPv4 address or an IPv6 /64):
  * {@code per-minute} and {@code per-hour} questions (Bucket4j token buckets), one at a time, and at
  * most {@code per-ip-daily-usd} of LLM spending per UTC day, so a handful of clients cannot spend
- * the whole daily cap for everyone. A question whose SQL ran out of memory or time (it may have
- * cost a new worker process, ~13 s on Render: RT-010) puts its client in backoff: {@code
+ * the whole daily cap for everyone (a question starts only if what is left covers its worst case,
+ * and that is its cost cap: {@link #shareFor}). A question whose SQL ran out of memory or time (it
+ * may have cost a new worker process, ~13 s on Render: RT-010) puts its client in backoff: {@code
  * heavy-backoff}, doubled at each new heavy question, up to {@code heavy-backoff-max}. When more
  * than {@code heavy-per-minute} heavy questions come from everyone together (an attack from many
  * IPs), the next one gets the longest backoff straight away. Nobody else is refused: the API never
@@ -114,6 +115,29 @@ final class RateLimiter {
         return new Refusal(Reason.LIMIT, Duration.ofNanos(probe.getNanosToWaitForRefill()));
       }
       return null;
+    }
+  }
+
+  /**
+   * What this client may still spend today, for a question that may cost up to {@code worstUsd}
+   * (call after {@link #start}). Only one question per client runs at a time, so checking the
+   * question's worst case against what is left is its reservation: the share is never passed
+   * (PI-001: checking only what was spent let the last question of the day go over it in full).
+   *
+   * @return the share left, the question's cost cap
+   * @throws RateLimitedException SPENT, if what is left does not cover {@code worstUsd}
+   */
+  BigDecimal shareFor(String ip, BigDecimal worstUsd) {
+    long now = time.currentTimeNanos();
+    LocalDate today = today();
+    synchronized (clients) {
+      Client client = client(ip, now, today);
+      roll(client, today);
+      BigDecimal left = limits.perIpDailyUsd().subtract(client.spentUsd);
+      if (left.compareTo(worstUsd) < 0) {
+        throw new RateLimitedException(new Refusal(Reason.SPENT, untilTomorrow()));
+      }
+      return left;
     }
   }
 
