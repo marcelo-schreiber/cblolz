@@ -91,25 +91,6 @@ textarea {
   line-height: var(--leading-caption);
 }
 
-.eyebrow-tag {
-  display: inline-block;
-  padding: 1px 5px;
-  border: 1px solid rgba(16, 16, 16, 0.32);
-  border-radius: var(--radius-md);
-  color: var(--color-ink);
-  font-family: var(--font-planar);
-  font-size: var(--text-eyebrow-tag);
-  font-weight: 500;
-  line-height: var(--leading-eyebrow-tag);
-  letter-spacing: var(--tracking-eyebrow-tag);
-  text-transform: uppercase;
-}
-
-.eyebrow-tag-dark {
-  border-color: rgba(255, 253, 250, 0.32);
-  color: var(--color-ink-inverse);
-}
-
 .wordmark {
   font-family: var(--font-planar);
   font-size: 22px;
@@ -287,13 +268,22 @@ textarea {
 
 .hero-title {
   max-width: 1000px;
-  margin-top: var(--spacing-lg);
   font-family: var(--font-planar);
   font-size: var(--text-display-hero);
   font-weight: 400;
   line-height: var(--leading-display-hero);
   letter-spacing: var(--tracking-display-hero);
   color: var(--color-ink-inverse);
+}
+
+.hero-lead {
+  margin-top: var(--spacing-md);
+  color: var(--color-ink-inverse-muted);
+  font-family: var(--font-planar);
+  font-size: var(--text-lead);
+  font-weight: 300;
+  line-height: var(--leading-lead);
+  letter-spacing: var(--tracking-lead);
 }
 
 .ask-form {
@@ -732,6 +722,7 @@ textarea {
     line-height: var(--leading-heading-sm);
   }
 
+  .hero-lead,
   .result-answer {
     font-size: 19px;
     line-height: 29px;
