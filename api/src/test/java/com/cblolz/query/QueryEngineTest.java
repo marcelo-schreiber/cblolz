@@ -92,6 +92,20 @@ class QueryEngineTest {
     assertThat(result.rows().get(0).subList(0, 2)).containsExactly("LOUD", "paiN Gaming");
   }
 
+  /**
+   * The wrapper adds a positional alias and a cut (with its length as a constant) per column: the
+   * caps on the query's own aliases and literals must not count them, or a wide result fails.
+   */
+  @Test
+  void aWideTextResultPassesTheWrapper() {
+    String columns =
+        java.util.stream.IntStream.rangeClosed(1, 60)
+            .mapToObj(i -> "t.name")
+            .collect(java.util.stream.Collectors.joining(", "));
+    QueryResult result = executor().run("SELECT " + columns + " FROM teams t");
+    assertThat(result.columns()).hasSize(60);
+  }
+
   @Test
   void aTrailingLineCommentOrSemicolonDoesNotBreakTheWrapper() {
     assertThat(executor().run("SELECT 1 AS x -- top 5").rows()).containsExactly(List.of(1));

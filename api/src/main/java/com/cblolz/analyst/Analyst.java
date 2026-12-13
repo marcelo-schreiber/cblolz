@@ -9,6 +9,7 @@ import com.cblolz.query.QueryFailedException;
 import com.cblolz.query.QueryResult;
 import com.cblolz.query.SqlExecutor;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -31,6 +32,12 @@ public final class Analyst implements AutoCloseable {
   private static final Logger log = LoggerFactory.getLogger(Analyst.class);
 
   static final Duration BUSY_WAIT = Duration.ofSeconds(2);
+
+  /**
+   * Characters per output token of a SQL reply, for the estimate of a question's worst case: the
+   * reply goes back in the prompt of the next attempt, where it counts at 1 token per 2 characters.
+   */
+  static final int REPLY_CHARS_PER_TOKEN = 4;
 
   /** Control characters other than tab and line breaks make a question invalid. */
   private static final Pattern CONTROL = Pattern.compile("[\\p{Cc}&&[^\\t\\n\\r]]");
@@ -76,18 +83,60 @@ public final class Analyst implements AutoCloseable {
   }
 
   /**
+   * A question that may cost at most {@code costCapUsd} (what its client may still spend today): an
+   * LLM call whose worst case could pass it is not made, and the question ends with
+   * BUDGET_EXCEEDED.
+   *
+   * @throws AnalystException with a kind and a Portuguese sentence for the user
+   */
+  public Answer ask(String question, BigDecimal costCapUsd) {
+    return ask(question, true, costCapUsd);
+  }
+
+  /**
    * @param writeAnswer whether to make the last LLM call, which writes the answer from the rows;
    *     without it {@code answer} is null (the evals grade the SQL and its rows, not the text)
    * @throws AnalystException with a kind and a Portuguese sentence for the user
    */
   public Answer ask(String question, boolean writeAnswer) {
+    return ask(question, writeAnswer, null);
+  }
+
+  /**
+   * The most one question may cost, estimated from the limits: every SQL attempt with the longest
+   * question and the previous replies at {@code sql-max-tokens} sent back, then the answer call
+   * ({@link AnswerPrompt#worstCaseChars}), each at its worst case over the model chain. The API
+   * refuses a question when the client's share left today does not cover this, so a question that
+   * starts can finish (PI-001).
+   *
+   * @throws AnalystException of kind DATA_UNAVAILABLE if the schema cannot be read
+   */
+  public BigDecimal worstCaseQuestionUsd() {
+    int system = prompt().sqlSystem().length();
+    int question = SqlPrompt.question("x".repeat(properties.maxQuestionLength())).length();
+    int reply = properties.sqlMaxTokens() * REPLY_CHARS_PER_TOKEN;
+    int correction =
+        Math.max(
+            SqlPrompt.sqlFailed("x".repeat(SqlPrompt.MAX_FAILURE_DETAIL_CHARS)).length(),
+            SqlPrompt.invalidJson().length());
+    int sqlCalls = Math.min(properties.maxSqlAttempts(), properties.maxLlmCalls() - 1);
+    BigDecimal total = BigDecimal.ZERO;
+    for (int previous = 0; previous < sqlCalls; previous++) {
+      int chars = system + question + previous * (reply + correction);
+      total = total.add(properties.worstCaseCostUsd(chars, Mode.SQL));
+    }
+    return total.add(
+        properties.worstCaseCostUsd(AnswerPrompt.worstCaseChars(question, reply), Mode.ANSWER));
+  }
+
+  private Answer ask(String question, boolean writeAnswer, BigDecimal costCapUsd) {
     if (question == null
         || question.isBlank()
         || question.strip().length() > properties.maxQuestionLength()
         || CONTROL.matcher(question).find()) {
       throw AnalystException.invalidQuestion(properties.maxQuestionLength());
     }
-    QuestionRun run = new QuestionRun(nanoTime, properties, writeAnswer);
+    QuestionRun run = new QuestionRun(nanoTime, properties, writeAnswer, costCapUsd);
     try {
       Answer answer = answer(question, writeAnswer, run);
       log.info(
@@ -134,8 +183,10 @@ public final class Analyst implements AutoCloseable {
         continue;
       }
       if (plan.cannotAnswer() != null) {
-        return new Answer(
-            SqlPlan.refusal(plan.cannotAnswer()), null, plan.assumptions(), null, run.usage());
+        // The model's own words only reach the log: a refusal and its assumptions were a channel
+        // for anything the question asked for (PI-003) and leaked the prompt (PI-007).
+        log.info("Refused: {}", ReplyText.abbreviate(plan.cannotAnswer()));
+        return new Answer(SqlPlan.REFUSAL, null, List.of(), null, run.usage());
       }
       try {
         QueryResult result = runSql(plan.sql(), run);
@@ -148,6 +199,11 @@ public final class Analyst implements AutoCloseable {
                 Mode.ANSWER,
                 run);
         WrittenAnswer text = WrittenAnswer.parse(written.content(), json, executor.maxRows());
+        // A list longer than the result is not about its rows (PI-002). Cutting it would leave
+        // half a list under a sentence that promises all of it: the table speaks instead.
+        if (text.items().size() > result.rows().size()) {
+          text = new WrittenAnswer(WrittenAnswer.FALLBACK_ANSWER, List.of());
+        }
         return new Answer(
             text.text(), text.items(), plan.sql(), plan.assumptions(), result, run.usage());
       } catch (QueryException e) {

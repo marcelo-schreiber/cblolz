@@ -35,6 +35,20 @@ class ApiConfiguration {
     return registration;
   }
 
+  /**
+   * The cheap read-only endpoints are outside the questions' rate limit, but not unlimited
+   * (BB-001). After the CORS filter, so a refused browser call still reads the 429.
+   */
+  @Bean
+  FilterRegistrationBean<ProbeRateLimitFilter> probeRateLimitFilter(
+      ApiProperties properties, ObjectMapper json) {
+    FilterRegistrationBean<ProbeRateLimitFilter> registration =
+        new FilterRegistrationBean<>(new ProbeRateLimitFilter(properties, json));
+    registration.addUrlPatterns("/api/status", "/actuator/health", "/actuator/health/*");
+    registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 1);
+    return registration;
+  }
+
   @Bean
   FilterRegistrationBean<BodySizeFilter> bodySizeFilter(
       ApiProperties properties, ObjectMapper json) {

@@ -17,7 +17,29 @@ final class AnswerPrompt {
   /** Bytes of rows shown to the LLM; the rows are halved until they fit. */
   static final int MAX_ROWS_BYTES = 8 * 1024;
 
+  /** Characters of notes on what was cut, at most (a few short sentences). */
+  static final int MAX_NOTES_CHARS = 1_000;
+
+  /** Characters of the labels and line breaks around the parts of the prompt. */
+  private static final int LABELS_CHARS = 100;
+
   private AnswerPrompt() {}
+
+  /**
+   * The most characters an answer prompt takes, for {@link Analyst#worstCaseQuestionUsd}: the
+   * longest question, every assumption, a SQL and column names each as long as a SQL reply, the
+   * rows at their byte limit and the notes. (A single row longer than the limit, or column names
+   * longer than the SQL, can pass it: the question's cost cap still stops such a call.)
+   */
+  static int worstCaseChars(int questionChars, int sqlReplyChars) {
+    return SqlPrompt.answerSystem().length()
+        + questionChars
+        + SqlPlan.MAX_ASSUMPTIONS * (SqlPlan.MAX_ASSUMPTION_CHARS + 2)
+        + 2 * sqlReplyChars
+        + MAX_ROWS_BYTES
+        + MAX_NOTES_CHARS
+        + LABELS_CHARS;
+  }
 
   /**
    * @param maxRows rows the API sends at most ({@code query.max-rows}): the model sees as many

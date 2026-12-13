@@ -280,8 +280,6 @@ public final class SqlValidator {
           "list_apply",
           "list_filter",
           "array_filter",
-          "list_aggregate",
-          "list_aggr",
           "list_sum",
           "list_min",
           "list_max",
@@ -310,6 +308,13 @@ public final class SqlValidator {
   static final int MAX_LITERALS_CHARS = 200;
 
   static final int MAX_ALIAS_CHARS = 40;
+
+  /**
+   * All the names a query makes up together (see {@link #madeUpNames}), so many short headers
+   * cannot add up to a text (PI-002: 55 aliases of 40 characters carried a poem). Real queries use
+   * up to ~85 (eval reports, 2026-12-13).
+   */
+  static final int MAX_ALIASES_CHARS = 200;
 
   /** Levels the executor's wrapper adds around a validated query (subquery and per-type cuts). */
   static final int WRAPPER_DEPTH = 16;
@@ -353,20 +358,21 @@ public final class SqlValidator {
    * @throws QueryRejectedException with a reason the LLM can act on
    */
   String validate(Connection connection, String sql, Set<String> tables) throws SQLException {
-    return validate(connection, sql, tables, queryJson);
+    return validate(connection, sql, tables, queryJson, false);
   }
 
   /** Validates the executor's wrapper around an already validated query: a little deeper. */
   String validateWrapped(Connection connection, String sql, Set<String> tables)
       throws SQLException {
-    return validate(connection, sql, tables, wrappedJson);
+    return validate(connection, sql, tables, wrappedJson, true);
   }
 
   int maxDepth() {
     return maxDepth;
   }
 
-  private String validate(Connection connection, String sql, Set<String> tables, ObjectMapper json)
+  private String validate(
+      Connection connection, String sql, Set<String> tables, ObjectMapper json, boolean wrapper)
       throws SQLException {
     checkLength(sql, maxSqlLength);
     String serialized = scalar(connection, "SELECT json_serialize_sql(?)::VARCHAR", sql);
@@ -409,7 +415,7 @@ public final class SqlValidator {
     collectCteNames(tree, cteNames);
     List<QueryProblem> problems = new ArrayList<>();
     check(tree, tables, cteNames, problems);
-    checkText(tree, problems);
+    checkText(tree, problems, wrapper);
     if (!problems.isEmpty()) {
       throw new QueryRejectedException(problems);
     }
@@ -478,14 +484,17 @@ public final class SqlValidator {
   }
 
   /** Quoted literals and aliases: short, as a query needs them (see {@link #MAX_LITERAL_CHARS}). */
-  private static void checkText(JsonNode tree, List<QueryProblem> problems) {
+  private static void checkText(JsonNode tree, List<QueryProblem> problems, boolean wrapper) {
     int[] total = {0};
+    int[] names = {0};
     walk(
         tree,
         node -> {
-          String alias = node.path("alias").asText("");
-          if (alias.length() > MAX_ALIAS_CHARS) {
-            problems.add(QueryProblem.of(Code.ALIAS_TOO_LONG, MAX_ALIAS_CHARS));
+          for (String name : madeUpNames(node)) {
+            names[0] += name.length();
+            if (name.length() > MAX_ALIAS_CHARS) {
+              problems.add(QueryProblem.of(Code.ALIAS_TOO_LONG, MAX_ALIAS_CHARS));
+            }
           }
           if ("VALUE_CONSTANT".equals(node.path("type").asText())) {
             // DuckDB 2.x: {"literal": {"kind": "STRING", "text": ...}}; 1.x: {"value": {"value":
@@ -503,9 +512,34 @@ public final class SqlValidator {
             }
           }
         });
-    if (total[0] > MAX_LITERALS_CHARS) {
+    // The totals are for the query itself: the executor's wrapper adds a positional alias and a
+    // cut length per column, which would refuse any wide result.
+    if (!wrapper && total[0] > MAX_LITERALS_CHARS) {
       problems.add(QueryProblem.of(Code.LITERALS_TOO_LONG, MAX_LITERALS_CHARS));
     }
+    if (!wrapper && names[0] > MAX_ALIASES_CHARS) {
+      problems.add(QueryProblem.of(Code.ALIASES_TOO_LONG, MAX_ALIASES_CHARS));
+    }
+  }
+
+  /**
+   * The names this node of the parse tree invents, any of which can end up in a column header:
+   * aliases, column lists ({@code t(a, b)}, {@code WITH t(a)}), RENAME names, and lambda
+   * parameters.
+   */
+  private static List<String> madeUpNames(JsonNode node) {
+    List<String> names = new ArrayList<>();
+    names.add(node.path("alias").asText(""));
+    for (String list : new String[] {"column_name_alias", "aliases"}) {
+      node.path(list).forEach(name -> names.add(name.asText("")));
+    }
+    node.path("rename_list").forEach(entry -> names.add(entry.path("value").asText("")));
+    if ("LAMBDA".equals(node.path("class").asText())) {
+      walk(
+          node.path("lhs"),
+          child -> child.path("column_names").forEach(name -> names.add(name.asText(""))));
+    }
+    return names;
   }
 
   private static void walk(JsonNode node, java.util.function.Consumer<JsonNode> visit) {

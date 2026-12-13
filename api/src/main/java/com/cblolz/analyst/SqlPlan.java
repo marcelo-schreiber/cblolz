@@ -17,10 +17,11 @@ record SqlPlan(String sql, List<String> assumptions, String cannotAnswer) {
   /** An assumption longer than this is not a short note on how the question was read: dropped. */
   static final int MAX_ASSUMPTION_CHARS = 200;
 
-  /** A refusal longer than this becomes {@link #GENERIC_REFUSAL}. */
-  static final int MAX_REFUSAL_CHARS = 300;
-
-  static final String GENERIC_REFUSAL = "Os dados do cblolz não respondem a essa pergunta.";
+  /**
+   * What the user sees when the model says the data cannot answer: always this sentence, whatever
+   * the model wrote in {@code cannot_answer}, and no assumptions.
+   */
+  static final String REFUSAL = "Os dados do cblolz não respondem a essa pergunta.";
 
   /**
    * Assumptions go to the user, who does not know the database. The prompt asks for plain
@@ -39,12 +40,6 @@ record SqlPlan(String sql, List<String> assumptions, String cannotAnswer) {
 
   static boolean isTechnical(String assumption) {
     return TECHNICAL.matcher(assumption).find();
-  }
-
-  /** Long refusals are not what the field is for (a poem, an injected text): a fixed sentence. */
-  static String refusal(String cannotAnswer) {
-    String text = plain(cannotAnswer);
-    return text.isEmpty() || text.length() > MAX_REFUSAL_CHARS ? GENERIC_REFUSAL : text;
   }
 
   /** Null when the reply is not the JSON asked for (a fenced ```json block is accepted). */

@@ -63,11 +63,12 @@ class AskController {
     String outcome = "OK";
     boolean slot = false;
     try {
+      BigDecimal share = limiter.shareFor(ip, analyst.worstCaseQuestionUsd());
       slot = acquire();
       if (!slot) {
         throw new AnalystException(AnalystException.Kind.BUSY, "All question slots are busy");
       }
-      Answer answer = analyst.ask(body == null ? null : body.question());
+      Answer answer = analyst.ask(body == null ? null : body.question(), share);
       heavy = answer.usage().heavyQueries();
       cost = answer.usage().costUsd();
       return AskResponse.of(answer);
@@ -75,6 +76,9 @@ class AskController {
       heavy = e.heavyQueries();
       cost = e.costUsd();
       outcome = e.kind().name();
+      throw e;
+    } catch (RateLimitedException e) {
+      outcome = "RATE_LIMITED_" + e.refusal().reason();
       throw e;
     } catch (RuntimeException e) {
       outcome = "INTERNAL";

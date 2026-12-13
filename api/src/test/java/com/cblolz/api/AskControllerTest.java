@@ -2,6 +2,7 @@ package com.cblolz.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -32,6 +33,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -55,7 +57,8 @@ class AskControllerTest {
           6,
           256,
           2,
-          Duration.ofMillis(200));
+          Duration.ofMillis(200),
+          120);
   private final RateLimiter limiter = new RateLimiter(properties);
   private final ApiMetrics metrics =
       new ApiMetrics(new DailyBudget(new BigDecimal("0.11"), Clock.systemUTC()), false);
@@ -66,6 +69,11 @@ class AskControllerTest {
                   Clock.fixed(Instant.parse("2026-12-09T23:00:00Z"), ZoneOffset.UTC)))
           .addFilters(new BodySizeFilter(properties.maxBodyBytes(), new ObjectMapper()))
           .build();
+
+  @BeforeEach
+  void worstCase() {
+    when(analyst.worstCaseQuestionUsd()).thenReturn(new BigDecimal("0.004"));
+  }
 
   private static Answer answer(int heavy) {
     return new Answer(
@@ -105,7 +113,7 @@ class AskControllerTest {
 
   @Test
   void answersWithTheAssumptionsAndTheRowsButNotTheSql() throws Exception {
-    when(analyst.ask("Quantos jogos?")).thenReturn(answer(0));
+    when(analyst.ask(eq("Quantos jogos?"), any(BigDecimal.class))).thenReturn(answer(0));
 
     ask("1.1.1.1", "{\"question\": \"Quantos jogos?\"}")
         .andExpect(status().isOk())
@@ -123,7 +131,7 @@ class AskControllerTest {
   /** What a question spent counts against its IP's daily share, failed questions included. */
   @Test
   void anIpThatSpentItsShareOfTheDayGetsDailyLimit() throws Exception {
-    when(analyst.ask("cara"))
+    when(analyst.ask(eq("cara"), any(BigDecimal.class)))
         .thenThrow(failure(AnalystException.Kind.NO_VALID_SQL).withCostUsd(new BigDecimal("0.01")));
 
     ask("3.0.0.1", "{\"question\": \"cara\"}").andExpect(status().isUnprocessableEntity());
@@ -132,8 +140,41 @@ class AskControllerTest {
         .andExpect(jsonPath("$.error").value("DAILY_LIMIT"))
         .andExpect(header().exists("Retry-After"));
     // Another IP still asks.
-    when(analyst.ask("Quantos jogos?")).thenReturn(answer(0));
+    when(analyst.ask(eq("Quantos jogos?"), any(BigDecimal.class))).thenReturn(answer(0));
     ask("3.0.0.2", "{\"question\": \"Quantos jogos?\"}").andExpect(status().isOk());
+  }
+
+  /**
+   * PI-001: a question starts only if the IP's share left covers its worst case, and that is its
+   * cap; the last question of the day can no longer go over the share in full.
+   */
+  @Test
+  void aQuestionStartsOnlyIfTheShareLeftCoversItsWorstCase() throws Exception {
+    when(analyst.ask(eq("Quantos jogos?"), any(BigDecimal.class)))
+        .thenThrow(
+            failure(AnalystException.Kind.NO_VALID_SQL).withCostUsd(new BigDecimal("0.005")));
+
+    ask("3.0.0.3", "{\"question\": \"Quantos jogos?\"}")
+        .andExpect(status().isUnprocessableEntity());
+    verify(analyst).ask(eq("Quantos jogos?"), eq(new BigDecimal("0.01")));
+    // US$ 0.005 left, the worst case is 0.004: one more question, capped at what is left.
+    ask("3.0.0.3", "{\"question\": \"Quantos jogos?\"}")
+        .andExpect(status().isUnprocessableEntity());
+    verify(analyst).ask(eq("Quantos jogos?"), eq(new BigDecimal("0.005")));
+    // US$ 0 left (the start check also refuses it); with US$ 0.003 left the worst case does too.
+    ask("3.0.0.3", "{\"question\": \"Quantos jogos?\"}")
+        .andExpect(status().isTooManyRequests())
+        .andExpect(jsonPath("$.error").value("DAILY_LIMIT"));
+
+    when(analyst.ask(eq("três"), any(BigDecimal.class)))
+        .thenThrow(
+            failure(AnalystException.Kind.NO_VALID_SQL).withCostUsd(new BigDecimal("0.007")));
+    ask("3.0.0.4", "{\"question\": \"três\"}").andExpect(status().isUnprocessableEntity());
+    ask("3.0.0.4", "{\"question\": \"três\"}")
+        .andExpect(status().isTooManyRequests())
+        .andExpect(jsonPath("$.error").value("DAILY_LIMIT"))
+        .andExpect(header().exists("Retry-After"));
+    verify(analyst, org.mockito.Mockito.times(1)).ask(eq("três"), any(BigDecimal.class));
   }
 
   /** C2: two questions at a time from everyone; the third waits a little, then gets 503 BUSY. */
@@ -141,13 +182,13 @@ class AskControllerTest {
   void aThirdQuestionAtTheSameTimeIsBusyAndFreeSlotsAreReused() throws Exception {
     CountDownLatch running = new CountDownLatch(2);
     CountDownLatch release = new CountDownLatch(1);
-    when(analyst.ask("lenta"))
+    when(analyst.ask(eq("lenta"), any(BigDecimal.class)))
         .thenAnswer(call -> {
           running.countDown();
           release.await(10, TimeUnit.SECONDS);
           return answer(0);
         });
-    when(analyst.ask("rápida")).thenReturn(answer(0));
+    when(analyst.ask(eq("rápida"), any(BigDecimal.class))).thenReturn(answer(0));
     try (ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {
       Future<Integer> first = pool.submit(() -> statusOf("2.0.0.1", "lenta"));
       Future<Integer> second = pool.submit(() -> statusOf("2.0.0.2", "lenta"));
@@ -168,8 +209,9 @@ class AskControllerTest {
   /** D7: what happened is counted, without who asked or what. */
   @Test
   void countsOutcomesForTheStatsLine() throws Exception {
-    when(analyst.ask("a")).thenReturn(answer(1));
-    when(analyst.ask("b")).thenThrow(failure(AnalystException.Kind.TIMEOUT));
+    when(analyst.ask(eq("a"), any(BigDecimal.class))).thenReturn(answer(1));
+    when(analyst.ask(eq("b"), any(BigDecimal.class)))
+        .thenThrow(failure(AnalystException.Kind.TIMEOUT));
     ask("3.0.0.1", "{\"question\": \"a\"}").andExpect(status().isOk());
     ask("3.0.0.2", "{\"question\": \"b\"}").andExpect(status().isGatewayTimeout());
 
@@ -186,7 +228,7 @@ class AskControllerTest {
 
   @Test
   void aQuestionTheDataCannotAnswerHasNoSqlNorData() throws Exception {
-    when(analyst.ask(any()))
+    when(analyst.ask(any(), any(BigDecimal.class)))
         .thenReturn(
             new Answer(
                 "O banco não tem vendas.",
@@ -233,7 +275,7 @@ class AskControllerTest {
   void analystFailuresBecomeApiErrors(
       AnalystException.Kind kind, int status, String code, String retryAfter) throws Exception {
     AnalystException failure = failure(kind);
-    when(analyst.ask(any())).thenThrow(failure);
+    when(analyst.ask(any(), any(BigDecimal.class))).thenThrow(failure);
 
     var result =
         ask("2.2.2." + kind.ordinal(), "{\"question\": \"x\"}")
@@ -249,7 +291,7 @@ class AskControllerTest {
 
   @Test
   void eachIpHasALimitAndIsToldWhenToComeBack() throws Exception {
-    when(analyst.ask(any())).thenReturn(answer(0));
+    when(analyst.ask(any(), any(BigDecimal.class))).thenReturn(answer(0));
     for (int i = 0; i < 3; i++) {
       ask("3.3.3.3", "{\"question\": \"q\"}").andExpect(status().isOk());
     }
@@ -265,7 +307,7 @@ class AskControllerTest {
 
   @Test
   void aHeavyQueryPutsTheIpInBackoff() throws Exception {
-    when(analyst.ask(any())).thenReturn(answer(1));
+    when(analyst.ask(any(), any(BigDecimal.class))).thenReturn(answer(1));
     ask("4.4.4.4", "{\"question\": \"q\"}").andExpect(status().isOk());
 
     ask("4.4.4.4", "{\"question\": \"q\"}")
@@ -274,13 +316,13 @@ class AskControllerTest {
         .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("exigiu")))
         .andExpect(header().string("Retry-After", "60"));
     // Other clients go on.
-    when(analyst.ask(any())).thenReturn(answer(0));
+    when(analyst.ask(any(), any(BigDecimal.class))).thenReturn(answer(0));
     ask("4.4.4.6", "{\"question\": \"q\"}").andExpect(status().isOk());
   }
 
   @Test
   void aFailedHeavyQueryChargesTheIpToo() throws Exception {
-    when(analyst.ask(any()))
+    when(analyst.ask(any(), any(BigDecimal.class)))
         .thenThrow(failure(AnalystException.Kind.NO_VALID_SQL).withHeavyQueries(2));
 
     ask("4.4.4.5", "{\"question\": \"q\"}").andExpect(status().isUnprocessableEntity());
@@ -313,7 +355,8 @@ class AskControllerTest {
 
   @Test
   void unexpectedErrorsSayNothingInternal() throws Exception {
-    when(analyst.ask(any())).thenThrow(new IllegalStateException("/home/secret/path"));
+    when(analyst.ask(any(), any(BigDecimal.class)))
+        .thenThrow(new IllegalStateException("/home/secret/path"));
 
     ask("7.7.7.7", "{\"question\": \"q\"}")
         .andExpect(status().isInternalServerError())

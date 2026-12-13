@@ -17,15 +17,15 @@ production container), never against the live site.
 | --- | --- |
 | The model answers in JSON with a fixed shape (`sql`, `assumptions`, `cannot_answer`); anything else does not count as an attempt | Strict JSON Schema, or JSON mode |
 | The SQL goes through the validator (a single `SELECT`, allowed functions only, size, depth) before it runs | 10,000 characters, 64 levels |
-| Text written inside the SQL (`SELECT 'phrase' AS "title"`), which would show up in cells and headers | quoted texts up to 50 characters (200 in total), column names up to 40 |
+| Text written inside the SQL (`SELECT 'phrase' AS "title"`), which would show up in cells and headers | quoted texts up to 50 characters (200 in total), column names and aliases up to 40 (200 in total) |
 | Assumptions shown to the user | up to 3, each up to 200 characters; those that mention SQL, the database or columns are dropped |
-| Refusal (`cannot_answer`) | up to 300 characters; above that, a fixed sentence |
-| Written answer | JSON with a fixed shape: a text up to 280 characters, or a sentence up to 150 and a list of up to 50 items (label up to 80, value up to 40); outside the shape, a fixed sentence |
-| `max_tokens` | 1,024 on the SQL call, 2,048 on the answer call |
+| Refusal (`cannot_answer`) | always the same fixed sentence, without assumptions; the model's own text only goes to the log |
+| Written answer | JSON with a fixed shape: a text up to 280 characters, or a sentence up to 150 and a list of up to 50 items (a list longer than the result becomes the fixed sentence; label up to 80, value up to 40); outside the shape, a fixed sentence |
+| `max_tokens` | 768 on the SQL call, 2,048 on the answer call |
 | The generated SQL | never leaves the API (it stays in the server log) |
 | Body sent to the provider | fixed list of parameters (configured model, messages, `max_tokens`, `temperature`, `seed`, `response_format`, `enable_thinking`); never tools or web search, which are billed separately. A test checks the body for each model |
 | Calls per question | up to 3 SQL attempts and 4 LLM calls, 20 s per call, 60 s per question, 15 s reserved for the answer |
-| Spending | global daily cap of US$ 0.11 |
+| Spending | global daily cap of US$ 0.11; each call reserves its worst case before it is made |
 
 On the page, everything that comes from the API goes in as text (`textContent`), never as HTML, and
 the site is served with a CSP that only allows the site's own files, the API and the feedback
@@ -36,6 +36,8 @@ Worker.
 | Limit | Default |
 | --- | --- |
 | Questions per IP | 5 per minute, 30 per hour, 1 at a time |
+| LLM spending per IP | US$ 0.01 per UTC day; a question starts only if what is left covers its worst case (~US$ 0.0066), and it can never spend more than what is left |
+| `/api/status` and `/actuator/health` per IP | 120 per minute, then `429` until the minute turns |
 | Wait after a query that ran out of memory or time | 1 min, doubling with each new one, up to 1 h |
 | Questions at the same time, across everyone | 2; the next one waits up to 10 s and gets `503 BUSY` with `Retry-After` |
 | SQL queries at the same time | 2 |
@@ -108,6 +110,9 @@ The Worker logs only the kind of a failure, never the payload.
 
 ## Known risks
 
+- A flood of requests from one machine to `/api/status` or `/actuator/health` gets a cheap `429`,
+  but answering even that takes CPU: on Render's free plan (0.1 CPU) a big enough flood still
+  slows the site down. Only a proxy in front of the app could absorb it.
 - Someone with many IPs can keep the worker restarting (each replacement takes ~6 s with 0.1 CPU).
   Other users wait or get `BUSY`, but the API does not stop.
 - With native code running in the worker (only through a DuckDB flaw), it could still write to

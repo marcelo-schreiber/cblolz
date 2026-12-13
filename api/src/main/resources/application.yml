@@ -126,8 +126,10 @@ llm:
   # Output tokens per call. The SQL call returns a small JSON (SQL + up to 3 short assumptions,
   # ~100 to 500 tokens); with reasoning on it gets thinking-budget more. The answer is a JSON with
   # a short text or a list of up to 50 items (~25 tokens each: ~1,300). Past this the provider cuts
-  # the text, and a cut JSON becomes "Veja o resultado na tabela."
-  sql-max-tokens: 1024
+  # the text, and a cut JSON becomes "Veja o resultado na tabela." 768 for the SQL: real replies stay
+  # under ~500 (eval reports, 2026-12-13), and each token here raises the worst case every
+  # question reserves against its client's daily share (PI-001).
+  sql-max-tokens: 768
   answer-max-tokens: 2048
   temperature: 0.2
   seed: 7
@@ -206,6 +208,10 @@ api:
   # question-wait for a slot, then get 503 BUSY with Retry-After. Each question takes ~3 to 15 s.
   max-concurrent-questions: 2
   question-wait: 10s
+  # Requests per client per minute to /api/status and /actuator/health, outside the questions'
+  # limits: the site polls at most every 2 s while the server wakes (30 a minute per tab), so this
+  # only stops a flood from one machine (BB-001).
+  probe-per-minute: 120
   cors:
     # Sites that may call the API from a browser, comma-separated (the front-end on Netlify; add
     # its own domain here when it has one). Exact origins only, never *.
