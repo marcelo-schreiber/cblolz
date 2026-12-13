@@ -28,7 +28,8 @@ production container), never against the live site.
 | Spending | global daily cap of US$ 0.11 |
 
 On the page, everything that comes from the API goes in as text (`textContent`), never as HTML, and
-the site is served with a CSP that only allows the site's own files and the API.
+the site is served with a CSP that only allows the site's own files, the API and the feedback
+Worker.
 
 ## API limits
 
@@ -63,8 +64,8 @@ other processes of the same user.
 
 ## What is stored
 
-cblolz has no writable database, user account, cookie or session. It only writes to the server
-log:
+cblolz has no user account, cookie or session. The API has no writable database and only writes to
+the server log:
 
 - the start of each question (up to 200 characters), the outcome (answered, refused, error), the
   time, the estimated cost and the tokens;
@@ -76,6 +77,25 @@ log:
 The log stays on Render for as long as the plan keeps it. The question also goes to the LLM
 provider (EmpirioLabs AI) to generate the SQL and the answer. Do not put personal data in
 questions.
+
+### Feedback on answers
+
+When a visitor marks an answer right or wrong, the site sends it to a separate Cloudflare Worker
+(`feedback/`), never to the API, and the Worker stores it in a Cloudflare D1 database: the verdict,
+the optional comment (up to 500 characters), the question, and the answer as the page showed it
+(text, list, assumptions, notes and rows). No IP, user agent or other client data is stored; the
+generated SQL is not there either (the site never had it). Rows are kept until the maintainer
+deletes them after review.
+
+| Limit | Value |
+| --- | --- |
+| Per client (IPv4 address or IPv6 /64) | 5 per minute, per Cloudflare location (approximate) |
+| Across everyone | 500 per UTC day, then `429 DAILY_LIMIT` until midnight UTC |
+| Body | 32 KB of UTF-8 JSON, with a fixed shape; anything else is refused, never coerced |
+| Characters | control characters (other than tab and line breaks) and bidirectional overrides are refused, since the rows are read in a terminal |
+| CORS | only the site's origin (`ALLOWED_ORIGINS`), `POST` only, no credentials |
+
+The Worker logs only the kind of a failure, never the payload.
 
 ## Image and dependencies
 

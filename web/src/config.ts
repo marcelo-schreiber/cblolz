@@ -7,5 +7,15 @@ export const API_URL: string = (
   import.meta.env.VITE_API_URL ?? (import.meta.env.PROD ? "https://cblolz.onrender.com" : "")
 ).replace(/\/+$/, "");
 
+/**
+ * Where "right/wrong" on an answer goes: a Cloudflare Worker (feedback/), not Render. In
+ * development it is empty: the Vite dev server forwards /feedback to `wrangler dev`.
+ * VITE_FEEDBACK_URL, set at build time on Netlify, overrides it.
+ */
+export const FEEDBACK_URL: string = (
+  import.meta.env.VITE_FEEDBACK_URL ??
+  (import.meta.env.PROD ? "https://cblolz-feedback.marcelorissette15.workers.dev" : "")
+).replace(/\/+$/, "");
+
 /** The API refuses longer questions (llm.max-question-length). */
 export const MAX_QUESTION_LENGTH = 500;

@@ -5,6 +5,6 @@ import "./styles/tokens.css";
 import "./styles/main.css";
 
 import { start } from "./app";
-import { API_URL } from "./config";
+import { API_URL, FEEDBACK_URL } from "./config";
 
-start(document, { baseUrl: API_URL });
+start(document, { baseUrl: API_URL, feedbackUrl: FEEDBACK_URL });

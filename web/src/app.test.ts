@@ -254,3 +254,55 @@ describe("the page", () => {
     expect(api.asked).toEqual([]);
   });
 });
+
+describe("feedback on an answer", () => {
+  it("shows right/wrong under an answer and posts the verdict to the feedback Worker", async () => {
+    const api = fakeApi(["ready"], [() => json(200, ANSWER)]);
+    const posted: { url: string; body: unknown }[] = [];
+    const fetch = (async (url: string | URL | Request, init?: RequestInit) => {
+      if (String(url).endsWith("/feedback")) {
+        posted.push({ url: String(url), body: JSON.parse(String(init?.body)) });
+        return new Response(null, { status: 204 });
+      }
+      return api.fetch(url, init);
+    }) as typeof globalThis.fetch;
+    const app = launch({ ...api, fetch }, { feedbackUrl: "https://w.example" });
+    await until(() => app.status() === "ready");
+
+    await app.submit("Quantos jogos?");
+    $<HTMLButtonElement>('[data-verdict="right"]').click();
+    await until(() => $(".feedback-status").textContent === "Obrigado.");
+
+    expect(posted).toHaveLength(1);
+    expect(posted[0]!.url).toBe("https://w.example/feedback");
+    expect(posted[0]!.body).toMatchObject({
+      verdict: "right",
+      question: "Quantos jogos?",
+      answer: ANSWER.answer,
+    });
+  });
+
+  it("shows no feedback buttons without a feedback address, nor under an error", async () => {
+    const api = fakeApi(
+      ["ready"],
+      [() => json(200, ANSWER), () => json(422, { error: "NO_VALID_SQL", message: "x" })],
+    );
+    const app = launch(api);
+    await until(() => app.status() === "ready");
+
+    await app.submit("Quantos jogos?");
+    expect(document.querySelector(".feedback")).toBeNull();
+    app.stop();
+
+    const withFeedback = launch(
+      fakeApi(["ready"], [() => json(422, { error: "NO_VALID_SQL", message: "x" })]),
+      {
+        feedbackUrl: "",
+      },
+    );
+    await until(() => withFeedback.status() === "ready");
+    await withFeedback.submit("Quantos jogos?");
+    expect(document.querySelector(".result-error")).not.toBeNull();
+    expect(document.querySelector(".feedback")).toBeNull();
+  });
+});

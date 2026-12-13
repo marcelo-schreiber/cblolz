@@ -69,7 +69,7 @@ jobs:
         run: scripts/docker-check.sh cblolz:ci
 
       # Known vulnerabilities with a fix, HIGH or CRITICAL, in the image (OS packages and the jars)
-      # and in the front-end's lockfile. A finding that does not apply goes to api/.trivyignore with
+      # and in the front-end's and the feedback Worker's lockfiles. A finding that does not apply goes to api/.trivyignore with
       # the reason. Trivy is checksum-pinned like gitleaks (its GitHub Action had tags hijacked in
       # 2026; a binary checked against a known SHA-256 does not move).
       - name: Install Trivy (checksum-pinned)
@@ -83,12 +83,14 @@ jobs:
           echo "${TRIVY_SHA256}  trivy.tar.gz" | sha256sum -c -
           tar -xzf trivy.tar.gz trivy
 
-      - name: Scan the image and the front-end lockfile (Trivy)
+      - name: Scan the image and the pnpm lockfiles (Trivy)
         run: |
           "$RUNNER_TEMP/trivy" image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 \
             --ignorefile .trivyignore cblolz:ci
           "$RUNNER_TEMP/trivy" fs --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed \
             --exit-code 1 ../web
+          "$RUNNER_TEMP/trivy" fs --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed \
+            --exit-code 1 ../feedback
 
   web:
     name: Front-end (format, types, tests, build)
@@ -115,6 +117,35 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       # Prettier, tsc (strict), Vitest and the production build: what Netlify runs too.
+      - name: Verify
+        run: pnpm run verify
+
+  feedback:
+    name: Feedback Worker (format, types, tests, bundle)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: feedback
+    env:
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: feedback/package.json
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: feedback/.tool-versions
+          cache: pnpm
+          cache-dependency-path: feedback/pnpm-lock.yaml
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      # Prettier, tsc (strict), Vitest (the real migrations on Node's SQLite) and wrangler's bundle
+      # (--dry-run: no Cloudflare account needed). Deploying is by hand (pnpm run deploy).
       - name: Verify
         run: pnpm run verify
 

@@ -1,0 +1,9 @@
+{
+  "printWidth": 100,
+  "overrides": [
+    {
+      "files": "wrangler.jsonc",
+      "options": { "useTabs": true, "trailingComma": "none" }
+    }
+  ]
+}
