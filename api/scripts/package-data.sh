@@ -3,12 +3,12 @@
 # with zstd, plus a SHA256SUMS. The output is reproducible: the same files give the same bytes (tar
 # with fixed order, dates and owner).
 #
-#   scripts/package-data.sh            # raw/lta-south-2025 + data/cblolz.duckdb -> dist/
+#   scripts/package-data.sh            # raw/cblol + data/cblolz.duckdb -> dist/
 #
 # Optional variables: RAW_DIR, DB, OUT.
 set -euo pipefail
 
-RAW_DIR=${RAW_DIR:-raw/lta-south-2025}
+RAW_DIR=${RAW_DIR:-raw/cblol}
 DB=${DB:-data/cblolz.duckdb}
 OUT=${OUT:-dist}
 

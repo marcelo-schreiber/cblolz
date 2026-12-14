@@ -108,6 +108,19 @@ final class IngestQueries {
             .withOrderBy("T.OverviewPage"));
   }
 
+  /**
+   * Team renames, rebrands and acquisitions that involve any of these names (team page names and
+   * display names): how a club's pages connect across seasons.
+   */
+  static NamedQuery teamRenames(Collection<String> names) {
+    return new NamedQuery(
+        "team_renames",
+        CargoQuery.from(
+                "TeamRenames=TR", "TR.Date, TR.OriginalName, TR.NewName, TR.Verb, TR.IsSamePage")
+            .withWhere(in("TR.OriginalName", names) + " OR " + in("TR.NewName", names))
+            .withOrderBy("TR.Date, TR.OriginalName, TR.NewName"));
+  }
+
   /** Player infoboxes, resolved through PlayerRedirects because players rename. */
   static NamedQuery players(Collection<String> playerLinks) {
     return new NamedQuery(

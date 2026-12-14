@@ -54,5 +54,14 @@ class IngestQueriesLiveIT {
         client.cargoQuery(IngestQueries.players(List.of(link)).query());
     assertThat(players).isNotEmpty();
     assertThat(players.get(0)).containsKeys("AllName", "OverviewPage", "Name", "Country");
+
+    List<Map<String, String>> renames =
+        client.cargoQuery(IngestQueries.teamRenames(List.of("Isurus Estral")).query());
+    assertThat(renames)
+        .anySatisfy(rename ->
+            assertThat(rename)
+                .containsEntry("OriginalName", "Isurus Estral")
+                .containsEntry("NewName", "Isurus")
+                .containsEntry("Verb", "rename"));
   }
 }

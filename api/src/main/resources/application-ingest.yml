@@ -8,9 +8,11 @@ cblolz:
   answers-questions: false
 
 ingest:
-  output-dir: raw/lta-south-2025
-  # In 2025 the Brazilian league ran as LTA South (there is no "CBLOL 2025" on Leaguepedia).
-  # The showmatch and the North+South LTA events are deliberately left out.
+  # One snapshot for every season; its folder name is also the Release archive's (raw-cblol.tar.zst).
+  output-dir: raw/cblol
+  # Leaguepedia tournament pages (Tournaments.OverviewPage). In 2025 the Brazilian league ran as
+  # LTA South (there is no "CBLOL 2025" on Leaguepedia). Left out on purpose: showmatches and the
+  # North+South LTA events. See "Leaguepedia coverage" in CLAUDE.md before adding pages.
   tournaments:
     - LTA South/2025 Season/Split 1
     - LTA South/2025 Season/Split 2

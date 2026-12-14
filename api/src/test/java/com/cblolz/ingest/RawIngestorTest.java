@@ -78,6 +78,7 @@ class RawIngestorTest {
           .containsEntry("scoreboard_players", 2)
           .containsEntry("teams", 2)
           .containsEntry("players", 2)
+          .containsEntry("team_renames", 2)
           .containsEntry("postgame_metadata", 2);
       assertThat(report.games()).isEqualTo(1);
       assertThat(report.timelines()).isEqualTo(1);
@@ -97,6 +98,19 @@ class RawIngestorTest {
       // Teams and players are looked up from what the scoreboards mention.
       assertThat(whereOf(wiki, "Teams=T")).contains("'LOUD'", "'paiN Gaming'");
       assertThat(whereOf(wiki, "PlayerRedirects=PR, Players=P")).contains("'Robo'", "'Wizer'");
+
+      // Renames are followed through names outside the data until no new name shows up.
+      List<String> renameQueries =
+          wiki.requests().stream()
+              .filter(r -> "TeamRenames=TR".equals(r.param("tables")))
+              .filter(r -> "0".equals(r.param("offset")))
+              .map(r -> r.param("where"))
+              .toList();
+      assertThat(renameQueries).hasSize(3);
+      assertThat(renameQueries.get(0)).contains("'LOUD'").doesNotContain("Old LOUD");
+      assertThat(renameQueries.get(2)).contains("'Older LOUD'");
+      JsonNode renames = json.readTree(out.resolve("cargo/team_renames.json").toFile());
+      assertThat(renames).hasSize(2);
     }
   }
 
@@ -181,6 +195,12 @@ class RawIngestorTest {
           case "ScoreboardPlayers=SP" -> "{\"Link\":\"Robo\"},{\"Link\":\"Wizer\"}";
           case "Teams=T" -> "{\"OverviewPage\":\"LOUD\"},{\"OverviewPage\":\"paiN Gaming\"}";
           case "PlayerRedirects=PR, Players=P" -> "{\"AllName\":\"Robo\"},{\"AllName\":\"Wizer\"}";
+          case "TeamRenames=TR" ->
+              "{\"OriginalName\":\"Old LOUD\",\"NewName\":\"LOUD\",\"Verb\":\"rename\"}"
+                  + (request.param("where").contains("'Old LOUD'")
+                      ? ",{\"OriginalName\":\"Older LOUD\",\"NewName\":\"Old LOUD\","
+                          + "\"Verb\":\"rebrand\"}"
+                      : "");
           case "PostgameJsonMetadata=PJ" ->
               "{\"GameId\":\"g1\",\"StatsPage\":\"V5 data:LOLTMNT01 1\","
                   + "\"TimelinePage\":\"V5 data:LOLTMNT01 1/Timeline\"},"
