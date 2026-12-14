@@ -16,9 +16,9 @@ ARG JDK_IMAGE=eclipse-temurin:25-jdk-noble@sha256:e1a6ad3d4280bd8c0e501c240b51c8
 ARG JRE_IMAGE=eclipse-temurin:25-jre-noble@sha256:22979b66470fe2b26bfe2716793388ddcc131cc6965772f1d0383c8154138fdd
 
 # The raw snapshot the database is built from: bump with a new Release (and DATA_TAG in evals.yml).
-ARG DATA_TAG=data-cblol-v1
+ARG DATA_TAG=data-cblol-v2
 ARG DATA_FILE=raw-cblol.tar.zst
-ARG DATA_SHA256=47eb7c070512059bf6f1058ca84ad8d501d2b27f4b16d36907a8562bccb1f691
+ARG DATA_SHA256=891e7794b8ee4d00d3c3d1b266084e71c5938837d611d60f5f3baeea1a615f96
 ARG DATA_URL=https://github.com/marcelo-schreiber/cblolz/releases/download
 
 # --- The jar --------------------------------------------------------------------------------------

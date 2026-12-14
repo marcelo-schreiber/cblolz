@@ -29,7 +29,7 @@ public final class TestDatabase {
         Path file = dir.resolve("cblolz.duckdb");
         new Transformer(
                 new ObjectMapper(),
-                new TransformProperties(FIXTURE, file, List.of(), FIXTURE_STAGES))
+                new TransformProperties(FIXTURE, file, List.of(), FIXTURE_STAGES, List.of()))
             .run();
         database = file;
       } catch (IOException e) {

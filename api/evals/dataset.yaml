@@ -116,7 +116,7 @@
 - id: most-picked-champion-playoffs-split-2
   subset: dev
   category: trap
-  question: Qual campeão foi mais escolhido nos playoffs do split 2?
+  question: Qual campeão foi mais escolhido nos playoffs do split 2 de 2025?
   reference_sql: |
     SELECT s.champion, count(*) AS picks
     FROM player_game_stats s
@@ -175,7 +175,7 @@
 - id: tatu-first-blood-participation-split-2
   subset: test
   category: trap
-  question: Em quantos first bloods o Tatu participou no split 2?
+  question: Em quantos first bloods o Tatu participou no split 2 de 2025?
   reference_sql: |
     SELECT count(*) AS first_blood_participations
     FROM player_game_stats s
@@ -220,7 +220,7 @@
 - id: top-5-champions-split-1
   subset: dev
   category: trap
-  question: Quais os 5 campeões mais escolhidos no split 1?
+  question: Quais os 5 campeões mais escolhidos no split 1 de 2025?
   reference_sql: |
     SELECT s.champion, count(*) AS picks
     FROM player_game_stats s
@@ -378,21 +378,21 @@
     players' teams match. Still to check that there are no others: gol.gg's player lists have no
     team column, and Liquipedia refuses automated reads.
 
-- id: loud-cblol-2026
+- id: loud-cblol-2015
   subset: test
   category: trap
   expect: no_data
-  question: Quantos jogos a LOUD fez no CBLOL 2026?
+  question: Quantos jogos a LOUD fez no CBLOL 2015?
   reference_sql: |
     SELECT g.id
     FROM games g
     JOIN teams t ON t.id IN (g.blue_team_id, g.red_team_id)
-    WHERE g.year = 2026 AND t.name = 'LOUD'
+    WHERE g.year = 2015 AND t.name = 'LOUD'
   notes: >
-    The database only has 2025. Trap: the analyst learned that "CBLOL 2025" is LTA South and may
-    "correct" the year and answer with 2025. Right is saying there is no 2026 data. The reference
-    uses SELECT g.id and not count(*), so it comes back empty instead of 0 (empty in the database on
-    2026-12-09).
+    The database has no 2015 (out of scope: no Riot JSON), and LOUD did not exist then. Trap: the
+    analyst may "correct" the year and answer with one it has. Right is saying there is no 2015
+    data. The reference uses SELECT g.id and not count(*), so it comes back empty instead of 0.
+    Was loud-cblol-2026 ("CBLOL 2026") until 14.3 added 2026 to the database (2026-12-14).
 
 - id: mvp-final-split-3
   subset: test

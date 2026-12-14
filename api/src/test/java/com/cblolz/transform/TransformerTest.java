@@ -270,6 +270,22 @@ class TransformerTest {
   }
 
   @Test
+  void aRemadeGameUsesTheRiotGameTheScoreboardNames() throws Exception {
+    // As in 2024 Split 2: the remade game's Riot JSON is listed first for the same GameId.
+    Path raw =
+        fixtureWith(
+            "cargo/postgame_metadata.json",
+            "[\n {",
+            "[{\"GameId\": \"LTA South/2025 Season/Split 1_Round 1_1_1\","
+                + " \"StatsPage\": \"V5 data:LOLTMNT01 1\", \"RiotPlatformGameId\":"
+                + " \"LOLTMNT01_1\"},\n {");
+    Path db = dir.resolve("cblolz.duckdb");
+    transform(raw, db);
+
+    assertThat(query(db, "SELECT id FROM games")).containsExactly(List.of("LOLTMNT01_191597"));
+  }
+
+  @Test
   void stagesMayNamePagesTheSnapshotDoesNotHold() throws Exception {
     // The configuration covers every season; an older Release holds fewer pages.
     List<TransformProperties.Stages> stages =
@@ -336,8 +352,18 @@ class TransformerTest {
       Path db,
       List<TransformProperties.Organization> organizations,
       List<TransformProperties.Stages> stages) {
+    return transform(raw, db, organizations, stages, List.of());
+  }
+
+  static Transformer.Report transform(
+      Path raw,
+      Path db,
+      List<TransformProperties.Organization> organizations,
+      List<TransformProperties.Stages> stages,
+      List<TransformProperties.AcceptedMismatch> acceptedMismatches) {
     return new Transformer(
-            new ObjectMapper(), new TransformProperties(raw, db, organizations, stages))
+            new ObjectMapper(),
+            new TransformProperties(raw, db, organizations, stages, acceptedMismatches))
         .run();
   }
 

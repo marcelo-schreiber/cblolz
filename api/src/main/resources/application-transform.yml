@@ -42,3 +42,10 @@ transform:
         [Play-In Round 1, Play-In Last Chance, Round 1, Round 2, Round 3, Round 4, Finals]
     - tournament: CBLOL/2027 Season/Promotion
       playoff-tabs: []
+  # Games whose Riot timeline and match JSON disagree in a way no rule explains (Riot data errors):
+  # their timeline checks warn instead of stopping the build. Each needs a reason.
+  accepted-mismatches:
+    - game: ESPORTSTMNT04_2450333
+      reason: >-
+        A kill at 25:57 by Azir's team names Amumu (participant 5) as the killer without any of his
+        damage; Riot's player stats leave it out, its team kills count it

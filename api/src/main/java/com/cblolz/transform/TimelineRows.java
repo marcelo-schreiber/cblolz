@@ -76,6 +76,11 @@ final class TimelineRows {
   /** ITEM_PURCHASED events with participant 0, left out. */
   int purchasesWithoutBuyer;
 
+  /** Checks that failed on an accepted game (see {@link #acceptingMismatches()}). */
+  final List<String> mismatches = new ArrayList<>();
+
+  private boolean acceptMismatches;
+
   private final String gameId;
   private final Map<Integer, Participant> participants;
   private final Map<Integer, Integer> teamIds;
@@ -89,6 +94,19 @@ final class TimelineRows {
     this.gameId = gameId;
     this.participants = participants;
     this.teamIds = teamIds;
+  }
+
+  /** For a game in transform.accepted-mismatches: the match checks collect instead of throwing. */
+  TimelineRows acceptingMismatches() {
+    acceptMismatches = true;
+    return this;
+  }
+
+  private void mismatch(String message) {
+    if (!acceptMismatches) {
+      throw new IllegalStateException(message);
+    }
+    mismatches.add(message);
   }
 
   TimelineRows read(JsonNode timeline, JsonNode riot) {
@@ -125,15 +143,32 @@ final class TimelineRows {
     Participant victim = participant(event.path("victimId").asInt(), "victimId");
     Row row = event(event, "kill", null);
     // An execution (death to a tower or minion) has killerId 0: the kill goes to the other team.
-    row.set(
-        GameEvents.TEAM_ID,
-        killer == 0 ? opponent(victim.teamId()) : participant(killer, "killerId").teamId());
+    // A death to jungle monsters alone is nobody's kill, and Riot's team kills leave it out (one
+    // game, 2022).
+    Integer team =
+        killer != 0
+            ? Integer.valueOf(participant(killer, "killerId").teamId())
+            : diedToMonstersOnly(event) ? null : Integer.valueOf(opponent(victim.teamId()));
+    row.set(GameEvents.TEAM_ID, team);
     row.set(GameEvents.PLAYER_ID, killer == 0 ? null : participant(killer, "killerId").playerId());
     row.set(GameEvents.VICTIM_PLAYER_ID, victim.playerId());
     row.set(GameEvents.FIRST_BLOOD, firstBlood);
     row.set(GameEvents.BOUNTY_GOLD, event.path("bounty").asInt(0));
     row.set(GameEvents.SHUTDOWN_GOLD, event.path("shutdownBounty").asInt(0));
     finish(row, event, null);
+  }
+
+  private static boolean diedToMonstersOnly(JsonNode kill) {
+    JsonNode damage = kill.path("victimDamageReceived");
+    if (damage.isEmpty()) {
+      return false;
+    }
+    for (JsonNode source : damage) {
+      if (!"MONSTER".equals(source.path("type").asText())) {
+        return false;
+      }
+    }
+    return true;
   }
 
   private void addMonster(JsonNode event) {
@@ -327,7 +362,7 @@ final class TimelineRows {
         Transformer.requiredInt(p, "assists")
       };
       if (counted[0] != expected[0] || counted[1] != expected[1] || counted[2] != expected[2]) {
-        throw new IllegalStateException(
+        mismatch(
             "Timeline gives participant %d %d/%d/%d, the match JSON says %d/%d/%d"
                 .formatted(
                     p.path("participantId").asInt(),
@@ -343,7 +378,7 @@ final class TimelineRows {
       }
     }
     if (!Objects.equals(firstBloodKiller, riotFirstBlood)) {
-      throw new IllegalStateException(
+      mismatch(
           "First kill of the timeline is by player %s, the match JSON says %s"
               .formatted(firstBloodKiller, riotFirstBlood));
     }
@@ -353,7 +388,7 @@ final class TimelineRows {
         int expected = team.path("objectives").path(objective).path("kills").asInt(0);
         int counted = byTeamAndType.getOrDefault(teamId + "/" + type, 0);
         if (counted != expected) {
-          throw new IllegalStateException(
+          mismatch(
               "Timeline gives team %d %d %s events, the match JSON says %d"
                   .formatted(team.path("teamId").asInt(), counted, type, expected));
         }
