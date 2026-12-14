@@ -1,6 +1,6 @@
 """Builds fixtures/raw-mini from a full raw snapshot: one real game (LOUD x paiN, LTA South 2025
-Split 1, game 1) with only the Data Dragon entries it uses (champions played or banned, items held
-or bought). Run from the repository root:
+Split 1, game 1) with only the Data Dragon entries it uses (champions played or banned, items held,
+bought or sold), plus the rune and summoner spell files whole. Run from the repository root:
 
     python3 src/test/resources/fixtures/make_raw_mini.py raw/cblol
 """
@@ -39,12 +39,12 @@ for kind in ["games", "timelines"]:
 
 match = json.load(gzip.open(f"{SRC}/games/{GAME}.json.gz"))
 timeline = json.load(gzip.open(f"{SRC}/timelines/{GAME}.json.gz"))
-# Champions played and banned; items in the final inventories and every item bought.
+# Champions played and banned; items in the final inventories and every item bought or sold.
 champ_ids = {str(p["championId"]) for p in match["participants"]}
 champ_ids |= {str(b["championId"]) for t in match["teams"] for b in t["bans"]}
 item_ids = {str(p[f"item{i}"]) for p in match["participants"] for i in range(7)}
 item_ids |= {str(e["itemId"]) for f in timeline["frames"] for e in f["events"]
-             if e["type"] == "ITEM_PURCHASED"}
+             if e["type"] in ("ITEM_PURCHASED", "ITEM_SOLD")}
 version = match["gameVersion"].split(".")[0] + "." + match["gameVersion"].split(".")[1] + ".1"
 for lang in ["en_US", "pt_BR"]:
     base = f"{SRC}/ddragon/{version}/{lang}"
@@ -54,5 +54,6 @@ for lang in ["en_US", "pt_BR"]:
     items = json.load(open(f"{base}/item.json"))
     items["data"] = {k: v for k, v in items["data"].items() if k in item_ids}
     dump(f"ddragon/{version}/{lang}/item.json", items)
-    shutil.copy(f"{base}/runesReforged.json", f"{DST}/ddragon/{version}/{lang}/runesReforged.json")
+    for name in ["runesReforged.json", "summoner.json"]:
+        shutil.copy(f"{base}/{name}", f"{DST}/ddragon/{version}/{lang}/{name}")
 print("wrote", DST)

@@ -388,6 +388,8 @@ final class Tables {
     static final Column<Integer> CS = integer("cs");
     static final Column<Integer> JUNGLE_CS = integer("jungle_cs");
     static final Column<Integer> DAMAGE_TO_CHAMPIONS = integer("damage_to_champions");
+    static final Column<Integer> POSITION_X = integer("position_x");
+    static final Column<Integer> POSITION_Y = integer("position_y");
 
     static final Table TABLE =
         new Table(
@@ -403,7 +405,9 @@ final class Tables {
             LEVEL,
             CS,
             JUNGLE_CS,
-            DAMAGE_TO_CHAMPIONS);
+            DAMAGE_TO_CHAMPIONS,
+            POSITION_X,
+            POSITION_Y);
 
     private PlayerFrames() {}
   }
@@ -422,6 +426,47 @@ final class Tables {
     private ItemPurchases() {}
   }
 
+  /** {@code item_sales}. */
+  static final class ItemSales {
+    static final Column<String> GAME_ID = varchar("game_id");
+    static final Column<Integer> PLAYER_ID = integer("player_id");
+    static final Column<Integer> TEAM_ID = integer("team_id");
+    static final Column<Integer> GAME_TIME_SECONDS = integer("game_time_seconds");
+    static final Column<Integer> ITEM_ID = integer("item_id");
+
+    static final Table TABLE =
+        new Table("item_sales", GAME_ID, PLAYER_ID, TEAM_ID, GAME_TIME_SECONDS, ITEM_ID);
+
+    private ItemSales() {}
+  }
+
+  /** {@code level_ups}. */
+  static final class LevelUps {
+    static final Column<String> GAME_ID = varchar("game_id");
+    static final Column<Integer> PLAYER_ID = integer("player_id");
+    static final Column<Integer> TEAM_ID = integer("team_id");
+    static final Column<Integer> GAME_TIME_SECONDS = integer("game_time_seconds");
+    static final Column<Integer> LEVEL = integer("level");
+
+    static final Table TABLE =
+        new Table("level_ups", GAME_ID, PLAYER_ID, TEAM_ID, GAME_TIME_SECONDS, LEVEL);
+
+    private LevelUps() {}
+  }
+
+  /** {@code spell_casts}. */
+  static final class SpellCasts {
+    static final Column<String> GAME_ID = varchar("game_id");
+    static final Column<Integer> PLAYER_ID = integer("player_id");
+    static final Column<Integer> TEAM_ID = integer("team_id");
+    static final Column<String> SPELL = varchar("spell");
+    static final Column<Integer> CASTS = integer("casts");
+
+    static final Table TABLE = new Table("spell_casts", GAME_ID, PLAYER_ID, TEAM_ID, SPELL, CASTS);
+
+    private SpellCasts() {}
+  }
+
   /** Every table, in the order they are written. */
   static final List<Table> ALL =
       List.of(
@@ -435,5 +480,8 @@ final class Tables {
           PicksBans.TABLE,
           GameEvents.TABLE,
           PlayerFrames.TABLE,
-          ItemPurchases.TABLE);
+          ItemPurchases.TABLE,
+          ItemSales.TABLE,
+          LevelUps.TABLE,
+          SpellCasts.TABLE);
 }

@@ -313,7 +313,7 @@ CREATE TABLE game_events (
   position_x INTEGER,
   position_y INTEGER
 );
-COMMENT ON TABLE game_events IS 'Eventos com o momento em que aconteceram: abates, objetivos, torres, inibidores e placas. Para perguntas com tempo ou sobre quem matou quem. Totais por jogo já estão em team_game_stats e player_game_stats. Sentinelas, subidas de nível e habilidades não estão no banco.';
+COMMENT ON TABLE game_events IS 'Eventos com o momento em que aconteceram: abates, objetivos, torres, inibidores e placas. Para perguntas com tempo ou sobre quem matou quem. Totais por jogo já estão em team_game_stats e player_game_stats. Sentinelas e o momento de cada habilidade não estão no banco.';
 COMMENT ON COLUMN game_events.game_id IS 'games.id.';
 COMMENT ON COLUMN game_events.game_time_seconds IS 'Segundo de jogo (15 minutos = 900).';
 COMMENT ON COLUMN game_events.event_type IS '''kill'' (abate), ''dragon'' (inclui o Ancião), ''baron'', ''rift_herald'', ''void_grub'', ''atakhan'', ''tower'', ''inhibitor'' ou ''turret_plate''.';
@@ -342,12 +342,14 @@ CREATE TABLE player_frames (
   cs INTEGER NOT NULL,
   jungle_cs INTEGER NOT NULL,
   damage_to_champions INTEGER NOT NULL,
+  position_x INTEGER NOT NULL,
+  position_y INTEGER NOT NULL,
   PRIMARY KEY (game_id, player_id, minute)
 );
 COMMENT ON TABLE player_frames IS 'Estado de cada jogador em cada minuto completo (valores acumulados, o fim do jogo está em player_game_stats). Diferença de ouro aos 15 minutos contra o oponente de rota: junte a tabela com ela mesma pelo mesmo game_id, minute e role, com times diferentes, ex.: SELECT a.player_id, a.total_gold - b.total_gold FROM player_frames a JOIN player_frames b ON b.game_id = a.game_id AND b.minute = a.minute AND b.role = a.role AND b.team_id <> a.team_id WHERE a.minute = 15.';
 COMMENT ON COLUMN player_frames.game_id IS 'games.id.';
 COMMENT ON COLUMN player_frames.player_id IS 'players.id.';
-COMMENT ON COLUMN player_frames.team_id IS 'teams.id.';
+COMMENT ON COLUMN player_frames.team_id IS 'teams.id. Lado azul: team_id = games.blue_team_id do mesmo jogo.';
 COMMENT ON COLUMN player_frames.role IS 'Função no jogo.';
 COMMENT ON COLUMN player_frames.minute IS 'Minuto, de 0 em diante.';
 COMMENT ON COLUMN player_frames.total_gold IS 'Ouro ganho até o minuto (base do gold diff).';
@@ -357,6 +359,8 @@ COMMENT ON COLUMN player_frames.level IS 'Nível.';
 COMMENT ON COLUMN player_frames.cs IS 'Tropas e monstros.';
 COMMENT ON COLUMN player_frames.jungle_cs IS 'Monstros da selva, já em cs.';
 COMMENT ON COLUMN player_frames.damage_to_champions IS 'Dano a campeões.';
+COMMENT ON COLUMN player_frames.position_x IS 'Posição X no mapa no minuto exato (0 a 15000, da base azul, embaixo à esquerda, à vermelha). Morto: o local da morte.';
+COMMENT ON COLUMN player_frames.position_y IS 'Posição Y (0 a 15000). Lado de cima do mapa (do topo): position_y > position_x. Lado de baixo (do bot): position_y < position_x. O rio é position_x + position_y = 15000: metade azul abaixo, vermelha acima.';
 
 CREATE TABLE item_purchases (
   game_id VARCHAR NOT NULL REFERENCES games (id),
@@ -365,9 +369,51 @@ CREATE TABLE item_purchases (
   game_time_seconds INTEGER NOT NULL,
   item_id INTEGER NOT NULL REFERENCES items (id)
 );
-COMMENT ON TABLE item_purchases IS 'Uma linha por item comprado (compras desfeitas já removidas, consumíveis incluídos). Vendas, itens destruídos e consumidos NÃO estão no banco: perguntas sobre venda de itens não têm resposta. Inventário final em player_game_stats.items.';
+COMMENT ON TABLE item_purchases IS 'Uma linha por item comprado (compras desfeitas já removidas, consumíveis incluídos). Vendas em item_sales. Itens destruídos e consumidos não estão no banco. Inventário final em player_game_stats.items.';
 COMMENT ON COLUMN item_purchases.game_id IS 'games.id.';
 COMMENT ON COLUMN item_purchases.player_id IS 'players.id.';
 COMMENT ON COLUMN item_purchases.team_id IS 'teams.id.';
 COMMENT ON COLUMN item_purchases.game_time_seconds IS 'Segundo de jogo da compra.';
 COMMENT ON COLUMN item_purchases.item_id IS 'items.id.';
+
+CREATE TABLE item_sales (
+  game_id VARCHAR NOT NULL REFERENCES games (id),
+  player_id INTEGER NOT NULL REFERENCES players (id),
+  team_id INTEGER NOT NULL REFERENCES teams (id),
+  game_time_seconds INTEGER NOT NULL,
+  item_id INTEGER NOT NULL REFERENCES items (id)
+);
+COMMENT ON TABLE item_sales IS 'Uma linha por item vendido (vendas desfeitas já removidas).';
+COMMENT ON COLUMN item_sales.game_id IS 'games.id.';
+COMMENT ON COLUMN item_sales.player_id IS 'players.id.';
+COMMENT ON COLUMN item_sales.team_id IS 'teams.id.';
+COMMENT ON COLUMN item_sales.game_time_seconds IS 'Segundo de jogo da venda.';
+COMMENT ON COLUMN item_sales.item_id IS 'items.id.';
+
+CREATE TABLE level_ups (
+  game_id VARCHAR NOT NULL REFERENCES games (id),
+  player_id INTEGER NOT NULL REFERENCES players (id),
+  team_id INTEGER NOT NULL REFERENCES teams (id),
+  game_time_seconds INTEGER NOT NULL,
+  level INTEGER NOT NULL
+);
+COMMENT ON TABLE level_ups IS 'Uma linha por nível alcançado, do 2 em diante (todos começam no 1), com o segundo exato.';
+COMMENT ON COLUMN level_ups.game_id IS 'games.id.';
+COMMENT ON COLUMN level_ups.player_id IS 'players.id.';
+COMMENT ON COLUMN level_ups.team_id IS 'teams.id.';
+COMMENT ON COLUMN level_ups.game_time_seconds IS 'Segundo de jogo em que chegou ao nível.';
+COMMENT ON COLUMN level_ups.level IS 'Nível alcançado.';
+
+CREATE TABLE spell_casts (
+  game_id VARCHAR NOT NULL REFERENCES games (id),
+  player_id INTEGER NOT NULL REFERENCES players (id),
+  team_id INTEGER NOT NULL REFERENCES teams (id),
+  spell VARCHAR NOT NULL,
+  casts INTEGER NOT NULL
+);
+COMMENT ON TABLE spell_casts IS 'Usos de habilidades e feitiços no jogo inteiro (sem o momento), 6 linhas por jogador por jogo.';
+COMMENT ON COLUMN spell_casts.game_id IS 'games.id.';
+COMMENT ON COLUMN spell_casts.player_id IS 'players.id.';
+COMMENT ON COLUMN spell_casts.team_id IS 'teams.id.';
+COMMENT ON COLUMN spell_casts.spell IS 'Habilidade do campeão: ''Q'', ''W'', ''E'' ou ''R'' (ultimate). Ou o feitiço, como em player_game_stats.summoner_spells: ''Flash'', ''Smite'' (Golpear), ''Teleport'', ''Ignite'' (Incendiar), ''Heal'' (Curar), ''Exhaust'' (Exaustão), ''Barrier'', ''Cleanse'', ''Ghost''.';
+COMMENT ON COLUMN spell_casts.casts IS 'Usos.';

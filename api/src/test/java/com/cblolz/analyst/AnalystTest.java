@@ -258,9 +258,11 @@ class AnalystTest {
     SqlExecutor counting = counting(runs);
     llm.then(
         "{\"sql\": null, \"assumptions\": [], \"cannot_answer\":"
-            + " \"O banco não tem as vendas de itens, só as compras.\"}");
+            + " \"O banco não tem sentinelas por momento, só os totais.\"}");
 
-    Answer answer = analyst(counting, properties(), budget("0.11")).ask("Quem vendeu mais itens?");
+    Answer answer =
+        analyst(counting, properties(), budget("0.11"))
+            .ask("Quem colocou mais sentinelas antes dos 10 minutos?");
 
     assertThat(answer.answer()).isEqualTo(SqlPlan.REFUSAL);
     assertThat(answer.sql()).isNull();

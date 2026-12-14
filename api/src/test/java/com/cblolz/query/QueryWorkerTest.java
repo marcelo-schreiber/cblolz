@@ -53,7 +53,7 @@ class QueryWorkerTest {
     Ready ready = WorkerProtocol.read(run.lines().get(0), Ready.class);
     assertThat(ready.ready()).isTrue();
     assertThat(ready.pid()).isEqualTo(ProcessHandle.current().pid());
-    assertThat(ready.schema().tables()).hasSize(11);
+    assertThat(ready.schema().tables()).hasSize(16);
     assertThat(ready.credentials()).isEqualTo(ProcessCredentials.self());
 
     List<Response> responses = new ArrayList<>();

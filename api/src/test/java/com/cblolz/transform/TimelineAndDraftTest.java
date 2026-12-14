@@ -213,6 +213,41 @@ class TimelineAndDraftTest {
   }
 
   @Test
+  void theWinRateExampleInTheTeamFramesCommentRuns() throws Exception {
+    Path db = dir.resolve("cblolz.duckdb");
+    transform(FIXTURE, db);
+    String example =
+        "SELECT round(avg(CASE WHEN g.winner_team_id = f.team_id THEN 100.0 ELSE 0 END), 2)"
+            + " FROM team_frames f JOIN games g ON g.id = f.game_id"
+            + " WHERE f.minute = 10 AND f.gold_diff >= 3000";
+
+    assertThat(query(db, "SELECT comment FROM duckdb_tables() WHERE table_name = 'team_frames'"))
+        .singleElement()
+        .satisfies(row -> assertThat(row.get(0)).contains(example));
+    // In the fixture game the team ahead at 10 minutes lost, so any lead gives 0%.
+    assertThat(query(db, example.replace("3000", "0"))).containsExactly(List.of("0.0"));
+  }
+
+  @Test
+  void killParticipantsAddUpToEachPlayersKillsDeathsAndAssists() throws Exception {
+    Path db = dir.resolve("cblolz.duckdb");
+    transform(FIXTURE, db);
+
+    // The timeline agrees with the match totals (checked by the transform), so the table must too.
+    assertThat(
+            query(
+                db,
+                "SELECT count(*) FROM player_game_stats s JOIN (SELECT game_id, player_id,"
+                    + " count(*) FILTER (WHERE involvement = 'kill') AS k,"
+                    + " count(*) FILTER (WHERE involvement = 'death') AS d,"
+                    + " count(*) FILTER (WHERE involvement = 'assist') AS a"
+                    + " FROM kill_participants GROUP BY game_id, player_id) v"
+                    + " USING (game_id, player_id)"
+                    + " WHERE v.k = s.kills AND v.d = s.deaths AND v.a = s.assists"))
+        .containsExactly(List.of("10"));
+  }
+
+  @Test
   void purchasesLeaveOutUndoneItems() throws Exception {
     Path db = dir.resolve("cblolz.duckdb");
     transform(FIXTURE, db);
@@ -380,6 +415,152 @@ class TimelineAndDraftTest {
                     + " ORDER BY 1"))
         .containsExactly(
             List.of("1", "blue", "Yone", "LOUD"), List.of("2", "red", "Skarner", "paiN Gaming"));
+  }
+
+  @Test
+  void salesComeFromTheTimelineWithoutTheUndoneOnes() throws Exception {
+    Path db = dir.resolve("cblolz.duckdb");
+    Transformer.Report report = transform(FIXTURE, db);
+
+    assertThat(report.rowCounts()).containsEntry("item_sales", 18L);
+    assertThat(
+            query(
+                db,
+                "SELECT c.game_time_seconds, c.item_id FROM item_sales c JOIN player_game_stats s"
+                    + " ON s.game_id = c.game_id AND s.player_id = c.player_id"
+                    + " WHERE s.champion = 'Azir' ORDER BY 1"))
+        .containsExactly(List.of("1212", "2031"), List.of("1957", "1056"));
+
+    // Ezreal sold two Total Biscuits (492 s and 493 s); the second becomes an undo of a sale.
+    Path raw = copyFixture(dir);
+    rewriteTimeline(
+        raw,
+        event -> {
+          if ("ITEM_SOLD".equals(event.path("type").asText())
+              && event.path("itemId").asInt() == 2010
+              && event.path("timestamp").asLong() / 1000 == 493) {
+            ((ObjectNode) event).put("type", "ITEM_UNDO").put("beforeId", 0).put("afterId", 2010);
+            ((ObjectNode) event).remove("itemId");
+          }
+        });
+    Path undone = dir.resolve("undone.duckdb");
+    assertThat(transform(raw, undone).rowCounts()).containsEntry("item_sales", 16L);
+    assertThat(
+            query(
+                undone,
+                "SELECT count(*) FROM item_sales c JOIN player_game_stats s"
+                    + " ON s.game_id = c.game_id AND s.player_id = c.player_id"
+                    + " WHERE s.champion = 'Ezreal' AND c.item_id = 2010"))
+        .containsExactly(List.of("0"));
+  }
+
+  @Test
+  void levelUpsGiveTheExactSecondOfEachLevel() throws Exception {
+    Path db = dir.resolve("cblolz.duckdb");
+    Transformer.Report report = transform(FIXTURE, db);
+
+    // Levels 2 up to each player's final level (18 + 15 + 17 + 16 + 14 + 18 + 15 + 15 + 15 + 12
+    // = 155 levels, minus the 10 starting ones).
+    assertThat(report.rowCounts()).containsEntry("level_ups", 145L);
+    assertThat(
+            query(
+                db,
+                "SELECT l.game_time_seconds FROM level_ups l JOIN player_game_stats s"
+                    + " ON s.game_id = l.game_id AND s.player_id = l.player_id"
+                    + " WHERE s.champion = 'Azir' AND l.level = 6"))
+        .containsExactly(List.of("333"));
+  }
+
+  @Test
+  void refusesALevelThatSkipsOne() throws Exception {
+    Path raw = copyFixture(dir);
+    rewriteTimeline(
+        raw,
+        event -> {
+          if ("LEVEL_UP".equals(event.path("type").asText())
+              && event.path("participantId").asInt() == 1
+              && event.path("level").asInt() == 5) {
+            ((ObjectNode) event).put("level", 6);
+          }
+        });
+
+    assertThatThrownBy(() -> transform(raw, dir.resolve("cblolz.duckdb")))
+        .hasMessageContaining(GAME)
+        .hasMessageContaining("levels up to 6 after 4");
+  }
+
+  @Test
+  void spellCastsHaveTheAbilitiesAndTheSummonerSpellsByName() throws Exception {
+    Path db = dir.resolve("cblolz.duckdb");
+    Transformer.Report report = transform(FIXTURE, db);
+
+    assertThat(report.rowCounts()).containsEntry("spell_casts", 60L);
+    assertThat(
+            query(
+                db,
+                "SELECT s.champion, c.spell, c.casts FROM spell_casts c JOIN player_game_stats s"
+                    + " ON s.game_id = c.game_id AND s.player_id = c.player_id"
+                    + " WHERE (s.champion = 'Corki' AND c.spell = 'R')"
+                    + " OR (s.role = 'jungle' AND c.spell = 'Smite') ORDER BY 1"))
+        .containsExactly(
+            List.of("Corki", "R", "109"),
+            List.of("Nocturne", "Smite", "19"),
+            List.of("Sejuani", "Smite", "22"));
+  }
+
+  @Test
+  void refusesSummonerSpellsTheScoreboardDoesNotHave() throws Exception {
+    Path raw = copyFixture(dir);
+    rewriteGameFile(
+        raw,
+        game -> {
+          for (JsonNode p : game.path("participants")) {
+            if ("Corki".equals(p.path("championName").asText())) {
+              ((ObjectNode) p).put("spell1Id", 14);
+            }
+          }
+        });
+
+    assertThatThrownBy(() -> transform(raw, dir.resolve("cblolz.duckdb")))
+        .hasMessageContaining(GAME)
+        .hasMessageContaining("Riot gives summoner spells [Flash, Ignite]");
+  }
+
+  @Test
+  void framesHaveEachPlayersPositionAndTeamFramesTheGoldDifference() throws Exception {
+    Path db = dir.resolve("cblolz.duckdb");
+    transform(FIXTURE, db);
+
+    assertThat(
+            query(
+                db,
+                "SELECT f.position_x, f.position_y FROM player_frames f JOIN player_game_stats s"
+                    + " ON s.game_id = f.game_id AND s.player_id = f.player_id"
+                    + " WHERE s.champion = 'Azir' AND f.minute = 5"))
+        .containsExactly(List.of("7006", "7569"));
+    // team_frames adds up each team's players and subtracts the other team, minute by minute.
+    assertThat(
+            query(
+                db,
+                "SELECT count(*), count(*) FILTER (WHERE f.gold = p.gold AND f.gold_diff = p.diff)"
+                    + " FROM team_frames f JOIN (SELECT game_id, team_id, minute,"
+                    + " sum(total_gold) AS gold, 2 * sum(total_gold) - sum(sum(total_gold))"
+                    + " OVER (PARTITION BY game_id, minute) AS diff FROM player_frames"
+                    + " GROUP BY game_id, team_id, minute) p USING (game_id, team_id, minute)"))
+        .containsExactly(List.of("74", "74"));
+  }
+
+  private static void rewriteGameFile(Path raw, Consumer<JsonNode> change) throws Exception {
+    Path file = raw.resolve("games/" + GAME + ".json.gz");
+    ObjectMapper json = new ObjectMapper();
+    JsonNode game;
+    try (InputStream in = new GZIPInputStream(Files.newInputStream(file))) {
+      game = json.readTree(in);
+    }
+    change.accept(game);
+    try (OutputStream out = new GZIPOutputStream(Files.newOutputStream(file))) {
+      json.writeValue(out, game);
+    }
   }
 
   private static void rewriteTimelineFile(Path raw, Consumer<JsonNode> change) throws Exception {

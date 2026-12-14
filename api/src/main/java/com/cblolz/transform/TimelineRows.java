@@ -2,6 +2,8 @@ package com.cblolz.transform;
 
 import com.cblolz.transform.Tables.GameEvents;
 import com.cblolz.transform.Tables.ItemPurchases;
+import com.cblolz.transform.Tables.ItemSales;
+import com.cblolz.transform.Tables.LevelUps;
 import com.cblolz.transform.Tables.PlayerFrames;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.util.ArrayList;
@@ -11,9 +13,11 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * Rows for game_events, player_frames and item_purchases from one game's Riot timeline, checked
- * against the end-of-game totals of the match JSON: kills, deaths and assists per player,
- * objectives and structures per team, and who drew first blood. A mismatch throws.
+ * Rows for game_events, player_frames, item_purchases, item_sales and level_ups from one game's
+ * Riot timeline, checked against the end-of-game totals of the match JSON: kills, deaths and
+ * assists per player, objectives and structures per team, who drew first blood and each player's
+ * final level. A mismatch throws. Wards stay out: the timeline misses many placements (2026-12-14
+ * survey).
  */
 final class TimelineRows {
 
@@ -66,9 +70,14 @@ final class TimelineRows {
   final List<Row> events = new ArrayList<>();
   final List<Row> frames = new ArrayList<>();
   final List<Row> purchases = new ArrayList<>();
+  final List<Row> sales = new ArrayList<>();
+  final List<Row> levelUps = new ArrayList<>();
 
   /** Purchase undos without a matching earlier purchase (none in the 2025 data). */
   int unmatchedUndos;
+
+  /** Sale undos without a matching earlier sale (Riot also logs them after some purchases). */
+  int unmatchedSaleUndos;
 
   /** Monster kills no team got (killer team 300). */
   int unclaimedMonsters;
@@ -126,9 +135,11 @@ final class TimelineRows {
           case "BUILDING_KILL" -> addBuilding(event);
           case "TURRET_PLATE_DESTROYED" -> addPlate(event);
           case "ITEM_PURCHASED" -> addPurchase(event);
-          case "ITEM_UNDO" -> undoPurchase(event);
+          case "ITEM_UNDO" -> undo(event);
+          case "ITEM_SOLD" -> addSale(event);
+          case "LEVEL_UP" -> addLevelUp(event);
           default -> {
-            // Wards, level ups, skills, sales and pauses stay in raw/ only.
+            // Wards, skills, destroyed items and pauses stay in raw/ only.
           }
         }
       }
@@ -262,27 +273,81 @@ final class TimelineRows {
     purchases.add(row);
   }
 
+  private void addSale(JsonNode event) {
+    Participant seller = participant(event.path("participantId").asInt(), "participantId");
+    Row row = ItemSales.TABLE.row();
+    row.set(ItemSales.GAME_ID, gameId);
+    row.set(ItemSales.PLAYER_ID, seller.playerId());
+    row.set(ItemSales.TEAM_ID, seller.teamId());
+    row.set(ItemSales.GAME_TIME_SECONDS, seconds(event));
+    row.set(ItemSales.ITEM_ID, event.path("itemId").asInt());
+    sales.add(row);
+  }
+
+  private void addLevelUp(JsonNode event) {
+    Participant p = participant(event.path("participantId").asInt(), "participantId");
+    Row row = LevelUps.TABLE.row();
+    row.set(LevelUps.GAME_ID, gameId);
+    row.set(LevelUps.PLAYER_ID, p.playerId());
+    row.set(LevelUps.TEAM_ID, p.teamId());
+    row.set(LevelUps.GAME_TIME_SECONDS, seconds(event));
+    row.set(LevelUps.LEVEL, event.path("level").asInt());
+    levelUps.add(row);
+  }
+
   /**
    * An undo with beforeId = item and afterId = 0 takes back that player's latest purchase of the
-   * item. The other undo (beforeId = 0) takes back a sale, which is not modelled.
+   * item; one with beforeId = 0 and afterId = item takes back the latest sale of the item.
    */
-  private void undoPurchase(JsonNode event) {
-    int item = event.path("beforeId").asInt();
-    if (item == 0 || event.path("afterId").asInt() != 0) {
-      return;
-    }
+  private void undo(JsonNode event) {
+    int before = event.path("beforeId").asInt();
+    int after = event.path("afterId").asInt();
     int player = participant(event.path("participantId").asInt(), "participantId").playerId();
     int time = seconds(event);
-    for (int i = purchases.size() - 1; i >= 0; i--) {
-      Row purchase = purchases.get(i);
-      if (purchase.get(ItemPurchases.PLAYER_ID).equals(player)
-          && purchase.get(ItemPurchases.ITEM_ID).equals(item)
-          && purchase.get(ItemPurchases.GAME_TIME_SECONDS) <= time) {
-        purchases.remove(i);
-        return;
+    if (before != 0 && after == 0) {
+      if (!removeLatest(
+          purchases,
+          player,
+          before,
+          time,
+          ItemPurchases.PLAYER_ID,
+          ItemPurchases.ITEM_ID,
+          ItemPurchases.GAME_TIME_SECONDS)) {
+        unmatchedUndos++;
+      }
+    } else if (before == 0 && after != 0) {
+      if (!removeLatest(
+          sales,
+          player,
+          after,
+          time,
+          ItemSales.PLAYER_ID,
+          ItemSales.ITEM_ID,
+          ItemSales.GAME_TIME_SECONDS)) {
+        unmatchedSaleUndos++;
       }
     }
-    unmatchedUndos++;
+  }
+
+  /** Removes the player's latest row of {@code item} at or before {@code time}. */
+  private static boolean removeLatest(
+      List<Row> rows,
+      int player,
+      int item,
+      int time,
+      Column<Integer> playerColumn,
+      Column<Integer> itemColumn,
+      Column<Integer> timeColumn) {
+    for (int i = rows.size() - 1; i >= 0; i--) {
+      Row row = rows.get(i);
+      if (row.get(playerColumn) == player
+          && row.get(itemColumn) == item
+          && row.get(timeColumn) <= time) {
+        rows.remove(i);
+        return true;
+      }
+    }
+    return false;
   }
 
   /** One row per player per complete minute. The last frame is the end of the game: skipped. */
@@ -317,6 +382,8 @@ final class TimelineRows {
         row.set(
             PlayerFrames.DAMAGE_TO_CHAMPIONS,
             Transformer.requiredInt(state.path("damageStats"), "totalDamageDoneToChampions"));
+        row.set(PlayerFrames.POSITION_X, Transformer.requiredInt(state.path("position"), "x"));
+        row.set(PlayerFrames.POSITION_Y, Transformer.requiredInt(state.path("position"), "y"));
         frames.add(row);
       }
     }
@@ -352,6 +419,16 @@ final class TimelineRows {
         }
       }
     }
+    // Levels arrive one at a time, 2 up to the final level.
+    Map<Integer, Integer> levels = new HashMap<>();
+    for (Row row : levelUps) {
+      int player = row.get(LevelUps.PLAYER_ID);
+      int level = row.get(LevelUps.LEVEL);
+      if (level != levels.getOrDefault(player, 1) + 1) {
+        mismatch("Player %d levels up to %d after %d".formatted(player, level, levels.get(player)));
+      }
+      levels.put(player, level);
+    }
     Integer riotFirstBlood = null;
     for (JsonNode p : riot.path("participants")) {
       Participant participant = participant(p.path("participantId").asInt(), "participantId");
@@ -372,6 +449,15 @@ final class TimelineRows {
                     expected[0],
                     expected[1],
                     expected[2]));
+      }
+      int finalLevel = Transformer.requiredInt(p, "champLevel");
+      if (levels.getOrDefault(participant.playerId(), 1) != finalLevel) {
+        mismatch(
+            "Timeline gives participant %d level %d, the match JSON says %d"
+                .formatted(
+                    p.path("participantId").asInt(),
+                    levels.getOrDefault(participant.playerId(), 1),
+                    finalLevel));
       }
       if (p.path("firstBloodKill").asBoolean()) {
         riotFirstBlood = participant.playerId();
