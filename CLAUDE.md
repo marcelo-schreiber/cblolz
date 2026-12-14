@@ -87,8 +87,36 @@ Backend in `./mvnw verify`, front end in `pnpm run verify`, except gitleaks, the
 ## Data scope
 
 - **Today: only LTA South 2025** (Split 1, Split 2, Split 2 Playoffs, Split 3; 194 games). There is no "CBLOL 2025": in 2025 the Brazilian league was part of the LTA. It includes Isurus Estral and Leviatán, which are not Brazilian.
-- **Goal: every CBLOL**, from the editions before 2025 to 2026 onwards (`CBLOL/2026 Season/...` on Leaguepedia), plus LTA South 2025. New code must not be tied to 2025 or to LTA South. Tied to it today: the `raw/lta-south-2025/` path, the `data-lta-south-2025-vN` tag, the ingestion queries, the `transform.organizations` and `transform.stages` mappings, the COMMENTs and the prompt rules.
-- **To check before widening**: Riot JSON and timeline coverage in the older years (only 2025 was checked: 100%), the draft and role format in older editions, and the database size, which ships inside the image (~15 MB for 194 games today).
+- **Goal (user decision, 2026-12-14): every CBLOL from 2016 on**, plus LTA South 2025 and 2026 onwards. Only games with Riot JSON and timeline (2014, 2015 and the 2016–17 games without JSON are out for now). Promotion series: proposed in, as their own stage (confirm at 14.3). Brazilian teams at Worlds/MSI: later. Other regions, Academy, Circuito Desafiante: out. New code must not be tied to 2025 or to LTA South. Tied to it today: the `raw/lta-south-2025/` path, the `data-lta-south-2025-vN` tag, the ingestion queries, the `transform.organizations` and `transform.stages` mappings, `games.split` (read from `SplitNumber`, see below), the COMMENTs and the prompt rules.
+- **Also in scope (same decision)**: the Leaguepedia tables that do not grow with the number of games (`TournamentResults`, `Standings`, `IndividualAchievements`, `Tenures`, more `Players` fields, `TournamentRosters`, `TeamRenames`/`TeamRedirects`) and a curated subset of what the Riot JSON already has and the transformer drops (see "Leaguepedia coverage").
+- **Database size** ships inside the image: ~15 MB for 194 games today; estimate ~170 MB for ~2,200 games with timelines (timelines dominate). Measure before each widening (size, image, transform memory on Render's build, query time at `--cpus 0.1`).
+
+## Leaguepedia coverage (surveyed 2026-12-14)
+
+Games per year in CBLOL league pages (no promotion, no showmatch), from `ScoreboardGames` joined with `PostgameJsonMetadata`:
+
+| Years | Games | Riot JSON + timeline | Format |
+| --- | --- | --- | --- |
+| 2014 | 40 of ~92 scheduled have a scoreboard | none | out of scope |
+| 2015 | 175 | none | out of scope |
+| 2016 | 147 | 96 (Split 1: 40 of 56; Split 2: 56; playoffs and promotions: none) | match-v4 |
+| 2017 | 136 | 112 (regular seasons only) | match-v4 |
+| 2018–2021 | 775 | 100% | match-v4 |
+| 2022–2026 | 1,217 (LTA South 2025 included; 2026 is complete: Cup, Split 1, Split 2 and playoffs, 275 games) | 100% | match-v5 |
+
+Promotion pages: 135 games (with JSON from 2018 on), including `LTA South/2026 Season/Promotion` (played 2025) and `CBLOL/2027 Season/Promotion` (played 2026).
+
+- **match-v4** (`V4 data:` pages, 2016–2021): stats nested in `participants[].stats`, names in `participantIdentities`, team kills flat in `teams[]` (`dragonKills`, `towerKills`...). No `totalHealsOnTeammates`, `totalDamageShieldedOnTeammates`, `totalTimeSpentDead`, `objectivesStolen`, `challenges`, `championName`. 2016–2017 have `masteries`/`runes` (pre-Runes Reforged; Leaguepedia's `KeystoneMastery` has the keystone), 2018 on have `perk0..5`, `perkPrimaryStyle`, `perkSubStyle`. Platform ids: `TRSA1` (2016), `ESPORTSTMNT01..06` (2017–2023), `LOLTMNT01..` (2024 on).
+- **v4 timeline**: `frames[].participantFrames` (keyed "1".."10") without `championStats`/`damageStats`; no `CHAMPION_SPECIAL_KILL`, `DRAGON_SOUL_GIVEN`, `LEVEL_UP`, `GAME_END`, pause or plate events in the 2016 and 2018 ones checked (2019–2021 not checked yet); 2016 dragons have no `monsterSubType`.
+- **match-v5 `challenges`** (solo kills, plates, kill participation, CS advantage and ~110 more) only from ~2022 Split 2 (absent in a 2022 Split 1 game, present from patch 12.10). `objectives.horde` from 2024, `atakhan` from 2025.
+- **Drafts**: `PicksAndBansS7` from 2017 Split 1 on (5 bans per team already); none before. 2014–2016 bans exist only as unordered lists in `ScoreboardGames` (3 per team in 2015).
+- **Series**: regular seasons were best-of-2 in 2014–2017 (a series can end 1–1; `Standings` has `TieSeries` and points), bo3 in 2018 and 2026, bo1 in 2019–2025.
+- **`Tournaments.SplitNumber` is unreliable**: 2026 is Cup = 1, Split 1 = 2, Split 2 = 3; `CBLOL/2024 Season/Split 2 Playoffs` says 1; empty on 2014, Post-Season and Promotion pages. `games.split` must come from the page name (or config), not from it.
+- **Stage pages `PlayoffStages` will stop on** (each needs a `transform.stages` entry): `Tiebreakers` tabs (2024 Split 2; also 2014 and 2015 Split 1), `Relegation` tabs inside the 2016 playoff pages, the 2026 Cup (weeks, then `Play-In Round 1`, `Play-In Last Chance`, `Round 1..4`, `Finals` on one non-playoffs page), promotion pages (`Qual`, `Promotion`, `Promotion Series`, `Access Series`, `Play-In`, `Round N`), and the 2026 showmatch pages (`Day 1`, to leave out).
+- **Scoreboard ↔ schedule links break on some old pages**: in 2014 Regional Finals, 2015 Split 1 Playoffs and 2015 Split 2 Promotion, `ScoreboardGames.GameId` does not match `MatchScheduleGame.GameId` (all out of scope today, but the transformer must fail loudly, not drop them).
+- **Names**: teams rename across years (Keyd Stars → Vivo Keyd → Vivo Keyd Stars...), so `organizations` must come from `TeamRenames`/`TeamRedirects` plus overrides. The 2026 Split 2 champion is "LØS": the name rule (`strip_accents` + `[^a-z0-9]`) turns it into "ls", since ø is not an accent. Patch strings go `5.24` → `14.x` → `25.S1.2` → `26.x` (text order is wrong).
+- **Other tables** (`action=cargofields`): `TournamentResults` (place and prize per team per event, back to 2012: vTi Ignis 2012, paiN 2013; place 1 on a regular-season page is the regular-season leader, not the champion), `Standings` (place, series and game W/L/T, points), `IndividualAchievements` (season awards from 2017 Split 2: All-Pro teams, rookie...), `Tenures` (player, team, join/leave dates, next team), `TournamentRosters`/`TournamentPlayers`, `PlayerLeagueHistory`, `Pentakills`, `Champions` (release date, attributes). `MatchScheduleGame.MVP` is empty for 2025.
+- **Riot JSON fields we drop today**: `challenges` (damage/gold per minute, laning gold/XP advantage, skillshots, steals, takedowns before X minutes...), surrender flags, and timeline `SKILL_LEVEL_UP` (skill order), `WARD_PLACED`/`WARD_KILL` (with ward type), `ITEM_SOLD`/`ITEM_DESTROYED`, `CHAMPION_SPECIAL_KILL` (multikills, aces), per-minute positions and damage. The COMMENTs say wards, level-ups, skills and sales are not in the database.
 
 ## Spring wiring
 
@@ -291,9 +319,13 @@ Three agents (user request, 2026-12-10), which can run at the same time (each wi
     - 13.2 ✅ Question and answer screen: text, data table, collapsible assumptions, 3 example questions, `?q=` link (fills the box, never asks on its own: each question spends the cap). One page with little text.
     - 13.3 ✅ Waiting and errors: `GET /api/status` in the corner (`Conectando`, `Pronto`, `Acordando`, `Sem conexão`, `Indisponível`). The first call goes out as soon as the page opens and already wakes Render while the person types; with the tab visible, the site checks again every 60 s and on returning to the tab (a hidden tab does not keep the server awake), and a `Pronto` older than 60 s is rechecked before asking. A slow check (over 3 s) or one that fails while the site still retries (Render's proxy answers without CORS while waking) shows as `Acordando`; `Sem conexão` only when the site gives up (3 min); a question with the server asleep waits for it to wake (up to 2 min); with the worker `unavailable`, it goes anyway (the question makes it retry); 429/503 disable the button for `Retry-After`; 504 and network errors have their own message; credits (CC BY-SA 3.0 and Riot's notice) in the footer.
     - 13.4 ✅ Right/wrong feedback on the answer, as eval item candidates: Cloudflare Worker + D1 (`feedback/`), off Render (see "Feedback on answers").
-14. Every CBLOL (see "Data scope")
-    - 14.1 Survey on Leaguepedia: CBLOL tournaments per year, Riot JSON and timeline coverage, draft and role format; decide what to do with games without JSON or timeline.
-    - 14.2 Untie the code from 2025 and LTA South: `raw/` path, Release tag, ingestion queries, `transform.organizations`, `transform.stages`, COMMENTs and prompt rules.
-    - 14.3 Ingest and transform everything, check against gol.gg per tournament, and the database size inside the image.
-    - 14.4 Evals for the other editions (teams that changed names, players that changed nicknames, years without a timeline).
-    - 14.5 Updating CBLOL 2026 onwards: new ingestion, new Release and new deploy at each stage of the championship.
+14. Every CBLOL from 2016 (see "Data scope" and "Leaguepedia coverage")
+    - 14.1 ✅ Survey on Leaguepedia (2026-12-14).
+    - 14.2 Untie the code from 2025 and LTA South, same data: a list of tournament pages, one raw snapshot (`raw/cblol/`, tag `data-cblol-vN`), `games.league` per page, split/stage from the page name (not `SplitNumber`), organizations from `TeamRenames`/`TeamRedirects` plus overrides, COMMENTs and prompt rules without 2025. Evals must not move.
+    - 14.3 Add 2022–2024 and 2026 (match-v5, today's parser; `challenges`, `horde` and `atakhan` may be absent) and the promotion pages. Measure the database and image size, transform time and memory, and query time at `--cpus 0.1`; decide there whether timelines stay for every year.
+    - 14.4 Titles, standings, awards and team history: `TournamentResults`, `Standings`, `IndividualAchievements`, `Tenures`, `TournamentRosters`, more `Players` fields. Evals ("quem foi campeão", "quantos títulos").
+    - 14.5 match-v4 parser (2016–2021 with JSON): columns v4 lacks become NULL with a COMMENT saying since when; same Leaguepedia × Riot cross-checks; check the 2019–2021 v4 timelines for plates.
+    - 14.6 Curated extra Riot fields: a `challenges` subset, skill order, wards, item sales, surrenders, special kills (each one weighed against rows and prompt tokens).
+    - 14.7 Evals for every period (renamed teams and players, bo2 draws, Cup vs Split numbering, LØS), checked against gol.gg.
+    - 14.8 Keep 2026 onwards updated: new ingestion, new Release and new deploy at each stage of the championship.
+    - Later: Brazilian teams at Worlds/MSI. Not now: 2014–2015 and the other games without Riot JSON (scoreboard only).
