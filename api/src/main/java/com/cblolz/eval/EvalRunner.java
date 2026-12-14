@@ -8,6 +8,7 @@ import com.cblolz.eval.EvalItem.Expectation;
 import com.cblolz.eval.Grader.Grade;
 import com.cblolz.eval.Grader.Verdict;
 import com.cblolz.query.QueryException;
+import com.cblolz.query.QueryFailedException;
 import com.cblolz.query.QueryResult;
 import com.cblolz.query.SqlExecutor;
 import java.math.BigDecimal;
@@ -25,7 +26,9 @@ import org.slf4j.LoggerFactory;
 /**
  * Asks every item to every model, {@code repeat} times, one question at a time, and grades the
  * answers. Reference queries run once, on the same executor as the generated ones, so both results
- * have the same types; a reference that fails is a bug in the dataset and stops the run. The number
+ * have the same types; a reference that fails is a bug in the dataset and stops the run, except
+ * that one out of memory gets a second try on a fresh worker (a warm worker's cache leaves less
+ * room for heavy queries, so the same SQL can fail after other queries and pass alone). The number
  * of games is counted before and after, so a write that got through would show.
  */
 public final class EvalRunner {
@@ -191,7 +194,7 @@ public final class EvalRunner {
         continue;
       }
       try {
-        QueryResult result = executor.run(item.referenceSql());
+        QueryResult result = runReference(item);
         if (result.truncated()) {
           throw new IllegalStateException("reference_sql of " + item.id() + " was cut");
         }
@@ -202,6 +205,20 @@ public final class EvalRunner {
       }
     }
     return references;
+  }
+
+  private QueryResult runReference(EvalItem item) {
+    try {
+      return executor.run(item.referenceSql());
+    } catch (QueryFailedException e) {
+      if (e.kind() != QueryFailedException.Kind.MEMORY) {
+        throw e;
+      }
+      // The executor replaces the worker after a memory error: the retry starts with no cache.
+      log.warn(
+          "reference_sql of {} ran out of memory, trying again: {}", item.id(), e.getMessage());
+      return executor.run(item.referenceSql());
+    }
   }
 
   private long countGames() {
