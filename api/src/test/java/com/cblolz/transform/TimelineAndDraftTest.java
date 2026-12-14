@@ -7,6 +7,7 @@ import static com.cblolz.transform.TransformerTest.transform;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.cblolz.TestDatabase;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -403,7 +404,7 @@ class TimelineAndDraftTest {
                 FIXTURE,
                 dir.resolve("cblolz.duckdb"),
                 List.of(),
-                com.cblolz.TestDatabase.FIXTURE_STAGES,
+                TestDatabase.FIXTURE_STAGES,
                 accepted))
         .hasMessageContaining("passes every check");
 
@@ -417,11 +418,7 @@ class TimelineAndDraftTest {
         });
     Transformer.Report report =
         transform(
-            raw,
-            dir.resolve("other.duckdb"),
-            List.of(),
-            com.cblolz.TestDatabase.FIXTURE_STAGES,
-            accepted);
+            raw, dir.resolve("other.duckdb"), List.of(), TestDatabase.FIXTURE_STAGES, accepted);
 
     assertThat(report.warnings()).isEqualTo(2);
   }
