@@ -10,15 +10,15 @@ CREATE TABLE teams (
   short_name VARCHAR,
   country VARCHAR,
   organization VARCHAR NOT NULL,
-  leaguepedia_page VARCHAR NOT NULL UNIQUE
+  leaguepedia_page VARCHAR NOT NULL
 );
-COMMENT ON TABLE teams IS 'Times que jogaram a liga, um por página do Leaguepedia. Um mesmo clube pode ter mais de um time ao longo do ano: Isurus Estral (splits 1 e 2) e Isurus (split 3) são a organização ''Isurus''. Para perguntas sobre um clube no ano todo, agrupe por organization.';
+COMMENT ON TABLE teams IS 'Times que jogaram a liga, um por nome com que jogaram. Um mesmo clube pode ter jogado com mais de um nome ao longo dos anos: Isurus Estral e Isurus são a organização ''Isurus''. Para perguntas sobre um clube, agrupe por organization.';
 COMMENT ON COLUMN teams.id IS 'Identificador interno do time.';
-COMMENT ON COLUMN teams.name IS 'Nome do time, ex.: ''LOUD'', ''paiN Gaming'', ''FURIA'', ''Vivo Keyd Stars''. Compare com ILIKE para tolerar variações de grafia.';
-COMMENT ON COLUMN teams.short_name IS 'Sigla oficial, ex.: ''LOUD'', ''PAIN'', ''FUR'', ''VKS'', ''RED'', ''FX'', ''LEV''.';
-COMMENT ON COLUMN teams.country IS 'País da organização, em inglês: ''Brazil'' ou ''Argentina''.';
-COMMENT ON COLUMN teams.organization IS 'Clube (organização) a que o time pertence. Igual a name, exceto quando o clube jogou com mais de um nome: ''Isurus'' reúne ''Isurus Estral'' e ''Isurus''. Use organization para totais de um clube no ano, ex.: WHERE t.organization ILIKE ''isurus''.';
-COMMENT ON COLUMN teams.leaguepedia_page IS 'Título da página do time no Leaguepedia (lol.fandom.com).';
+COMMENT ON COLUMN teams.name IS 'Nome com que o time jogou, ex.: ''LOUD'', ''paiN Gaming'', ''FURIA'', ''Vivo Keyd Stars''. Compare com ILIKE para tolerar variações de grafia.';
+COMMENT ON COLUMN teams.short_name IS 'Sigla oficial, ex.: ''LOUD'', ''PAIN'', ''FUR'', ''VKS'', ''RED'', ''FX'', ''LEV''. NULL nos nomes antigos de um clube que mudou de nome.';
+COMMENT ON COLUMN teams.country IS 'País da organização, em inglês, ex.: ''Brazil'', ''Argentina''.';
+COMMENT ON COLUMN teams.organization IS 'Clube (organização) a que o time pertence. Igual a name, exceto quando o clube jogou com mais de um nome: ''Isurus'' reúne ''Isurus Estral'' e ''Isurus''. Use organization para totais de um clube, ex.: WHERE t.organization ILIKE ''isurus''.';
+COMMENT ON COLUMN teams.leaguepedia_page IS 'Título atual da página do time no Leaguepedia (lol.fandom.com). Nomes antigos de um time apontam para a página com o nome atual.';
 
 CREATE TABLE players (
   id INTEGER PRIMARY KEY,
@@ -72,7 +72,8 @@ CREATE TABLE games (
   league VARCHAR NOT NULL,
   tournament VARCHAR NOT NULL,
   year INTEGER NOT NULL,
-  split INTEGER NOT NULL,
+  competition VARCHAR NOT NULL,
+  split INTEGER,
   playoffs BOOLEAN NOT NULL,
   round_name VARCHAR,
   start_time_utc TIMESTAMP NOT NULL,
@@ -88,14 +89,15 @@ COMMENT ON COLUMN games.id IS 'Identificador do jogo na Riot, ex.: ''LOLTMNT01_1
 COMMENT ON COLUMN games.series_id IS 'Identificador da série (confronto) a que o jogo pertence.';
 COMMENT ON COLUMN games.game_in_series IS 'Número do jogo dentro da série: 1, 2, 3...';
 COMMENT ON COLUMN games.best_of IS 'Formato da série: 1, 3 ou 5 (melhor de N).';
-COMMENT ON COLUMN games.league IS 'Liga. Em 2025 o CBLOL não existiu: a liga brasileira foi a ''LTA South'' (LTA Sul). Perguntas sobre ''CBLOL 2025'' se referem a league = ''LTA South''.';
-COMMENT ON COLUMN games.tournament IS 'Nome do torneio, ex.: ''LTA South 2025 Split 2'', ''LTA South 2025 Split 2 Playoffs''.';
-COMMENT ON COLUMN games.year IS 'Ano da temporada, ex.: 2025.';
-COMMENT ON COLUMN games.split IS 'Número do split: 1, 2 ou 3. Inclui os playoffs do split: "split 2" é split = 2 (fase regular e playoffs). Para separar as fases, use playoffs.';
-COMMENT ON COLUMN games.playoffs IS 'true para jogos de playoffs (mata-mata), false para a fase regular. Vale para todos os splits: "sem os playoffs" é NOT playoffs. O split 1 não tem playoffs no banco (foi só fase de grupos).';
-COMMENT ON COLUMN games.round_name IS 'Rodada segundo o Leaguepedia, ex.: ''Week 3'', ''Round 1'', ''Finals''. ''Round N'' pode ser fase de grupos ou playoffs: para saber a fase, use playoffs.';
+COMMENT ON COLUMN games.league IS 'Liga: ''CBLOL'' ou ''LTA South'' (LTA Sul). São a mesma liga brasileira: em 2025 o CBLOL fez parte da LTA, e ''CBLOL 2025'' é league = ''LTA South''. Perguntas sobre o CBLOL sem ano, ou de vários anos, incluem as duas: não filtre league.';
+COMMENT ON COLUMN games.tournament IS 'Nome do torneio, ex.: ''CBLOL 2024 Split 2'', ''CBLOL 2024 Split 2 Playoffs'', ''LTA South 2025 Split 3'', ''CBLOL Cup 2026'', ''CBLOL 2027 Promotion''.';
+COMMENT ON COLUMN games.year IS 'Ano da temporada, ex.: 2024. A promoção de uma temporada é jogada no fim do ano anterior: a de year = 2027 foi jogada em 2026. Para o ano do calendário, use year(start_time_utc).';
+COMMENT ON COLUMN games.competition IS 'Competição: ''split'' (um split, com os playoffs dele), ''cup'' (a Copa CBLOL, que abriu a temporada 2026) ou ''promotion'' (série de promoção, que vale vaga na temporada seguinte). Perguntas sobre uma temporada ou um ano incluem todas, a não ser que a pergunta restrinja.';
+COMMENT ON COLUMN games.split IS 'Número do split: 1, 2 ou 3 (o split 3 só existiu em 2025). Inclui os playoffs do split: "split 2" é split = 2 (fase regular e playoffs). Para separar as fases, use playoffs. NULL na Copa e na promoção.';
+COMMENT ON COLUMN games.playoffs IS 'true para jogos de playoffs (mata-mata), false para a fase regular. Vale para os splits e a Copa (na Copa, o play-in e a chave final são playoffs): "sem os playoffs" é NOT playoffs. Desempates da fase regular (round_name ''Tiebreakers'') e a promoção são false. A LTA South 2025 Split 1 não tem playoffs no banco (foi só fase de grupos).';
+COMMENT ON COLUMN games.round_name IS 'Rodada segundo o Leaguepedia, ex.: ''Week 3'', ''Round 1'', ''Semifinals'', ''Finals'' (a final do torneio), ''Tiebreakers'', ''Play-In''. ''Round N'' pode ser fase de grupos ou playoffs: para saber a fase, use playoffs.';
 COMMENT ON COLUMN games.start_time_utc IS 'Início do jogo em UTC. Horário de Brasília = UTC - 3 horas.';
-COMMENT ON COLUMN games.patch IS 'Patch no padrão do Leaguepedia, ex.: ''25.S1.2'', ''25.10''.';
+COMMENT ON COLUMN games.patch IS 'Patch no padrão do Leaguepedia, ex.: ''12.5'', ''14.10'', ''25.S1.2'', ''26.3''. A ordem alfabética não é a cronológica: para ordenar no tempo, use start_time_utc.';
 COMMENT ON COLUMN games.game_version IS 'Versão do cliente do jogo segundo a Riot, ex.: ''15.2.652.6393''.';
 COMMENT ON COLUMN games.duration_seconds IS 'Duração do jogo em segundos. Divida por 60.0 para minutos.';
 COMMENT ON COLUMN games.blue_team_id IS 'Time do lado azul (referencia teams.id).';
@@ -145,8 +147,8 @@ COMMENT ON COLUMN team_game_stats.elder_dragons IS 'Dragões Anciões abatidos.'
 COMMENT ON COLUMN team_game_stats.dragon_soul IS 'Alma de dragão conquistada pelo time (4 dragões elementais), em inglês: ''Infernal'' (infernal), ''Mountain'' (montanha), ''Ocean'' (oceano), ''Cloud'' (nuvens), ''Hextech'' (hextec), ''Chemtech'' (quimtec). NULL se o time não pegou alma.';
 COMMENT ON COLUMN team_game_stats.barons IS 'Barões (Baron Nashor) abatidos.';
 COMMENT ON COLUMN team_game_stats.rift_heralds IS 'Arautos do Vale (Rift Herald) abatidos.';
-COMMENT ON COLUMN team_game_stats.void_grubs IS 'Vastilarvas (Void Grubs) abatidas.';
-COMMENT ON COLUMN team_game_stats.atakhans IS 'Atakhans abatidos.';
+COMMENT ON COLUMN team_game_stats.void_grubs IS 'Vastilarvas (Void Grubs) abatidas. Só existem desde 2024: antes é sempre 0.';
+COMMENT ON COLUMN team_game_stats.atakhans IS 'Atakhans abatidos. Só existe desde 2025: antes é sempre 0.';
 COMMENT ON COLUMN team_game_stats.first_blood IS 'true se o time fez o primeiro abate (first blood) do jogo.';
 COMMENT ON COLUMN team_game_stats.first_tower IS 'true se o time destruiu a primeira torre do jogo.';
 COMMENT ON COLUMN team_game_stats.first_dragon IS 'true se o time abateu o primeiro dragão do jogo.';
@@ -252,16 +254,16 @@ COMMENT ON COLUMN player_game_stats.triple_kills IS 'Abates triplos (triple kill
 COMMENT ON COLUMN player_game_stats.quadra_kills IS 'Abates quádruplos (quadra kills).';
 COMMENT ON COLUMN player_game_stats.penta_kills IS 'Pentakills.';
 COMMENT ON COLUMN player_game_stats.largest_killing_spree IS 'Maior sequência de abates sem morrer (killing spree).';
-COMMENT ON COLUMN player_game_stats.solo_kills IS 'Abates solo (sem ajuda de aliados). NULL se a Riot não informou.';
+COMMENT ON COLUMN player_game_stats.solo_kills IS 'Abates solo (sem ajuda de aliados). NULL se a Riot não informou (jogos até o patch 12.2, início do CBLOL 2022 Split 1).';
 COMMENT ON COLUMN player_game_stats.first_blood_kill IS 'true se o jogador fez o primeiro abate do jogo (first blood). Para contar first bloods de um jogador, some os jogos em que isto é true.';
 COMMENT ON COLUMN player_game_stats.first_blood_assist IS 'true se o jogador deu assistência no primeiro abate do jogo.';
 COMMENT ON COLUMN player_game_stats.first_tower_kill IS 'true se o jogador deu o golpe final na primeira torre do jogo.';
 COMMENT ON COLUMN player_game_stats.first_tower_assist IS 'true se o jogador ajudou a destruir a primeira torre do jogo.';
 COMMENT ON COLUMN player_game_stats.turret_kills IS 'Torres em que o jogador deu o golpe final.';
-COMMENT ON COLUMN player_game_stats.turret_plates IS 'Placas de torre (turret plates) conquistadas. NULL se a Riot não informou.';
+COMMENT ON COLUMN player_game_stats.turret_plates IS 'Placas de torre (turret plates) conquistadas. NULL se a Riot não informou (jogos até o patch 12.2, início do CBLOL 2022 Split 1).';
 COMMENT ON COLUMN player_game_stats.objectives_stolen IS 'Objetivos épicos roubados (smite steal de dragão, Barão etc.).';
-COMMENT ON COLUMN player_game_stats.kill_participation IS 'Participação em abates: (kills + assists) / abates do time, entre 0 e 1. NULL se a Riot não informou.';
-COMMENT ON COLUMN player_game_stats.max_cs_advantage IS 'Maior vantagem de CS sobre o oponente direto de rota durante o jogo. NULL se a Riot não informou.';
+COMMENT ON COLUMN player_game_stats.kill_participation IS 'Participação em abates: (kills + assists) / abates do time, entre 0 e 1. NULL se a Riot não informou (jogos até o patch 12.2, início do CBLOL 2022 Split 1).';
+COMMENT ON COLUMN player_game_stats.max_cs_advantage IS 'Maior vantagem de CS sobre o oponente direto de rota durante o jogo. NULL se a Riot não informou (jogos até o patch 12.2, início do CBLOL 2022 Split 1).';
 COMMENT ON COLUMN player_game_stats.time_dead_seconds IS 'Tempo total morto, em segundos.';
 COMMENT ON COLUMN player_game_stats.items IS 'IDs dos itens no inventário final, sem slots vazios (referenciam items.id). Use list_contains(items, id).';
 COMMENT ON COLUMN player_game_stats.trinket IS 'ID do trinket (amuleto) final (referencia items.id).';

@@ -15,14 +15,30 @@ transform:
   #   organizations:
   #     - team: <Teams.Name>
   #       organization: <club name>
-  organizations: []
+  organizations:
+    # The 2022 Flamengo Esports spot became Flamengo Los Grandes, then LØS (TeamRenames), while
+    # its old page is today Flamengo MDL, a Circuito Desafiante team (promotion 2026): another club.
+    - team: Flamengo MDL
+      organization: Flamengo MDL
   # Playoff tabs of tournament pages that are not playoffs pages (Leaguepedia's IsPlayoffs is per
   # page). Every such page with a tab other than "Week N" or "Day N" must be listed, even with no
   # playoff tabs: the transform stops otherwise. Check the format on the tournament page.
   stages:
+    # Regular season tiebreakers, played after Week 8.
+    - tournament: CBLOL/2024 Season/Split 2
+      playoff-tabs: []
     # Group stage only (double-elimination groups); its playoffs were the LTA-wide ones.
     - tournament: LTA South/2025 Season/Split 1
       playoff-tabs: []
     # Regular season in Week 1 to 3 (Bo3), then the playoffs bracket (Bo5).
     - tournament: LTA South/2025 Season/Split 3
       playoff-tabs: [Round 1, Round 2, Round 3, Round 4, Finals]
+    # Promotion series (knockout, for a spot in the next season): its own competition, not playoffs.
+    - tournament: LTA South/2026 Season/Promotion
+      playoff-tabs: []
+    # Groups in Week 1 to 3 (Bo1), then a play-in and the playoffs bracket.
+    - tournament: CBLOL/2026 Season/Cup
+      playoff-tabs:
+        [Play-In Round 1, Play-In Last Chance, Round 1, Round 2, Round 3, Round 4, Finals]
+    - tournament: CBLOL/2027 Season/Promotion
+      playoff-tabs: []

@@ -17,6 +17,10 @@ import java.util.stream.Collectors;
  * game is a playoffs game when its tab is one of the page's {@link TransformProperties.Stages}.
  * Pages that are not listed may only have "Week N" or "Day N" tabs: anything else stops the build,
  * so a new season never gets its playoffs silently marked as regular games.
+ *
+ * <p>The list may name pages the snapshot does not hold (the configuration covers every season,
+ * while an older Release or a test snapshot holds fewer); for the pages it does hold, every listed
+ * tab must be used.
  */
 final class PlayoffStages {
 
@@ -26,8 +30,14 @@ final class PlayoffStages {
   private final Map<String, String> pageNames = new HashMap<>();
   private final Set<String> seenPages = new HashSet<>();
   private final Set<String> seenTabs = new HashSet<>();
+  private final Set<String> snapshotPages = new HashSet<>();
 
-  PlayoffStages(List<TransformProperties.Stages> stages) {
+  /**
+   * @param stages transform.stages
+   * @param snapshotPages the tournament pages the raw snapshot holds
+   */
+  PlayoffStages(List<TransformProperties.Stages> stages, List<String> snapshotPages) {
+    snapshotPages.forEach(page -> this.snapshotPages.add(lower(page)));
     for (TransformProperties.Stages stage : stages) {
       String page = lower(stage.tournament());
       Set<String> tabs =
@@ -76,10 +86,16 @@ final class PlayoffStages {
     return declared.contains(lower(tab));
   }
 
-  /** Fails when transform.stages names a page or a tab that no game used (likely a typo). */
+  /**
+   * Fails when transform.stages names a tab that no game of a page in the snapshot used, or a page
+   * in the snapshot that no game used (likely a typo).
+   */
   void checkAllUsed() {
     Set<String> unused = new TreeSet<>();
     playoffTabs.forEach((page, tabs) -> {
+      if (!snapshotPages.contains(page)) {
+        return;
+      }
       if (!seenPages.contains(page)) {
         unused.add(pageNames.get(page));
       }

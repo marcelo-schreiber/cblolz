@@ -261,6 +261,79 @@ class TimelineAndDraftTest {
         .hasMessageContaining("baron");
   }
 
+  @Test
+  void monsterKillsNoTeamGotAndPurchasesWithoutABuyerAreLeftOut() throws Exception {
+    Path raw = copyFixture(dir);
+    ObjectMapper json = new ObjectMapper();
+    rewriteTimelineFile(
+        raw,
+        timeline -> {
+          com.fasterxml.jackson.databind.node.ArrayNode events =
+              (com.fasterxml.jackson.databind.node.ArrayNode)
+                  timeline.path("frames").path(5).path("events");
+          // A Void Grub that died with no team taking it, as Riot writes it (2024 on).
+          events.add(
+              json.createObjectNode()
+                  .put("type", "ELITE_MONSTER_KILL")
+                  .put("monsterType", "HORDE")
+                  .put("killerId", 0)
+                  .put("killerTeamId", 300)
+                  .put("timestamp", 300000));
+          // A purchase with no buyer at 0:00, as in some 2026 games.
+          ((com.fasterxml.jackson.databind.node.ArrayNode)
+                  timeline.path("frames").path(0).path("events"))
+              .add(
+                  json.createObjectNode()
+                      .put("type", "ITEM_PURCHASED")
+                      .put("itemId", 3865)
+                      .put("participantId", 0)
+                      .put("timestamp", 0));
+        });
+    Path db = dir.resolve("cblolz.duckdb");
+
+    Transformer.Report report = transform(raw, db);
+
+    assertThat(report.warnings()).isZero();
+    assertThat(report.rowCounts())
+        .containsEntry("game_events", 66L)
+        .containsEntry("item_purchases", 312L);
+  }
+
+  @Test
+  void aDraftListedRedSideFirstIsSwappedBack() throws Exception {
+    Path raw = copyFixture(dir);
+    Path file = raw.resolve("cargo/picks_and_bans.json");
+    ObjectMapper json = new ObjectMapper();
+    List<java.util.Map<String, String>> rows =
+        json.readValue(file.toFile(), new com.fasterxml.jackson.core.type.TypeReference<>() {});
+    json.writeValue(file.toFile(), rows.stream().map(DraftRows::swapSides).toList());
+    Path db = dir.resolve("cblolz.duckdb");
+
+    transform(raw, db);
+
+    assertThat(
+            query(
+                db,
+                "SELECT p.draft_order, p.side, p.champion, t.name FROM picks_bans p"
+                    + " JOIN teams t ON t.id = p.team_id WHERE p.draft_order IN (1, 2)"
+                    + " ORDER BY 1"))
+        .containsExactly(
+            List.of("1", "blue", "Yone", "LOUD"), List.of("2", "red", "Skarner", "paiN Gaming"));
+  }
+
+  private static void rewriteTimelineFile(Path raw, Consumer<JsonNode> change) throws Exception {
+    Path file = raw.resolve("timelines/" + GAME + ".json.gz");
+    ObjectMapper json = new ObjectMapper();
+    JsonNode timeline;
+    try (InputStream in = new GZIPInputStream(Files.newInputStream(file))) {
+      timeline = json.readTree(in);
+    }
+    change.accept(timeline);
+    try (OutputStream out = new GZIPOutputStream(Files.newOutputStream(file))) {
+      json.writeValue(out, timeline);
+    }
+  }
+
   private static void replace(Path file, String from, String to) throws Exception {
     String text = Files.readString(file);
     assertThat(text).contains(from);

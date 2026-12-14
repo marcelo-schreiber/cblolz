@@ -10,14 +10,21 @@ import java.util.regex.Pattern;
 
 /**
  * What a Leaguepedia tournament page name says. Pages look like "LTA South/2025 Season/Split 2
- * Playoffs" or "CBLOL/2026 Season/Split 1": the league comes before the first slash and the split
- * number from the stage after the season. Leaguepedia's own Tournaments.SplitNumber is not used: it
- * counts the 2026 Cup as split 1 (so "Split 1" is 2) and says 1 for 2024's Split 2 Playoffs.
+ * Playoffs" or "CBLOL/2026 Season/Cup": the league comes before the first slash, and the stage
+ * after the season says the competition (a split, the Cup or the promotion) and the split number.
+ * Leaguepedia's own Tournaments.SplitNumber is not used: it counts the 2026 Cup as split 1 (so
+ * "Split 1" is 2) and says 1 for 2024's Split 2 Playoffs.
  */
 final class TournamentPages {
 
   private static final Pattern PAGE = Pattern.compile("([^/]+)/\\d{4} Season/(.+)");
   private static final Pattern SPLIT = Pattern.compile("Split (\\d+)\\b.*");
+
+  /** games.competition values. */
+  static final String SPLIT_COMPETITION = "split";
+
+  static final String CUP = "cup";
+  static final String PROMOTION = "promotion";
 
   private TournamentPages() {}
 
@@ -26,14 +33,40 @@ final class TournamentPages {
     return parts(page).group(1).strip();
   }
 
-  /** The split number: "Split 2 Playoffs" is 2. A page without one stops the build. */
-  static int split(String page) {
-    Matcher split = SPLIT.matcher(parts(page).group(2).strip());
-    if (!split.matches()) {
-      throw new IllegalStateException(
-          "Tournament page '%s' names no split: decide how games.split shows it".formatted(page));
+  /** The stage after the season: "Split 2 Playoffs", "Cup", "Promotion". */
+  static String stage(String page) {
+    return parts(page).group(2).strip();
+  }
+
+  /**
+   * What games.competition shows: "split" for a split (its playoffs included), "cup" for the Cup
+   * and "promotion" for the promotion series. Any other stage stops the build until someone decides
+   * how to show it.
+   */
+  static String competition(String page) {
+    String stage = stage(page);
+    if (SPLIT.matcher(stage).matches()) {
+      return SPLIT_COMPETITION;
     }
-    return Integer.parseInt(split.group(1));
+    return switch (stage) {
+      case "Cup" -> CUP;
+      case "Promotion" -> PROMOTION;
+      default ->
+          throw new IllegalStateException(
+              ("Tournament page '%s' is not a split, the Cup or the promotion: decide how"
+                      + " games.competition and games.split show it")
+                  .formatted(page));
+    };
+  }
+
+  /** The split number: "Split 2 Playoffs" is 2. Null for the Cup and the promotion. */
+  static Integer split(String page) {
+    Matcher split = SPLIT.matcher(stage(page));
+    if (split.matches()) {
+      return Integer.parseInt(split.group(1));
+    }
+    competition(page);
+    return null;
   }
 
   private static Matcher parts(String page) {
@@ -46,27 +79,25 @@ final class TournamentPages {
     return matcher;
   }
 
-  /** One game, as far as the coverage sentence cares. */
-  record Game(String league, int year, String tournament, LocalDateTime start) {}
+  /** One game, as far as the coverage sentence cares: its page and when it started. */
+  record Game(String page, int year, LocalDateTime start) {}
 
   /**
    * The sentence, in Portuguese, that tells the LLM which tournaments the database holds, e.g.
    * "Torneios no banco: LTA South 2025 (Split 1, Split 2, Split 2 Playoffs e Split 3), 194 jogos."
-   * Built from the games themselves, so it is never out of date.
+   * Built from the games themselves, so it is never out of date. Stages come from the page name
+   * ("Cup", not "CBLOL Cup 2026") and editions in the order they were played.
    */
   static String coverage(List<Game> games) {
     if (games.isEmpty()) {
       return "Torneios no banco: nenhum.";
     }
     List<Game> sorted = new ArrayList<>(games);
-    sorted.sort(java.util.Comparator.comparing(Game::start).thenComparing(Game::tournament));
+    sorted.sort(java.util.Comparator.comparing(Game::start).thenComparing(Game::page));
     Map<String, List<String>> stagesByEdition = new LinkedHashMap<>();
     for (Game game : sorted) {
-      String edition = game.league() + " " + game.year();
-      String stage =
-          game.tournament().startsWith(edition + " ")
-              ? game.tournament().substring(edition.length() + 1)
-              : game.tournament();
+      String edition = league(game.page()) + " " + game.year();
+      String stage = stage(game.page());
       List<String> stages = stagesByEdition.computeIfAbsent(edition, k -> new ArrayList<>());
       if (!stages.contains(stage)) {
         stages.add(stage);

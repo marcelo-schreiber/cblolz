@@ -92,6 +92,9 @@ public final class Transformer {
   private final class Build {
 
     private int warnings;
+    // Expected in Riot's timelines, so counted instead of warned about.
+    private int unclaimedMonsters;
+    private int purchasesWithoutBuyer;
     private final Map<Integer, Row> champions = new TreeMap<>();
     private final Map<Integer, Row> items = new TreeMap<>();
     private final Map<Integer, String> runes = new HashMap<>();
@@ -108,7 +111,10 @@ public final class Transformer {
     private final List<Row> itemPurchases = new ArrayList<>();
     private final List<TournamentPages.Game> coverage = new ArrayList<>();
     private final Map<String, Integer> championIdByLetters = new HashMap<>();
-    private final PlayoffStages stages = new PlayoffStages(properties.stages());
+    private final PlayoffStages stages =
+        new PlayoffStages(
+            properties.stages(),
+            raw.cargo("tournaments").stream().map(row -> row.get("OverviewPage")).toList());
 
     void writeTo(DuckDbWriter db) {
       loadDataDragon();
@@ -176,39 +182,61 @@ public final class Transformer {
       }
     }
 
+    /**
+     * One team per name it played under, as the scoreboards spell it: Leaguepedia moves a team's
+     * page when it renames, so "Netshoes Miners" (2022) redirects to the page "Miners". The page
+     * (through TeamRedirects) gives the infobox; renames and shared pages give the club.
+     */
     private void loadTeams() {
-      List<Map<String, String>> rows = new ArrayList<>(raw.cargo("teams"));
-      rows.sort(Comparator.comparing(row -> row.get("Name").toLowerCase(Locale.ROOT)));
+      Map<String, Map<String, String>> infoByPage = new HashMap<>();
+      for (Map<String, String> row : raw.cargo("teams")) {
+        infoByPage.putIfAbsent(lower(row.get("OverviewPage")), row);
+      }
+      Map<String, String> pageByName = new HashMap<>();
+      for (Map<String, String> row : raw.cargoIfPresent("team_redirects")) {
+        pageByName.putIfAbsent(lower(row.get("AllName")), row.get("Page"));
+      }
+      Map<String, String> spellingByName = new TreeMap<>();
       Map<String, LocalDateTime> lastPlayed = new HashMap<>();
       for (Map<String, String> game : raw.cargo("scoreboard_games")) {
         LocalDateTime start = utcTime(game.get("DateTimeUTC"));
         for (String side : List.of("Team1", "Team2")) {
-          lastPlayed.merge(lower(game.get(side)), start, (a, b) -> a.isAfter(b) ? a : b);
+          String name = game.get(side);
+          // Two spellings of one name (case only): the first in alphabetical order, every run.
+          spellingByName.merge(lower(name), name, (a, b) -> a.compareTo(b) <= 0 ? a : b);
+          lastPlayed.merge(lower(name), start, (a, b) -> a.isAfter(b) ? a : b);
         }
       }
-      List<Organizations.Team> inData =
-          rows.stream()
-              .map(row ->
-                  new Organizations.Team(
-                      row.get("Name"),
-                      row.get("OverviewPage"),
-                      lastPlayed.getOrDefault(
-                          lower(row.get("OverviewPage")), lastPlayed.get(lower(row.get("Name"))))))
-              .toList();
+      List<Organizations.Team> inData = new ArrayList<>();
+      Map<String, Map<String, String>> infoByName = new HashMap<>();
+      for (String name : spellingByName.values()) {
+        String page = pageByName.getOrDefault(lower(name), name);
+        Map<String, String> info = infoByPage.get(lower(page));
+        if (info == null) {
+          throw new IllegalStateException(
+              "No Leaguepedia team page for '%s' (redirects to '%s')".formatted(name, page));
+        }
+        infoByName.put(name, info);
+        inData.add(
+            new Organizations.Team(name, info.get("OverviewPage"), lastPlayed.get(lower(name))));
+      }
       Map<String, String> organizations =
           Organizations.resolve(inData, raw.cargo("team_renames"), properties.organizations());
       int id = 1;
-      for (Map<String, String> row : rows) {
+      for (String name : spellingByName.values()) {
+        Map<String, String> info = infoByName.get(name);
         Row team = Teams.TABLE.row();
         team.set(Teams.ID, id);
-        team.set(Teams.NAME, row.get("Name"));
-        team.set(Teams.SHORT_NAME, blankToNull(row.get("Short")));
-        team.set(Teams.COUNTRY, blankToNull(row.get("Location")));
-        team.set(Teams.ORGANIZATION, organizations.get(row.get("Name")));
-        team.set(Teams.LEAGUEPEDIA_PAGE, row.get("OverviewPage"));
+        team.set(Teams.NAME, name);
+        // The infobox's short name is the current name's: an older name gets none.
+        team.set(
+            Teams.SHORT_NAME,
+            lower(info.get("Name")).equals(lower(name)) ? blankToNull(info.get("Short")) : null);
+        team.set(Teams.COUNTRY, blankToNull(info.get("Location")));
+        team.set(Teams.ORGANIZATION, organizations.get(name));
+        team.set(Teams.LEAGUEPEDIA_PAGE, info.get("OverviewPage"));
         teams.add(team);
-        teamIds.put(lower(row.get("OverviewPage")), id);
-        teamIds.putIfAbsent(lower(row.get("Name")), id);
+        teamIds.put(lower(name), id);
         id++;
       }
     }
@@ -303,6 +331,10 @@ public final class Transformer {
         }
       }
       stages.checkAllUsed();
+      log.info(
+          "Left out: {} monster kills no team got (killer team 300), {} purchases without a buyer",
+          unclaimedMonsters,
+          purchasesWithoutBuyer);
     }
 
     private void addGame(
@@ -330,6 +362,7 @@ public final class Transformer {
       row.set(Games.LEAGUE, TournamentPages.league(tournament.get("OverviewPage")));
       row.set(Games.TOURNAMENT, tournament.get("Name"));
       row.set(Games.YEAR, Integer.parseInt(tournament.get("Year")));
+      row.set(Games.COMPETITION, TournamentPages.competition(tournament.get("OverviewPage")));
       row.set(Games.SPLIT, TournamentPages.split(tournament.get("OverviewPage")));
       String tab = serie == null ? null : blankToNull(serie.get("Tab"));
       row.set(Games.PLAYOFFS, stages.isPlayoffs(tournament, tab));
@@ -344,9 +377,8 @@ public final class Transformer {
       games.add(row);
       coverage.add(
           new TournamentPages.Game(
-              TournamentPages.league(tournament.get("OverviewPage")),
+              tournament.get("OverviewPage"),
               Integer.parseInt(tournament.get("Year")),
-              tournament.get("Name"),
               utcTime(game.get("DateTimeUTC"))));
 
       Dragons dragons = Dragons.from(timeline);
@@ -396,6 +428,8 @@ public final class Transformer {
       if (rows.unmatchedUndos > 0) {
         warn("Game %s: %d purchase undos without a purchase".formatted(id, rows.unmatchedUndos));
       }
+      unclaimedMonsters += rows.unclaimedMonsters;
+      purchasesWithoutBuyer += rows.purchasesWithoutBuyer;
       gameEvents.addAll(rows.events);
       playerFrames.addAll(rows.frames);
       itemPurchases.addAll(rows.purchases);

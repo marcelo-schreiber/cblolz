@@ -109,6 +109,18 @@ final class IngestQueries {
   }
 
   /**
+   * Which team page each name redirects to. Scoreboards use the name a team had when it played
+   * ("Netshoes Miners"), while the Teams table only has the page under its current name ("Miners").
+   */
+  static NamedQuery teamRedirects(Collection<String> names) {
+    return new NamedQuery(
+        "team_redirects",
+        CargoQuery.from("TeamRedirects=TR", "TR.AllName, TR._pageName=Page")
+            .withWhere(in("TR.AllName", names))
+            .withOrderBy("TR.AllName, TR._pageName"));
+  }
+
+  /**
    * Team renames, rebrands and acquisitions that involve any of these names (team page names and
    * display names): how a club's pages connect across seasons.
    */

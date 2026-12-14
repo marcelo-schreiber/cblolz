@@ -130,6 +130,49 @@ class RawIngestorTest {
   }
 
   @Test
+  void longValueListsAreQueriedInChunks() throws Exception {
+    List<String> links =
+        java.util.stream.IntStream.range(0, RawIngestor.VALUES_PER_QUERY + 10)
+            .mapToObj(i -> "{\"Link\":\"Player" + i + "\"}")
+            .toList();
+    try (FakeMediaWiki wiki =
+        new FakeMediaWiki(request ->
+            "ScoreboardPlayers=SP".equals(request.param("tables"))
+                    && "0".equals(request.param("offset"))
+                ? cargo(String.join(",", links))
+                : leaguepedia(request))) {
+      RawIngestor.Report report = ingestor(wiki).run();
+
+      List<String> playerQueries =
+          wiki.requests().stream()
+              .filter(r -> "PlayerRedirects=PR, Players=P".equals(r.param("tables")))
+              .filter(r -> "0".equals(r.param("offset")))
+              .map(r -> r.param("where"))
+              .toList();
+      assertThat(playerQueries).hasSize(2);
+      assertThat(playerQueries.get(0)).contains("'Player0'").doesNotContain("'Player9'");
+      assertThat(playerQueries.get(1)).contains("'Player9'");
+      // The fake answers each chunk with the same two rows.
+      assertThat(report.cargoRows()).containsEntry("players", 4);
+    }
+  }
+
+  @Test
+  void aSampleKeepsTheFirstGamesOfEachTab() throws Exception {
+    try (FakeMediaWiki wiki = new FakeMediaWiki(RawIngestorTest::leaguepedia)) {
+      RawIngestor.Report report = ingestor(wiki, 1).run();
+
+      // Both games share the fake's one series (and so its tab): only g1 is kept.
+      assertThat(report.sampleGamesPerTab()).isEqualTo(1);
+      assertThat(report.cargoRows())
+          .containsEntry("scoreboard_games", 1)
+          .containsEntry("postgame_metadata", 1);
+      assertThat(report.missingPages()).isEmpty();
+      assertThat(json.readTree(out.resolve("cargo/scoreboard_games.json").toFile())).hasSize(1);
+    }
+  }
+
+  @Test
   void fileIdComesFromTheStatsPageName() {
     assertThat(com.cblolz.RawFiles.gameId("V5 data:LOLTMNT01 191597"))
         .isEqualTo("LOLTMNT01_191597");
@@ -142,6 +185,10 @@ class RawIngestorTest {
   }
 
   private RawIngestor ingestor(FakeMediaWiki wiki) {
+    return ingestor(wiki, 0);
+  }
+
+  private RawIngestor ingestor(FakeMediaWiki wiki, int sampleGamesPerTab) {
     LeaguepediaClient client =
         TestSupport.client(TestSupport.properties(wiki.apiUrl(), cacheDir, false), new FakeTime());
     DataDragonClient dataDragon =
@@ -155,7 +202,8 @@ class RawIngestorTest {
             List.of(SPLIT_1),
             URI.create("http://unused"),
             List.of("en_US", "pt_BR"),
-            List.of("champion.json"));
+            List.of("champion.json"),
+            sampleGamesPerTab);
     return new RawIngestor(
         client,
         dataDragon,
@@ -208,6 +256,10 @@ class RawIngestorTest {
                   + "\"TimelinePage\":\"V5 data:Gone 2/Timeline\"}";
           default -> "{\"GameId\":\"g1\"}";
         };
+    return cargo(rows);
+  }
+
+  private static Response cargo(String rows) {
     String wrapped =
         rows.isEmpty()
             ? ""

@@ -70,6 +70,12 @@ final class TimelineRows {
   /** Purchase undos without a matching earlier purchase (none in the 2025 data). */
   int unmatchedUndos;
 
+  /** Monster kills no team got (killer team 300). */
+  int unclaimedMonsters;
+
+  /** ITEM_PURCHASED events with participant 0, left out. */
+  int purchasesWithoutBuyer;
+
   private final String gameId;
   private final Map<Integer, Participant> participants;
   private final Map<Integer, Integer> teamIds;
@@ -131,6 +137,12 @@ final class TimelineRows {
   }
 
   private void addMonster(JsonNode event) {
+    if (!teamIds.containsKey(event.path("killerTeamId").asInt())) {
+      // Killer team 300 is neutral: no team took it (a Void Grub that died to the jungle, 2024).
+      // The match JSON does not count it either, which check() confirms.
+      unclaimedMonsters++;
+      return;
+    }
     String type = known(MONSTERS, event.path("monsterType").asText(), "monster type");
     String subtype =
         "dragon".equals(type)
@@ -200,6 +212,11 @@ final class TimelineRows {
   }
 
   private void addPurchase(JsonNode event) {
+    if (event.path("participantId").asInt() == 0) {
+      // Seen at 0:00 in 2026 games (a support item with no buyer): no player bought it.
+      purchasesWithoutBuyer++;
+      return;
+    }
     Participant buyer = participant(event.path("participantId").asInt(), "participantId");
     Row row = ItemPurchases.TABLE.row();
     row.set(ItemPurchases.GAME_ID, gameId);
