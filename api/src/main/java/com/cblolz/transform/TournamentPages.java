@@ -86,7 +86,9 @@ final class TournamentPages {
    * The sentence, in Portuguese, that tells the LLM which tournaments the database holds, e.g.
    * "Torneios no banco: LTA South 2025 (Split 1, Split 2, Split 2 Playoffs e Split 3), 194 jogos."
    * Built from the games themselves, so it is never out of date. Stages come from the page name
-   * ("Cup", not "CBLOL Cup 2026") and editions in the order they were played.
+   * ("Cup", not "CBLOL Cup 2026") and editions in the order they were played. A promotion is its
+   * own entry and says when it was played: under the season it is for alone, "2027" read as a
+   * championship that had not happened yet.
    */
   static String coverage(List<Game> games) {
     if (games.isEmpty()) {
@@ -96,11 +98,15 @@ final class TournamentPages {
     sorted.sort(java.util.Comparator.comparing(Game::start).thenComparing(Game::page));
     Map<String, List<String>> stagesByEdition = new LinkedHashMap<>();
     for (Game game : sorted) {
-      String edition = league(game.page()) + " " + game.year();
-      String stage = stage(game.page());
-      List<String> stages = stagesByEdition.computeIfAbsent(edition, k -> new ArrayList<>());
-      if (!stages.contains(stage)) {
-        stages.add(stage);
+      boolean promotion = PROMOTION.equals(competition(game.page()));
+      String edition =
+          promotion
+              ? "promoção para a temporada " + game.year()
+              : league(game.page()) + " " + game.year();
+      String detail = promotion ? "jogada em " + game.start().getYear() : stage(game.page());
+      List<String> details = stagesByEdition.computeIfAbsent(edition, k -> new ArrayList<>());
+      if (!details.contains(detail)) {
+        details.add(detail);
       }
     }
     List<String> editions = new ArrayList<>();

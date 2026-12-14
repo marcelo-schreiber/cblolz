@@ -48,7 +48,7 @@ Feedback (in `feedback/`): `pnpm dev` (local D1), `pnpm run verify`, `pnpm run d
 - Base package `com.cblolz`.
 - Front end: everything from the API was written by an LLM and goes in **as text only** (`textContent`, never `innerHTML`; `render.test.ts`). No inline script or style (CSP).
 - **Page copy: the minimum**: title, question box, examples, result, FAQ (the only explanatory section, one or two sentences per answer) and credits. Short error and waiting messages.
-- **SEO**: `<title>`, description, `og:*`, `h1`, the line under it and the FAQ name the covered tournaments (change with the data, in the same change as the Release). Examples name a year. Nothing above the `h1`. The site address is in `web/index.html`, `robots.txt` and `sitemap.xml`. Keep the `google-site-verification` meta tag.
+- **SEO**: `<title>`, description, `og:*`, `h1`, the line under it and the FAQ name the covered tournaments (change with the data, in the same change as the Release). The line under the `h1` stays short, "splits, playoffs and promotions" without naming LTA South or the Cup (user request, 2026-12-14). Examples name a year. Nothing above the `h1`. The site address is in `web/index.html`, `robots.txt` and `sitemap.xml`. Keep the `google-site-verification` meta tag.
 - **Design**: follow `web/DESIGN.md`, tokens of `web/src/styles/tokens.css` (no loose hex, px or fonts). Inter Tight/Inter/JetBrains Mono stand in for the paid fonts.
 
 ## Quality gates
@@ -102,7 +102,7 @@ Feedback (in `feedback/`): `pnpm dev` (local D1), `pnpm run verify`, `pnpm run d
 - `games.league` = page name before the slash; `split` = "Split N" (NULL for Cup and promotion); `competition` = `split|cup|promotion` (else the build stops). A promotion's `year` is the season it is for (played the year before); promotion games are not playoffs; the Cup's play-in and bracket are.
 - **Playoffs per game** (`PlayoffStages`): a page can mix both, so on a non-playoffs page the tab decides (`transform.stages`); any tab other than "Week N"/"Day N" must be listed, even with an empty list. Unused configured tab of a held page stops the build.
 - **Teams**: one row per name a team played under; `leaguepedia_page` is today's redirect target; `organization` groups a club (`TeamRenames`: `rename`/`rebrand` keep it, `acquire` is another club, other verbs stop the build), named after its latest-playing page. Override: `Flamengo MDL` (`transform.organizations`). `short_name` only on the current name. Snapshots without `team_redirects.json` still build.
-- The transformer appends "Torneios no banco: ..." to the `games` COMMENT; `SqlPrompt`'s scope rule points there.
+- The transformer appends "Torneios no banco: ..." to the `games` COMMENT; `SqlPrompt`'s scope rule points there. Promotions are listed apart, with the season they are for and the year played (a bare "2027" read as a championship); the site's FAQ says the same.
 - Temp file `<db>.building`; the worker uses `temp_directory=''`.
 - **Data traps** (in the COMMENTs): team kills can be 1 above the players' sum (execution; the sum is right); dragon soul = first to 4 elemental dragons; `teams` has one row per name.
 - SQL examples inside COMMENTs are executed by tests (`TimelineAndDraftTest`). DuckDB rejects `GROUP BY` with `unnest` in one SELECT.
