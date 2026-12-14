@@ -302,7 +302,7 @@ CREATE TABLE game_events (
   game_time_seconds INTEGER NOT NULL,
   event_type VARCHAR NOT NULL,
   subtype VARCHAR,
-  team_id INTEGER NOT NULL REFERENCES teams (id),
+  team_id INTEGER REFERENCES teams (id),
   player_id INTEGER REFERENCES players (id),
   victim_player_id INTEGER REFERENCES players (id),
   assisting_player_ids INTEGER[] NOT NULL,
@@ -318,7 +318,7 @@ COMMENT ON COLUMN game_events.game_id IS 'Jogo (referencia games.id).';
 COMMENT ON COLUMN game_events.game_time_seconds IS 'Momento do evento, em segundos de jogo desde o início. Ex.: antes dos 15 minutos = game_time_seconds < 900.';
 COMMENT ON COLUMN game_events.event_type IS 'Tipo do evento: ''kill'' (abate de campeão), ''dragon'' (dragão, inclusive Ancião), ''baron'' (Barão), ''rift_herald'' (Arauto), ''void_grub'' (vastilarva), ''atakhan'' (Atakhan), ''tower'' (torre), ''inhibitor'' (inibidor) ou ''turret_plate'' (placa de torre).';
 COMMENT ON COLUMN game_events.subtype IS 'Detalhe do evento. Para ''dragon'': ''Infernal'', ''Mountain'' (montanha), ''Ocean'' (oceano), ''Cloud'' (nuvens), ''Hextech'', ''Chemtech'' ou ''Elder'' (Ancião). Para ''tower'': ''outer'' (primeira torre da rota), ''inner'' (segunda), ''base'' (torre do inibidor) ou ''nexus''. NULL nos demais.';
-COMMENT ON COLUMN game_events.team_id IS 'Time que fez o evento: quem matou, abateu o objetivo ou destruiu a estrutura (referencia teams.id). Em placas e estruturas destruídas por tropas também é o time que ganhou.';
+COMMENT ON COLUMN game_events.team_id IS 'Time que fez o evento: quem matou, abateu o objetivo ou destruiu a estrutura (referencia teams.id). Em placas e estruturas destruídas por tropas também é o time que ganhou. NULL num abate em que o jogador morreu só para monstros da selva (ninguém ganhou o abate, raríssimo).';
 COMMENT ON COLUMN game_events.player_id IS 'Jogador que deu o golpe final (referencia players.id). NULL quando não foi um jogador: abate por execução (vítima morta por torre ou tropa) ou estrutura destruída por tropas.';
 COMMENT ON COLUMN game_events.victim_player_id IS 'Só em ''kill'': jogador abatido (referencia players.id). NULL nos demais.';
 COMMENT ON COLUMN game_events.assisting_player_ids IS 'Lista de players.id de quem deu assistência no evento (lista vazia se ninguém). É uma lista: para filtrar use list_contains(assisting_player_ids, p.id), ex.: abates com assistência do jogador = WHERE event_type = ''kill'' AND list_contains(e.assisting_player_ids, p.id). Para contar assistências por jogador, abra a lista com unnest numa subconsulta e agrupe fora dela (o DuckDB não aceita GROUP BY no mesmo SELECT do unnest): SELECT a.player_id, count(*) FROM (SELECT unnest(assisting_player_ids) AS player_id FROM game_events WHERE event_type = ''kill'') a GROUP BY a.player_id. Nunca compare a lista com = nem use IN direto nela.';

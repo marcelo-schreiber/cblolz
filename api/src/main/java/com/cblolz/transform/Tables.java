@@ -342,7 +342,7 @@ final class Tables {
     static final Column<Integer> GAME_TIME_SECONDS = integer("game_time_seconds");
     static final Column<String> EVENT_TYPE = varchar("event_type");
     static final Column<String> SUBTYPE = varchar("subtype", true);
-    static final Column<Integer> TEAM_ID = integer("team_id");
+    static final Column<Integer> TEAM_ID = integer("team_id", true);
     static final Column<Integer> PLAYER_ID = integer("player_id", true);
     static final Column<Integer> VICTIM_PLAYER_ID = integer("victim_player_id", true);
     static final Column<List<Integer>> ASSISTING_PLAYER_IDS = integerList("assisting_player_ids");

@@ -8,7 +8,11 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 /** Where the raw snapshot is and where the database goes. Set in application-transform.yml. */
 @ConfigurationProperties(prefix = "transform")
 public record TransformProperties(
-    Path rawDir, Path output, List<Organization> organizations, List<Stages> stages) {
+    Path rawDir,
+    Path output,
+    List<Organization> organizations,
+    List<Stages> stages,
+    List<AcceptedMismatch> acceptedMismatches) {
 
   /**
    * Overrides the organization of a team. Organizations come from Leaguepedia's TeamRenames (see
@@ -32,10 +36,26 @@ public record TransformProperties(
     }
   }
 
+  /**
+   * A game whose Riot timeline and match JSON disagree in a way no rule explains (a Riot data
+   * error): its timeline checks warn instead of stopping the build. An accepted game that passes
+   * every check stops the build, so the list never goes stale.
+   *
+   * @param game games.id, e.g. "ESPORTSTMNT04_2450333"
+   * @param reason what is wrong, for the next reader
+   */
+  public record AcceptedMismatch(String game, String reason) {
+    public AcceptedMismatch {
+      Objects.requireNonNull(game, "transform.accepted-mismatches[].game");
+      Objects.requireNonNull(reason, "transform.accepted-mismatches[].reason");
+    }
+  }
+
   public TransformProperties {
     Objects.requireNonNull(rawDir, "transform.raw-dir");
     Objects.requireNonNull(output, "transform.output");
     organizations = organizations == null ? List.of() : List.copyOf(organizations);
     stages = stages == null ? List.of() : List.copyOf(stages);
+    acceptedMismatches = acceptedMismatches == null ? List.of() : List.copyOf(acceptedMismatches);
   }
 }

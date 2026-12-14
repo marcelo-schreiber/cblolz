@@ -111,6 +111,17 @@ public final class Transformer {
     private final List<Row> itemPurchases = new ArrayList<>();
     private final List<TournamentPages.Game> coverage = new ArrayList<>();
     private final Map<String, Integer> championIdByLetters = new HashMap<>();
+    private final Map<String, String> acceptedMismatches =
+        properties.acceptedMismatches().stream()
+            .collect(
+                Collectors.toMap(
+                    TransformProperties.AcceptedMismatch::game,
+                    TransformProperties.AcceptedMismatch::reason,
+                    (a, b) -> {
+                      throw new IllegalStateException(
+                          "transform.accepted-mismatches lists a game twice");
+                    },
+                    HashMap::new));
     private final PlayoffStages stages =
         new PlayoffStages(
             properties.stages(),
@@ -305,7 +316,9 @@ public final class Transformer {
       Map<String, Map<String, String>> tournaments =
           index(raw.cargo("tournaments"), "OverviewPage");
       Map<String, Map<String, String>> series = index(raw.cargo("match_schedule"), "MatchId");
-      Map<String, Map<String, String>> postgame = index(raw.cargo("postgame_metadata"), "GameId");
+      Map<String, List<Map<String, String>>> postgame =
+          raw.cargo("postgame_metadata").stream()
+              .collect(Collectors.groupingBy(row -> row.get("GameId")));
       Map<String, Map<String, String>> drafts = index(raw.cargo("picks_and_bans"), "GameId");
       Map<String, List<Map<String, String>>> scoreboard =
           raw.cargo("scoreboard_players").stream()
@@ -314,7 +327,8 @@ public final class Transformer {
       sorted.sort(Comparator.comparing(row -> row.get("GameId")));
       for (Map<String, String> game : sorted) {
         String gameId = game.get("GameId");
-        Map<String, String> metadata = required(postgame, gameId, "postgame metadata");
+        Map<String, String> metadata =
+            postgameOf(game, required(postgame, gameId, "postgame metadata"));
         String id = RawFiles.gameId(metadata.get("StatsPage"));
         try {
           addGame(
@@ -423,8 +437,20 @@ public final class Transformer {
               championId -> champions.get(championId).get(Champions.NAME),
               played));
 
-      TimelineRows rows =
-          new TimelineRows(id, byParticipantId, Map.of(100, blue, 200, red)).read(timeline, riot);
+      TimelineRows timelineRows =
+          new TimelineRows(id, byParticipantId, Map.of(100, blue, 200, red));
+      String accepted = acceptedMismatches.remove(id);
+      if (accepted != null) {
+        timelineRows.acceptingMismatches();
+      }
+      TimelineRows rows = timelineRows.read(timeline, riot);
+      if (accepted != null) {
+        if (rows.mismatches.isEmpty()) {
+          throw new IllegalStateException(
+              "transform.accepted-mismatches lists it, but it passes every check: remove it");
+        }
+        rows.mismatches.forEach(m -> warn("Game %s (accepted: %s): %s".formatted(id, accepted, m)));
+      }
       if (rows.unmatchedUndos > 0) {
         warn("Game %s: %d purchase undos without a purchase".formatted(id, rows.unmatchedUndos));
       }
@@ -433,6 +459,29 @@ public final class Transformer {
       gameEvents.addAll(rows.events);
       playerFrames.addAll(rows.frames);
       itemPurchases.addAll(rows.purchases);
+    }
+
+    /**
+     * A remade game can have two Riot games on Leaguepedia (2024 Split 2): the one played to the
+     * end is the scoreboard's RiotPlatformGameId.
+     */
+    private static Map<String, String> postgameOf(
+        Map<String, String> game, List<Map<String, String>> rows) {
+      if (rows.size() == 1) {
+        return rows.getFirst();
+      }
+      List<Map<String, String>> matching =
+          rows.stream()
+              .filter(row ->
+                  row.get("RiotPlatformGameId") != null
+                      && row.get("RiotPlatformGameId").equals(game.get("RiotPlatformGameId")))
+              .toList();
+      if (matching.size() != 1) {
+        throw new IllegalStateException(
+            "%d Riot games for %s and none is the scoreboard's %s"
+                .formatted(rows.size(), game.get("GameId"), game.get("RiotPlatformGameId")));
+      }
+      return matching.getFirst();
     }
 
     private Integer championIdByName(String name) {

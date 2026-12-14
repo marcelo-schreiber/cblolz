@@ -300,6 +300,66 @@ class TimelineAndDraftTest {
   }
 
   @Test
+  void aDeathToJungleMonstersOnlyIsNobodysKill() throws Exception {
+    Path raw = copyFixture(dir);
+    int[] killer = {0};
+    rewriteTimelineFile(
+        raw,
+        timeline -> {
+          for (JsonNode frame : timeline.path("frames")) {
+            for (JsonNode event : frame.path("events")) {
+              if (killer[0] == 0
+                  && "CHAMPION_KILL".equals(event.path("type").asText())
+                  && event.path("killerId").asInt() != 0
+                  && event.path("assistingParticipantIds").isEmpty()
+                  && event.path("timestamp").asLong() > 300_000) {
+                killer[0] = event.path("killerId").asInt();
+                ObjectNode kill = (ObjectNode) event;
+                kill.put("killerId", 0);
+                kill.putArray("victimDamageReceived")
+                    .addObject()
+                    .put("type", "MONSTER")
+                    .put("name", "SRU_Red");
+              }
+            }
+          }
+        });
+    // Riot leaves it out of the killer's and the team's kills (as in a 2022 game).
+    Path file = raw.resolve("games/" + GAME + ".json.gz");
+    ObjectMapper json = new ObjectMapper();
+    JsonNode match;
+    try (InputStream in = new GZIPInputStream(Files.newInputStream(file))) {
+      match = json.readTree(in);
+    }
+    int team = 0;
+    for (JsonNode p : match.path("participants")) {
+      if (p.path("participantId").asInt() == killer[0]) {
+        ((ObjectNode) p).put("kills", p.path("kills").asInt() - 1);
+        team = p.path("teamId").asInt();
+      }
+    }
+    for (JsonNode t : match.path("teams")) {
+      if (t.path("teamId").asInt() == team) {
+        ObjectNode champion = (ObjectNode) t.path("objectives").path("champion");
+        champion.put("kills", champion.path("kills").asInt() - 1);
+      }
+    }
+    try (OutputStream out = new GZIPOutputStream(Files.newOutputStream(file))) {
+      json.writeValue(out, match);
+    }
+    Path db = dir.resolve("cblolz.duckdb");
+
+    transform(raw, db);
+
+    assertThat(
+            query(
+                db,
+                "SELECT count(*) FROM game_events WHERE event_type = 'kill' AND team_id IS NULL"
+                    + " AND player_id IS NULL"))
+        .containsExactly(List.of("1"));
+  }
+
+  @Test
   void aDraftListedRedSideFirstIsSwappedBack() throws Exception {
     Path raw = copyFixture(dir);
     Path file = raw.resolve("cargo/picks_and_bans.json");
@@ -332,6 +392,38 @@ class TimelineAndDraftTest {
     try (OutputStream out = new GZIPOutputStream(Files.newOutputStream(file))) {
       json.writeValue(out, timeline);
     }
+  }
+
+  @Test
+  void anAcceptedGameWarnsInsteadOfStoppingAndMustStillDisagree() throws Exception {
+    List<TransformProperties.AcceptedMismatch> accepted =
+        List.of(new TransformProperties.AcceptedMismatch(GAME, "Riot data error"));
+    assertThatThrownBy(() ->
+            transform(
+                FIXTURE,
+                dir.resolve("cblolz.duckdb"),
+                List.of(),
+                com.cblolz.TestDatabase.FIXTURE_STAGES,
+                accepted))
+        .hasMessageContaining("passes every check");
+
+    Path raw = copyFixture(dir);
+    rewriteTimeline(
+        raw,
+        event -> {
+          if ("BARON_NASHOR".equals(event.path("monsterType").asText())) {
+            ((ObjectNode) event).put("killerTeamId", 200);
+          }
+        });
+    Transformer.Report report =
+        transform(
+            raw,
+            dir.resolve("other.duckdb"),
+            List.of(),
+            com.cblolz.TestDatabase.FIXTURE_STAGES,
+            accepted);
+
+    assertThat(report.warnings()).isEqualTo(2);
   }
 
   private static void replace(Path file, String from, String to) throws Exception {
