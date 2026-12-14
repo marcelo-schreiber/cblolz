@@ -93,7 +93,7 @@ Needs Java 25 and Node 26 (`mise install` in `api/` and `web/`) and pnpm (`mise 
 
 ```bash
 # 1. API (from api/)
-scripts/fetch-data.sh data-lta-south-2025-v2   # database from the Release
+scripts/fetch-data.sh data-cblol-v1           # database from the Release
 echo 'LLM_API_KEY=your-key' > .env
 ./mvnw spring-boot:run                         # http://localhost:8080
 

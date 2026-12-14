@@ -117,6 +117,23 @@ final class DuckDbWriter implements AutoCloseable {
     return counts;
   }
 
+  /**
+   * Adds a sentence to the end of a table's COMMENT: what only the data knows (which tournaments it
+   * holds), next to what schema.sql says. The COMMENTs are half of the LLM's prompt.
+   */
+  void appendTableComment(Table table, String sentence) {
+    List<String> current =
+        queryStrings(
+            "SELECT comment FROM duckdb_tables() WHERE NOT internal AND table_name = '"
+                + table.name()
+                + "'");
+    if (current.size() != 1 || current.getFirst() == null) {
+      throw new IllegalStateException("Table " + table.name() + " has no COMMENT to extend");
+    }
+    String comment = current.getFirst().strip() + " " + sentence.strip();
+    execute("COMMENT ON TABLE " + table.name() + " IS '" + comment.replace("'", "''") + "'");
+  }
+
   void checkpoint() {
     execute("CHECKPOINT");
   }

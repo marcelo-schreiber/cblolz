@@ -133,7 +133,50 @@ class TransformerTest {
                 FIXTURE,
                 dir.resolve("cblolz.duckdb"),
                 List.of(new TransformProperties.Organization("Isurus Estrall", "Isurus"))))
-        .hasMessageContaining("isurus estrall");
+        .hasMessageContaining("Isurus Estrall");
+  }
+
+  @Test
+  void renamedTeamPagesShareTheClubOfThePageThatPlayedLast() throws Exception {
+    Path raw =
+        fixtureWith(
+            "cargo/team_renames.json",
+            "[]",
+            "[{\"OriginalName\": \"PaiN Gaming\", \"NewName\": \"Old paiN\","
+                + " \"Verb\": \"rebrand\"},"
+                + " {\"OriginalName\": \"LOUD\", \"NewName\": \"Bought LOUD\","
+                + " \"Verb\": \"acquire\"}]");
+    Path db = dir.resolve("cblolz.duckdb");
+    transform(raw, db);
+
+    // Only one page of each club is in the data, so each keeps its own name.
+    assertThat(query(db, "SELECT name, organization FROM teams ORDER BY name"))
+        .containsExactly(List.of("LOUD", "LOUD"), List.of("paiN Gaming", "paiN Gaming"));
+  }
+
+  @Test
+  void refusesRenameVerbsNobodyClassified() throws Exception {
+    Path raw =
+        fixtureWith(
+            "cargo/team_renames.json",
+            "[]",
+            "[{\"OriginalName\": \"LOUD\", \"NewName\": \"LOUD 2\", \"Verb\": \"merge\"}]");
+
+    assertThatThrownBy(() -> transform(raw, dir.resolve("cblolz.duckdb")))
+        .hasMessageContaining("'merge'");
+  }
+
+  @Test
+  void theGamesCommentListsTheTournamentsInTheData() throws Exception {
+    Path db = dir.resolve("cblolz.duckdb");
+    transform(FIXTURE, db);
+
+    assertThat(query(db, "SELECT comment FROM duckdb_tables() WHERE table_name = 'games'"))
+        .singleElement()
+        .satisfies(row ->
+            assertThat(row.getFirst())
+                .startsWith("Uma linha por jogo")
+                .endsWith("Torneios no banco: LTA South 2025 (Split 1), 1 jogos."));
   }
 
   @Test
@@ -239,8 +282,7 @@ class TransformerTest {
       List<TransformProperties.Organization> organizations,
       List<TransformProperties.Stages> stages) {
     return new Transformer(
-            new ObjectMapper(),
-            new TransformProperties(raw, db, "LTA South", organizations, stages))
+            new ObjectMapper(), new TransformProperties(raw, db, organizations, stages))
         .run();
   }
 

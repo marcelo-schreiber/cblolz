@@ -106,6 +106,7 @@ public final class Transformer {
     private final List<Row> gameEvents = new ArrayList<>();
     private final List<Row> playerFrames = new ArrayList<>();
     private final List<Row> itemPurchases = new ArrayList<>();
+    private final List<TournamentPages.Game> coverage = new ArrayList<>();
     private final Map<String, Integer> championIdByLetters = new HashMap<>();
     private final PlayoffStages stages = new PlayoffStages(properties.stages());
 
@@ -125,6 +126,7 @@ public final class Transformer {
       db.insert(GameEvents.TABLE, gameEvents);
       db.insert(PlayerFrames.TABLE, playerFrames);
       db.insert(ItemPurchases.TABLE, itemPurchases);
+      db.appendTableComment(Games.TABLE, TournamentPages.coverage(coverage));
     }
 
     private void loadDataDragon() {
@@ -175,12 +177,26 @@ public final class Transformer {
     }
 
     private void loadTeams() {
-      Map<String, String> organizations = new HashMap<>();
-      for (TransformProperties.Organization mapping : properties.organizations()) {
-        organizations.put(lower(mapping.team()), mapping.organization());
-      }
       List<Map<String, String>> rows = new ArrayList<>(raw.cargo("teams"));
       rows.sort(Comparator.comparing(row -> row.get("Name").toLowerCase(Locale.ROOT)));
+      Map<String, LocalDateTime> lastPlayed = new HashMap<>();
+      for (Map<String, String> game : raw.cargo("scoreboard_games")) {
+        LocalDateTime start = utcTime(game.get("DateTimeUTC"));
+        for (String side : List.of("Team1", "Team2")) {
+          lastPlayed.merge(lower(game.get(side)), start, (a, b) -> a.isAfter(b) ? a : b);
+        }
+      }
+      List<Organizations.Team> inData =
+          rows.stream()
+              .map(row ->
+                  new Organizations.Team(
+                      row.get("Name"),
+                      row.get("OverviewPage"),
+                      lastPlayed.getOrDefault(
+                          lower(row.get("OverviewPage")), lastPlayed.get(lower(row.get("Name"))))))
+              .toList();
+      Map<String, String> organizations =
+          Organizations.resolve(inData, raw.cargo("team_renames"), properties.organizations());
       int id = 1;
       for (Map<String, String> row : rows) {
         Row team = Teams.TABLE.row();
@@ -188,18 +204,12 @@ public final class Transformer {
         team.set(Teams.NAME, row.get("Name"));
         team.set(Teams.SHORT_NAME, blankToNull(row.get("Short")));
         team.set(Teams.COUNTRY, blankToNull(row.get("Location")));
-        String organization = organizations.remove(lower(row.get("Name")));
-        team.set(Teams.ORGANIZATION, organization != null ? organization : row.get("Name"));
+        team.set(Teams.ORGANIZATION, organizations.get(row.get("Name")));
         team.set(Teams.LEAGUEPEDIA_PAGE, row.get("OverviewPage"));
         teams.add(team);
         teamIds.put(lower(row.get("OverviewPage")), id);
         teamIds.putIfAbsent(lower(row.get("Name")), id);
         id++;
-      }
-      if (!organizations.isEmpty()) {
-        throw new IllegalStateException(
-            "transform.organizations names teams that are not in the data: "
-                + organizations.keySet());
       }
     }
 
@@ -317,10 +327,10 @@ public final class Transformer {
       row.set(Games.SERIES_ID, game.get("MatchId"));
       row.set(Games.GAME_IN_SERIES, Integer.parseInt(game.get("NGameInMatch")));
       row.set(Games.BEST_OF, serie == null ? null : parseIntOrNull(serie.get("BestOf")));
-      row.set(Games.LEAGUE, properties.league());
+      row.set(Games.LEAGUE, TournamentPages.league(tournament.get("OverviewPage")));
       row.set(Games.TOURNAMENT, tournament.get("Name"));
       row.set(Games.YEAR, Integer.parseInt(tournament.get("Year")));
-      row.set(Games.SPLIT, Integer.parseInt(tournament.get("SplitNumber")));
+      row.set(Games.SPLIT, TournamentPages.split(tournament.get("OverviewPage")));
       String tab = serie == null ? null : blankToNull(serie.get("Tab"));
       row.set(Games.PLAYOFFS, stages.isPlayoffs(tournament, tab));
       row.set(Games.ROUND_NAME, tab);
@@ -332,6 +342,12 @@ public final class Transformer {
       row.set(Games.RED_TEAM_ID, red);
       row.set(Games.WINNER_TEAM_ID, blueWon ? blue : red);
       games.add(row);
+      coverage.add(
+          new TournamentPages.Game(
+              TournamentPages.league(tournament.get("OverviewPage")),
+              Integer.parseInt(tournament.get("Year")),
+              tournament.get("Name"),
+              utcTime(game.get("DateTimeUTC"))));
 
       Dragons dragons = Dragons.from(timeline);
       teamStats.add(teamRow(id, riot, 100, blue, red, dragons));

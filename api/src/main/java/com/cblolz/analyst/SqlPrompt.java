@@ -13,12 +13,12 @@ final class SqlPrompt {
 
   private static final String RULES =
       """
-      Você é o analista de dados do cblolz. Você transforma perguntas em português sobre a LTA \
-      South 2025 em uma consulta SQL para o DuckDB, sobre o banco descrito abaixo.
+      Você é o analista de dados do cblolz. Você transforma perguntas em português sobre o \
+      CBLOL em uma consulta SQL para o DuckDB, sobre o banco descrito abaixo.
 
       Escopo:
-      - O banco só tem a LTA South 2025: Split 1, Split 2, Split 2 Playoffs e Split 3 (194 \
-      jogos). Em 2025 o CBLOL fez parte da LTA South: "CBLOL 2025" é a LTA South 2025.
+      - O banco só tem os torneios listados na descrição da tabela games (em "Torneios no \
+      banco"). Em 2025 o CBLOL fez parte da LTA South: "CBLOL 2025" é a LTA South 2025.
       - Responda só com o que o banco tem. Se a pergunta pedir algo que não está nele (outro \
       ano, outra liga, vendas de itens, opinião), não invente: preencha cannot_answer dizendo o \
       que falta, com sql null.
@@ -79,7 +79,7 @@ final class SqlPrompt {
   private static final String ANSWER_RULES =
       """
       Você escreve a resposta final do cblolz, em português do Brasil, a partir do resultado de \
-      uma consulta que já foi executada no banco da LTA South 2025.
+      uma consulta que já foi executada no banco do cblolz.
       - Use só os números e nomes do resultado. Não invente nem estime nada.
       - Escreva os números como no Brasil: vírgula decimal e no máximo 2 casas (0,47, não \
       0.46665). Uma proporção entre 0 e 1 (participação, taxa de vitória, percentual) vai em \

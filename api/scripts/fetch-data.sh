@@ -3,7 +3,7 @@
 # This makes it possible to run the transformation (or use the database directly) without
 # Leaguepedia credentials.
 #
-#   scripts/fetch-data.sh data-lta-south-2025-v1
+#   scripts/fetch-data.sh data-cblol-v1
 #
 # Optional variables: REPO (owner/name on GitHub; default: the origin remote), BASE_URL (default:
 # https://github.com/$REPO/releases/download), DEST (default: current directory). With GH_TOKEN (and

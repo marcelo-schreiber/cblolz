@@ -2,7 +2,7 @@
 Split 1, game 1) with only the Data Dragon entries it uses (champions played or banned, items held
 or bought). Run from the repository root:
 
-    python3 src/test/resources/fixtures/make_raw_mini.py raw/lta-south-2025
+    python3 src/test/resources/fixtures/make_raw_mini.py raw/cblol
 """
 import gzip, json, os, shutil, sys
 
@@ -29,6 +29,9 @@ for name in ["picks_and_bans", "match_schedule_games"]:
 dump("cargo/match_schedule.json", [r for r in load("match_schedule") if r["MatchId"] == match_id])
 dump("cargo/tournaments.json", [r for r in load("tournaments") if r["OverviewPage"] == page])
 dump("cargo/teams.json", [r for r in load("teams") if r["OverviewPage"].lower() in teams])
+team_names = teams | {r["Name"].lower() for r in load("teams") if r["OverviewPage"].lower() in teams}
+dump("cargo/team_renames.json", [r for r in load("team_renames")
+                                 if {r["OriginalName"].lower(), r["NewName"].lower()} & team_names])
 dump("cargo/players.json", [r for r in load("players") if r["AllName"].lower() in links])
 for kind in ["games", "timelines"]:
     os.makedirs(f"{DST}/{kind}", exist_ok=True)

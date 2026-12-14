@@ -43,6 +43,7 @@ public final class RawIngestor {
 
   private static final Logger log = LoggerFactory.getLogger(RawIngestor.class);
   private static final int PAGES_PER_WRITE = 10;
+  private static final int MAX_RENAME_ROUNDS = 10;
 
   private final LeaguepediaClient leaguepedia;
   private final DataDragonClient dataDragon;
@@ -96,6 +97,7 @@ public final class RawIngestor {
     cargo.put(
         "players",
         playerLinks.isEmpty() ? List.of() : fetchCargo(IngestQueries.players(playerLinks)));
+    cargo.put("team_renames", fetchTeamRenames(teamPages, cargo.get("teams")));
 
     List<String> missing = new ArrayList<>();
     TreeSet<String> gameVersions = new TreeSet<>();
@@ -157,6 +159,37 @@ public final class RawIngestor {
     writeText(
         properties.outputDir().resolve("cargo").resolve(query.name() + ".json"), pretty(rows));
     log.info("Cargo {}: {} rows", query.name(), rows.size());
+    return rows;
+  }
+
+  /**
+   * TeamRenames rows that connect the teams in the data, followed until no new name shows up, so a
+   * chain through a team outside the data (A renamed to X, X renamed to B) still links A and B.
+   */
+  private List<Map<String, String>> fetchTeamRenames(
+      TreeSet<String> teamPages, List<Map<String, String>> teams) {
+    TreeSet<String> names = new TreeSet<>(teamPages);
+    for (Map<String, String> team : teams) {
+      Optional.ofNullable(team.get("Name")).ifPresent(names::add);
+    }
+    List<Map<String, String>> rows = List.of();
+    for (int round = 1; !names.isEmpty(); round++) {
+      if (round > MAX_RENAME_ROUNDS) {
+        throw new IllegalStateException(
+            "TeamRenames kept finding new names after " + MAX_RENAME_ROUNDS + " rounds: " + names);
+      }
+      rows = leaguepedia.cargoQuery(IngestQueries.teamRenames(names).query());
+      int before = names.size();
+      for (Map<String, String> row : rows) {
+        Optional.ofNullable(row.get("OriginalName")).ifPresent(names::add);
+        Optional.ofNullable(row.get("NewName")).ifPresent(names::add);
+      }
+      if (names.size() == before) {
+        log.info("Cargo team_renames: {} rows after {} rounds", rows.size(), round);
+        break;
+      }
+    }
+    writeText(properties.outputDir().resolve("cargo").resolve("team_renames.json"), pretty(rows));
     return rows;
   }
 
