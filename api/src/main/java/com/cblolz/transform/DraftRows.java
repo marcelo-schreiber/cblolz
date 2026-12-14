@@ -2,6 +2,7 @@ package com.cblolz.transform;
 
 import com.cblolz.transform.Tables.PicksBans;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -63,6 +64,11 @@ final class DraftRows {
       Function<String, Integer> championId,
       Function<Integer, String> championName,
       Map<String, Played> played) {
+    if (!draft.get("Team1").equalsIgnoreCase(teams.get(0))
+        && draft.get("Team1").equalsIgnoreCase(teams.get(1))
+        && draft.get("Team2").equalsIgnoreCase(teams.get(0))) {
+      draft = swapSides(draft);
+    }
     for (int team = 1; team <= 2; team++) {
       if (!draft.get("Team" + team).equalsIgnoreCase(teams.get(team - 1))) {
         throw new IllegalStateException(
@@ -103,6 +109,23 @@ final class DraftRows {
       rows.add(row);
     }
     return rows;
+  }
+
+  /**
+   * A few drafts list the teams in schedule order instead of blue first (2026 Cup play-in): each
+   * team's bans, picks and roles are its own, so swapping every Team1/Team2 field puts blue first.
+   * The picks are still checked against what was played.
+   */
+  static Map<String, String> swapSides(Map<String, String> draft) {
+    Map<String, String> swapped = new HashMap<>();
+    draft.forEach((key, value) -> {
+      String other =
+          key.startsWith("Team1")
+              ? "Team2" + key.substring(5)
+              : key.startsWith("Team2") ? "Team1" + key.substring(5) : key;
+      swapped.put(other, value);
+    });
+    return swapped;
   }
 
   /** A missed ban is "None" in Leaguepedia: no champion. An unknown name throws. */

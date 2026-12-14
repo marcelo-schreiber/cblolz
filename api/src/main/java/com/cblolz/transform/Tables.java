@@ -90,7 +90,8 @@ final class Tables {
     static final Column<String> LEAGUE = varchar("league");
     static final Column<String> TOURNAMENT = varchar("tournament");
     static final Column<Integer> YEAR = integer("year");
-    static final Column<Integer> SPLIT = integer("split");
+    static final Column<String> COMPETITION = varchar("competition");
+    static final Column<Integer> SPLIT = integer("split", true);
     static final Column<Boolean> PLAYOFFS = bool("playoffs");
     static final Column<String> ROUND_NAME = varchar("round_name", true);
     static final Column<LocalDateTime> START_TIME_UTC = timestamp("start_time_utc");
@@ -111,6 +112,7 @@ final class Tables {
             LEAGUE,
             TOURNAMENT,
             YEAR,
+            COMPETITION,
             SPLIT,
             PLAYOFFS,
             ROUND_NAME,

@@ -48,13 +48,14 @@ class TransformerTest {
     assertThat(
             query(
                 db,
-                "SELECT g.league, g.tournament, g.split, g.playoffs, g.best_of, g.duration_seconds,"
+                "SELECT g.league, g.tournament, g.competition, g.split, g.playoffs, g.best_of, g.duration_seconds,"
                     + " b.name, r.name, w.name FROM games g JOIN teams b ON b.id = g.blue_team_id"
                     + " JOIN teams r ON r.id = g.red_team_id JOIN teams w ON w.id = g.winner_team_id"))
         .containsExactly(
             List.of(
                 "LTA South",
                 "LTA South 2025 Split 1",
+                "split",
                 "1",
                 "false",
                 "3",
@@ -127,13 +128,13 @@ class TransformerTest {
   }
 
   @Test
-  void rejectsOrganizationMappingsForUnknownTeams() {
-    assertThatThrownBy(() ->
-            transform(
-                FIXTURE,
-                dir.resolve("cblolz.duckdb"),
-                List.of(new TransformProperties.Organization("Isurus Estrall", "Isurus"))))
-        .hasMessageContaining("Isurus Estrall");
+  void organizationMappingsMayNameTeamsOutsideTheSnapshot() throws Exception {
+    // The configuration covers every season; an older Release holds fewer teams.
+    Path db = dir.resolve("cblolz.duckdb");
+    transform(FIXTURE, db, List.of(new TransformProperties.Organization("Flamengo MDL", "X")));
+
+    assertThat(query(db, "SELECT name, organization FROM teams ORDER BY name"))
+        .containsExactly(List.of("LOUD", "LOUD"), List.of("paiN Gaming", "paiN Gaming"));
   }
 
   @Test
@@ -234,21 +235,75 @@ class TransformerTest {
   }
 
   @Test
-  void refusesStagesThatNameUnknownTabsOrPages() {
+  void refusesStagesThatNameUnknownTabsOrPagesTwice() {
     assertThatThrownBy(
             () -> transform(FIXTURE, dir.resolve("cblolz.duckdb"), List.of(), split1("Round 9")))
         .hasMessageContaining("Split 1 / round 9");
-    List<TransformProperties.Stages> unknownPage =
-        List.of(
-            TestDatabase.FIXTURE_STAGES.getFirst(),
-            new TransformProperties.Stages("LTA South/2025 Season/Split 7", List.of()));
-    assertThatThrownBy(
-            () -> transform(FIXTURE, dir.resolve("cblolz.duckdb"), List.of(), unknownPage))
-        .hasMessageContaining("Split 7");
     List<TransformProperties.Stages> twice =
-        List.of(unknownPage.getFirst(), unknownPage.getFirst());
+        List.of(TestDatabase.FIXTURE_STAGES.getFirst(), TestDatabase.FIXTURE_STAGES.getFirst());
     assertThatThrownBy(() -> transform(FIXTURE, dir.resolve("cblolz.duckdb"), List.of(), twice))
         .hasMessageContaining("twice");
+  }
+
+  @Test
+  void anOldTeamNameIsItsOwnTeamOnTheCurrentPageThroughTeamRedirects() throws Exception {
+    Path raw = fixtureWith("cargo/scoreboard_games.json", "\"LOUD\"", "\"Old LOUD\"");
+    Path draft = raw.resolve("cargo/picks_and_bans.json");
+    Files.writeString(draft, Files.readString(draft).replace("\"LOUD\"", "\"Old LOUD\""));
+    // Without the redirect, the old name has no team page.
+    assertThatThrownBy(() -> transform(raw, dir.resolve("cblolz.duckdb")))
+        .hasMessageContaining("No Leaguepedia team page for 'Old LOUD'");
+
+    Files.writeString(
+        raw.resolve("cargo/team_redirects.json"),
+        "[{\"AllName\": \"Old LOUD\", \"Page\": \"LOUD\"}]");
+    Path db = dir.resolve("cblolz.duckdb");
+    transform(raw, db);
+
+    assertThat(
+            query(
+                db,
+                "SELECT name, short_name, organization, leaguepedia_page FROM teams ORDER BY name"))
+        .containsExactly(
+            List.of("Old LOUD", "null", "Old LOUD", "LOUD"),
+            List.of("paiN Gaming", "PAIN", "paiN Gaming", "PaiN Gaming"));
+  }
+
+  @Test
+  void stagesMayNamePagesTheSnapshotDoesNotHold() throws Exception {
+    // The configuration covers every season; an older Release holds fewer pages.
+    List<TransformProperties.Stages> stages =
+        List.of(
+            TestDatabase.FIXTURE_STAGES.getFirst(),
+            new TransformProperties.Stages("CBLOL/2026 Season/Cup", List.of("Finals")));
+    Path db = dir.resolve("cblolz.duckdb");
+    transform(FIXTURE, db, List.of(), stages);
+
+    assertThat(query(db, "SELECT count(*) FROM games")).containsExactly(List.of("1"));
+  }
+
+  @Test
+  void theCupAndThePromotionHaveACompetitionAndNoSplit() throws Exception {
+    Path raw = copyFixture(dir);
+    try (Stream<Path> files = Files.list(raw.resolve("cargo"))) {
+      for (Path file : files.toList()) {
+        String text = Files.readString(file);
+        Files.writeString(
+            file, text.replace("LTA South/2025 Season/Split 1", "CBLOL/2026 Season/Cup"));
+      }
+    }
+    Path db = dir.resolve("cblolz.duckdb");
+    transform(
+        raw,
+        db,
+        List.of(),
+        List.of(new TransformProperties.Stages("CBLOL/2026 Season/Cup", List.of("Round 1"))));
+
+    assertThat(query(db, "SELECT league, competition, split, playoffs FROM games"))
+        .containsExactly(List.of("CBLOL", "cup", "null", "true"));
+    assertThat(query(db, "SELECT comment FROM duckdb_tables() WHERE table_name = 'games'"))
+        .singleElement()
+        .satisfies(row -> assertThat(row.getFirst()).endsWith("CBLOL 2025 (Cup), 1 jogos."));
   }
 
   @Test

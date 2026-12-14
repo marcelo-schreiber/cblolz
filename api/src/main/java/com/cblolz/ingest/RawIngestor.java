@@ -16,11 +16,16 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Function;
 import java.util.zip.GZIPOutputStream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -44,6 +49,11 @@ public final class RawIngestor {
   private static final Logger log = LoggerFactory.getLogger(RawIngestor.class);
   private static final int PAGES_PER_WRITE = 10;
   private static final int MAX_RENAME_ROUNDS = 10;
+  static final int VALUES_PER_QUERY = 50;
+  private static final Comparator<Map<String, String>> RENAME_ORDER =
+      Comparator.<Map<String, String>, String>comparing(r -> Objects.toString(r.get("Date"), ""))
+          .thenComparing(r -> Objects.toString(r.get("OriginalName"), ""))
+          .thenComparing(r -> Objects.toString(r.get("NewName"), ""));
 
   private final LeaguepediaClient leaguepedia;
   private final DataDragonClient dataDragon;
@@ -73,7 +83,8 @@ public final class RawIngestor {
       int timelines,
       List<String> missingPages,
       List<String> ddragonVersions,
-      List<String> unmatchedGameVersions) {}
+      List<String> unmatchedGameVersions,
+      int sampleGamesPerTab) {}
 
   public Report run() {
     Path out = properties.outputDir();
@@ -81,8 +92,15 @@ public final class RawIngestor {
 
     Map<String, List<Map<String, String>>> cargo = new LinkedHashMap<>();
     for (NamedQuery query : IngestQueries.forTournaments(properties.tournaments())) {
-      cargo.put(query.name(), fetchCargo(query));
+      cargo.put(query.name(), leaguepedia.cargoQuery(query.query()));
     }
+    if (properties.sampleGamesPerTab() > 0) {
+      cargo = IngestSample.keep(cargo, properties.sampleGamesPerTab());
+      log.info(
+          "Sample: the first {} games of each tournament page and tab",
+          properties.sampleGamesPerTab());
+    }
+    cargo.forEach(this::writeCargo);
     TreeSet<String> teamPages = new TreeSet<>();
     for (Map<String, String> game : cargo.get("scoreboard_games")) {
       Optional.ofNullable(game.get("Team1")).ifPresent(teamPages::add);
@@ -93,10 +111,12 @@ public final class RawIngestor {
       Optional.ofNullable(player.get("Link")).ifPresent(playerLinks::add);
     }
     cargo.put(
-        "teams", teamPages.isEmpty() ? List.of() : fetchCargo(IngestQueries.teams(teamPages)));
-    cargo.put(
-        "players",
-        playerLinks.isEmpty() ? List.of() : fetchCargo(IngestQueries.players(playerLinks)));
+        "team_redirects", fetchInChunks("team_redirects", teamPages, IngestQueries::teamRedirects));
+    for (Map<String, String> redirect : cargo.get("team_redirects")) {
+      Optional.ofNullable(redirect.get("Page")).ifPresent(teamPages::add);
+    }
+    cargo.put("teams", fetchInChunks("teams", teamPages, IngestQueries::teams));
+    cargo.put("players", fetchInChunks("players", playerLinks, IngestQueries::players));
     cargo.put("team_renames", fetchTeamRenames(teamPages, cargo.get("teams")));
 
     List<String> missing = new ArrayList<>();
@@ -142,7 +162,8 @@ public final class RawIngestor {
             timelines,
             missing,
             ddragonVersions,
-            unmatched);
+            unmatched,
+            properties.sampleGamesPerTab());
     writeText(out.resolve("manifest.json"), pretty(report));
     log.info(
         "Done: {} games, {} timelines, cargo rows {}, Data Dragon {}, missing {}",
@@ -154,12 +175,32 @@ public final class RawIngestor {
     return report;
   }
 
-  private List<Map<String, String>> fetchCargo(NamedQuery query) {
-    List<Map<String, String>> rows = leaguepedia.cargoQuery(query.query());
-    writeText(
-        properties.outputDir().resolve("cargo").resolve(query.name() + ".json"), pretty(rows));
-    log.info("Cargo {}: {} rows", query.name(), rows.size());
+  private void writeCargo(String name, List<Map<String, String>> rows) {
+    writeText(properties.outputDir().resolve("cargo").resolve(name + ".json"), pretty(rows));
+    log.info("Cargo {}: {} rows", name, rows.size());
+  }
+
+  /**
+   * Runs a query whose WHERE lists values, {@value #VALUES_PER_QUERY} values at a time: Cargo
+   * queries go in the URL, and every player of several seasons would not fit in one.
+   */
+  private List<Map<String, String>> fetchInChunks(
+      String name, TreeSet<String> values, Function<List<String>, NamedQuery> query) {
+    List<Map<String, String>> rows = new ArrayList<>();
+    for (List<String> chunk : chunks(values)) {
+      rows.addAll(leaguepedia.cargoQuery(query.apply(chunk).query()));
+    }
+    writeCargo(name, rows);
     return rows;
+  }
+
+  private static List<List<String>> chunks(TreeSet<String> values) {
+    List<String> all = new ArrayList<>(values);
+    List<List<String>> chunks = new ArrayList<>();
+    for (int i = 0; i < all.size(); i += VALUES_PER_QUERY) {
+      chunks.add(all.subList(i, Math.min(i + VALUES_PER_QUERY, all.size())));
+    }
+    return chunks;
   }
 
   /**
@@ -178,7 +219,13 @@ public final class RawIngestor {
         throw new IllegalStateException(
             "TeamRenames kept finding new names after " + MAX_RENAME_ROUNDS + " rounds: " + names);
       }
-      rows = leaguepedia.cargoQuery(IngestQueries.teamRenames(names).query());
+      Set<Map<String, String>> found = new LinkedHashSet<>();
+      for (List<String> chunk : chunks(names)) {
+        found.addAll(leaguepedia.cargoQuery(IngestQueries.teamRenames(chunk).query()));
+      }
+      // A row that names two chunks' teams comes back twice; keep the query's order.
+      rows = new ArrayList<>(found);
+      rows.sort(RENAME_ORDER);
       int before = names.size();
       for (Map<String, String> row : rows) {
         Optional.ofNullable(row.get("OriginalName")).ifPresent(names::add);

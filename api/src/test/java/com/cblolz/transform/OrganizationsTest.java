@@ -79,7 +79,7 @@ class OrganizationsTest {
   }
 
   @Test
-  void overridesWinAndMustNameATeamInTheData() {
+  void overridesWinAndMayNameTeamsOutsideTheData() {
     List<Organizations.Team> teams =
         List.of(new Organizations.Team("Leviatan", "Leviatan", SPLIT_3));
 
@@ -89,12 +89,13 @@ class OrganizationsTest {
                 List.of(),
                 List.of(new TransformProperties.Organization("leviatan", "Leviatán"))))
         .containsEntry("Leviatan", "Leviatán");
-    assertThatThrownBy(() ->
+    // The configuration covers every season; an older snapshot holds fewer teams.
+    assertThat(
             Organizations.resolve(
                 teams,
                 List.of(),
-                List.of(new TransformProperties.Organization("Levi", "Leviatán"))))
-        .hasMessageContaining("Levi");
+                List.of(new TransformProperties.Organization("Flamengo MDL", "Flamengo MDL"))))
+        .containsExactly(java.util.Map.entry("Leviatan", "Leviatan"));
   }
 
   @Test

@@ -26,11 +26,24 @@ class TournamentPagesTest {
   }
 
   @Test
-  void pagesWithoutASplitOrInAnotherShapeStopTheBuild() {
-    assertThatThrownBy(() -> TournamentPages.split("CBLOL/2026 Season/Cup"))
-        .hasMessageContaining("CBLOL/2026 Season/Cup");
-    assertThatThrownBy(() -> TournamentPages.split("CBLOL/2027 Season/Promotion"))
-        .hasMessageContaining("names no split");
+  void theCupAndThePromotionAreCompetitionsWithoutASplit() {
+    assertThat(TournamentPages.competition("CBLOL/2026 Season/Split 1 Playoffs"))
+        .isEqualTo("split");
+    assertThat(TournamentPages.competition("CBLOL/2026 Season/Cup")).isEqualTo("cup");
+    assertThat(TournamentPages.split("CBLOL/2026 Season/Cup")).isNull();
+    // Played in 2025, for a spot in the 2026 season.
+    assertThat(TournamentPages.competition("LTA South/2026 Season/Promotion"))
+        .isEqualTo("promotion");
+    assertThat(TournamentPages.split("CBLOL/2027 Season/Promotion")).isNull();
+  }
+
+  @Test
+  void otherStagesOrShapesStopTheBuild() {
+    assertThatThrownBy(() -> TournamentPages.split("CBLOL/2016 Season/Regional Finals"))
+        .hasMessageContaining("CBLOL/2016 Season/Regional Finals")
+        .hasMessageContaining("games.competition");
+    assertThatThrownBy(() -> TournamentPages.competition("CBLOL/2026 Season/Showmatch"))
+        .hasMessageContaining("not a split, the Cup or the promotion");
     assertThatThrownBy(() -> TournamentPages.league("Riot Season 3 Brazilian Championship"))
         .hasMessageContaining("Unexpected tournament page");
   }
@@ -39,16 +52,19 @@ class TournamentPagesTest {
   void coverageListsEachEditionsStagesInPlayOrder() {
     List<TournamentPages.Game> games =
         List.of(
-            game("LTA South", 2025, "LTA South 2025 Split 2 Playoffs", 6),
-            game("LTA South", 2025, "LTA South 2025 Split 1", 1),
-            game("LTA South", 2025, "LTA South 2025 Split 2", 4),
-            game("LTA South", 2025, "LTA South 2025 Split 1", 2),
-            game("CBLOL", 2024, "CBLOL 2024 Split 1", 0));
+            game("LTA South/2025 Season/Split 2 Playoffs", 2025, 6),
+            game("LTA South/2025 Season/Split 1", 2025, 1),
+            game("LTA South/2025 Season/Split 2", 2025, 4),
+            game("LTA South/2025 Season/Split 1", 2025, 2),
+            game("CBLOL/2024 Season/Split 1", 2024, 0),
+            // Played before the season it is for, so it comes before the CBLOL 2026 Cup.
+            game("LTA South/2026 Season/Promotion", 2026, 9),
+            game("CBLOL/2026 Season/Cup", 2026, 12));
 
     assertThat(TournamentPages.coverage(games))
         .isEqualTo(
-            "Torneios no banco: CBLOL 2024 (Split 1) e LTA South 2025 (Split 1, Split 2 e"
-                + " Split 2 Playoffs), 5 jogos.");
+            "Torneios no banco: CBLOL 2024 (Split 1), LTA South 2025 (Split 1, Split 2 e"
+                + " Split 2 Playoffs), LTA South 2026 (Promotion) e CBLOL 2026 (Cup), 7 jogos.");
   }
 
   @Test
@@ -56,8 +72,8 @@ class TournamentPagesTest {
     assertThat(TournamentPages.coverage(List.of())).isEqualTo("Torneios no banco: nenhum.");
   }
 
-  private static TournamentPages.Game game(String league, int year, String tournament, int month) {
+  private static TournamentPages.Game game(String page, int year, int month) {
     return new TournamentPages.Game(
-        league, year, tournament, LocalDateTime.of(2024 + month / 12, 1 + month % 12, 1, 17, 0));
+        page, year, LocalDateTime.of(2024 + month / 12, 1 + month % 12, 1, 17, 0));
   }
 }

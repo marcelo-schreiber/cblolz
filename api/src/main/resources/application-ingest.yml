@@ -10,14 +10,38 @@ cblolz:
 ingest:
   # One snapshot for every season; its folder name is also the Release archive's (raw-cblol.tar.zst).
   output-dir: raw/cblol
-  # Leaguepedia tournament pages (Tournaments.OverviewPage). In 2025 the Brazilian league ran as
-  # LTA South (there is no "CBLOL 2025" on Leaguepedia). Left out on purpose: showmatches and the
-  # North+South LTA events. See "Leaguepedia coverage" in CLAUDE.md before adding pages.
+  # Leaguepedia tournament pages (Tournaments.OverviewPage), in play order. In 2025 the Brazilian
+  # league ran as LTA South (there is no "CBLOL 2025" on Leaguepedia). Left out on purpose:
+  # showmatches, the North+South LTA events and seasons before 2022 (match-v4, roadmap 14.5). A
+  # promotion page belongs to the season it is for and is played at the end of the year before.
+  # See "Leaguepedia coverage" in CLAUDE.md before adding pages.
   tournaments:
+    - CBLOL/2022 Season/Split 1
+    - CBLOL/2022 Season/Split 1 Playoffs
+    - CBLOL/2022 Season/Split 2
+    - CBLOL/2022 Season/Split 2 Playoffs
+    - CBLOL/2023 Season/Split 1
+    - CBLOL/2023 Season/Split 1 Playoffs
+    - CBLOL/2023 Season/Split 2
+    - CBLOL/2023 Season/Split 2 Playoffs
+    - CBLOL/2024 Season/Split 1
+    - CBLOL/2024 Season/Split 1 Playoffs
+    - CBLOL/2024 Season/Split 2
+    - CBLOL/2024 Season/Split 2 Playoffs
     - LTA South/2025 Season/Split 1
     - LTA South/2025 Season/Split 2
     - LTA South/2025 Season/Split 2 Playoffs
     - LTA South/2025 Season/Split 3
+    - LTA South/2026 Season/Promotion
+    - CBLOL/2026 Season/Cup
+    - CBLOL/2026 Season/Split 1
+    - CBLOL/2026 Season/Split 1 Playoffs
+    - CBLOL/2026 Season/Split 2
+    - CBLOL/2026 Season/Split 2 Playoffs
+    - CBLOL/2027 Season/Promotion
+  # 0 snapshots every game. N > 0 keeps the first N games of each page and tab (a quick end-to-end
+  # check of new pages): --ingest.sample-games-per-tab=1 --ingest.output-dir=raw/sample
+  sample-games-per-tab: 0
   ddragon-url: https://ddragon.leagueoflegends.com
   ddragon-languages: [en_US, pt_BR]
   ddragon-files: [champion.json, item.json, runesReforged.json, summoner.json]

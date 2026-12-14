@@ -9,6 +9,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Which club each team page belongs to. Leaguepedia has one team page per name a club played under
@@ -18,9 +20,11 @@ import java.util.Set;
  *
  * <p>A club is named after the page that played most recently, among the pages in the data, so the
  * name the answer gives is the one fans know today. {@code transform.organizations} overrides any
- * of this per team.
+ * of this per team, and may name teams a snapshot does not hold.
  */
 final class Organizations {
+
+  private static final Logger log = LoggerFactory.getLogger(Organizations.class);
 
   static final Set<String> SAME_CLUB = Set.of("rename", "rebrand");
   static final Set<String> OTHER_CLUB = Set.of("acquire");
@@ -79,8 +83,9 @@ final class Organizations {
     for (TransformProperties.Organization override : overrides) {
       String name = byLowerName.get(lower(override.team()));
       if (name == null) {
-        throw new IllegalStateException(
-            "transform.organizations names a team that is not in the data: " + override.team());
+        // The configuration covers every season; an older Release or a sample holds fewer teams.
+        log.info("transform.organizations: {} is not in this snapshot", override.team());
+        continue;
       }
       organization.put(name, override.organization());
     }
