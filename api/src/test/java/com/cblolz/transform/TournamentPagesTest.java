@@ -64,7 +64,8 @@ class TournamentPagesTest {
     assertThat(TournamentPages.coverage(games))
         .isEqualTo(
             "Torneios no banco: CBLOL 2024 (Split 1), LTA South 2025 (Split 1, Split 2 e"
-                + " Split 2 Playoffs), LTA South 2026 (Promotion) e CBLOL 2026 (Cup), 7 jogos.");
+                + " Split 2 Playoffs), promoção para a temporada 2026 (jogada em 2024) e CBLOL 2026"
+                + " (Cup), 7 jogos.");
   }
 
   @Test
