@@ -12,13 +12,13 @@ CREATE TABLE teams (
   organization VARCHAR NOT NULL,
   leaguepedia_page VARCHAR NOT NULL
 );
-COMMENT ON TABLE teams IS 'Times que jogaram a liga, um por nome com que jogaram. Um mesmo clube pode ter jogado com mais de um nome ao longo dos anos: Isurus Estral e Isurus são a organização ''Isurus''. Para perguntas sobre um clube, agrupe por organization.';
-COMMENT ON COLUMN teams.id IS 'Identificador interno do time.';
-COMMENT ON COLUMN teams.name IS 'Nome com que o time jogou, ex.: ''LOUD'', ''paiN Gaming'', ''FURIA'', ''Vivo Keyd Stars''. Compare com ILIKE para tolerar variações de grafia.';
-COMMENT ON COLUMN teams.short_name IS 'Sigla oficial, ex.: ''LOUD'', ''PAIN'', ''FUR'', ''VKS'', ''RED'', ''FX'', ''LEV''. NULL nos nomes antigos de um clube que mudou de nome.';
-COMMENT ON COLUMN teams.country IS 'País da organização, em inglês, ex.: ''Brazil'', ''Argentina''.';
-COMMENT ON COLUMN teams.organization IS 'Clube (organização) a que o time pertence. Igual a name, exceto quando o clube jogou com mais de um nome: ''Isurus'' reúne ''Isurus Estral'' e ''Isurus''. Use organization para totais de um clube, ex.: WHERE t.organization ILIKE ''isurus''.';
-COMMENT ON COLUMN teams.leaguepedia_page IS 'Título atual da página do time no Leaguepedia (lol.fandom.com). Nomes antigos de um time apontam para a página com o nome atual.';
+COMMENT ON TABLE teams IS 'Times, uma linha por nome com que um clube jogou.';
+COMMENT ON COLUMN teams.id IS 'Identificador.';
+COMMENT ON COLUMN teams.name IS 'Nome usado nos jogos, ex.: ''LOUD'', ''paiN Gaming'', ''Vivo Keyd Stars''.';
+COMMENT ON COLUMN teams.short_name IS 'Sigla, ex.: ''PAIN'', ''FUR'', ''VKS''. NULL em nomes antigos.';
+COMMENT ON COLUMN teams.country IS 'País, em inglês.';
+COMMENT ON COLUMN teams.organization IS 'Clube: o mesmo em todos os nomes que ele teve (''Isurus'' reúne ''Isurus Estral'' e ''Isurus'').';
+COMMENT ON COLUMN teams.leaguepedia_page IS 'Página atual do time no Leaguepedia.';
 
 CREATE TABLE players (
   id INTEGER PRIMARY KEY,
@@ -29,14 +29,14 @@ CREATE TABLE players (
   main_role VARCHAR,
   leaguepedia_page VARCHAR NOT NULL UNIQUE
 );
-COMMENT ON TABLE players IS 'Jogadores profissionais que atuaram em pelo menos um jogo.';
-COMMENT ON COLUMN players.id IS 'Identificador interno do jogador.';
-COMMENT ON COLUMN players.nickname IS 'Nick do jogador, ex.: ''tinowns'', ''Robo'', ''Route''. Compare com ILIKE, pois a grafia de maiúsculas varia.';
-COMMENT ON COLUMN players.real_name IS 'Nome completo do jogador.';
-COMMENT ON COLUMN players.country IS 'País de nascimento, em inglês, ex.: ''Brazil'', ''Argentina'', ''South Korea''.';
+COMMENT ON TABLE players IS 'Jogadores que atuaram em pelo menos um jogo.';
+COMMENT ON COLUMN players.id IS 'Identificador.';
+COMMENT ON COLUMN players.nickname IS 'Nick, ex.: ''tinowns'', ''Robo''.';
+COMMENT ON COLUMN players.real_name IS 'Nome completo.';
+COMMENT ON COLUMN players.country IS 'País de nascimento, em inglês, ex.: ''Brazil'', ''South Korea''.';
 COMMENT ON COLUMN players.birth_date IS 'Data de nascimento.';
-COMMENT ON COLUMN players.main_role IS 'Função (rota) mais jogada nestes dados: ''top'' (topo), ''jungle'' (caçador/selva), ''mid'' (meio), ''adc'' (atirador/bot) ou ''support'' (suporte).';
-COMMENT ON COLUMN players.leaguepedia_page IS 'Título da página do jogador no Leaguepedia, estável mesmo se ele trocar de nick.';
+COMMENT ON COLUMN players.main_role IS 'Função mais jogada: ''top'' (topo), ''jungle'' (caçador/selva), ''mid'' (meio), ''adc'' (atirador) ou ''support'' (suporte).';
+COMMENT ON COLUMN players.leaguepedia_page IS 'Página no Leaguepedia.';
 
 CREATE TABLE champions (
   id INTEGER PRIMARY KEY,
@@ -45,12 +45,12 @@ CREATE TABLE champions (
   title VARCHAR,
   classes VARCHAR[]
 );
-COMMENT ON TABLE champions IS 'Campeões de League of Legends, segundo o Data Dragon da Riot.';
-COMMENT ON COLUMN champions.id IS 'Identificador numérico do campeão na Riot.';
-COMMENT ON COLUMN champions.ddragon_key IS 'Chave técnica sem espaços nem apóstrofos, ex.: ''KSante'', ''MonkeyKing''.';
-COMMENT ON COLUMN champions.name IS 'Nome do campeão como aparece no jogo, ex.: ''K''''Sante'', ''Wukong'', ''Kai''''Sa''. É o mesmo valor de player_game_stats.champion.';
-COMMENT ON COLUMN champions.title IS 'Título do campeão em português, ex.: ''o Orgulho de Nazumah''.';
-COMMENT ON COLUMN champions.classes IS 'Classes do campeão, em inglês: ''Fighter'' (lutador), ''Tank'' (tanque), ''Mage'' (mago), ''Assassin'' (assassino), ''Marksman'' (atirador), ''Support'' (suporte). Use list_contains(classes, ''Tank'').';
+COMMENT ON TABLE champions IS 'Campeões de League of Legends.';
+COMMENT ON COLUMN champions.id IS 'Identificador na Riot.';
+COMMENT ON COLUMN champions.ddragon_key IS 'Chave sem espaços, ex.: ''MonkeyKing''.';
+COMMENT ON COLUMN champions.name IS 'Nome no jogo, ex.: ''K''Sante'', ''Wukong''.';
+COMMENT ON COLUMN champions.title IS 'Título, em português.';
+COMMENT ON COLUMN champions.classes IS '''Fighter'' (lutador), ''Tank'' (tanque), ''Mage'' (mago), ''Assassin'' (assassino), ''Marksman'' (atirador), ''Support'' (suporte).';
 
 CREATE TABLE items (
   id INTEGER PRIMARY KEY,
@@ -58,11 +58,11 @@ CREATE TABLE items (
   name_en VARCHAR,
   total_cost INTEGER
 );
-COMMENT ON TABLE items IS 'Itens de League of Legends, segundo o Data Dragon da Riot (versão mais recente de cada item entre os patches jogados).';
-COMMENT ON COLUMN items.id IS 'Identificador numérico do item na Riot. É o valor guardado em player_game_stats.items e player_game_stats.trinket.';
-COMMENT ON COLUMN items.name_pt IS 'Nome do item em português, ex.: ''Gume do Infinito''.';
-COMMENT ON COLUMN items.name_en IS 'Nome do item em inglês, ex.: ''Infinity Edge''. Muitos jogadores usam o nome em inglês.';
-COMMENT ON COLUMN items.total_cost IS 'Preço total do item em ouro.';
+COMMENT ON TABLE items IS 'Itens de League of Legends.';
+COMMENT ON COLUMN items.id IS 'Identificador na Riot.';
+COMMENT ON COLUMN items.name_pt IS 'Nome em português, ex.: ''Gume do Infinito''.';
+COMMENT ON COLUMN items.name_en IS 'Nome em inglês, ex.: ''Infinity Edge''.';
+COMMENT ON COLUMN items.total_cost IS 'Preço em ouro.';
 
 CREATE TABLE games (
   id VARCHAR PRIMARY KEY,
@@ -84,25 +84,25 @@ CREATE TABLE games (
   red_team_id INTEGER NOT NULL REFERENCES teams (id),
   winner_team_id INTEGER NOT NULL REFERENCES teams (id)
 );
-COMMENT ON TABLE games IS 'Uma linha por jogo (mapa). Uma série (confronto) melhor de 3 ou 5 tem vários jogos com o mesmo series_id.';
-COMMENT ON COLUMN games.id IS 'Identificador do jogo na Riot, ex.: ''LOLTMNT01_191597''.';
-COMMENT ON COLUMN games.series_id IS 'Identificador da série (confronto) a que o jogo pertence.';
-COMMENT ON COLUMN games.game_in_series IS 'Número do jogo dentro da série: 1, 2, 3...';
-COMMENT ON COLUMN games.best_of IS 'Formato da série: 1, 3 ou 5 (melhor de N).';
-COMMENT ON COLUMN games.league IS 'Liga: ''CBLOL'' ou ''LTA South'' (LTA Sul). São a mesma liga brasileira: em 2025 o CBLOL fez parte da LTA, e ''CBLOL 2025'' é league = ''LTA South''. Perguntas sobre o CBLOL sem ano, ou de vários anos, incluem as duas: não filtre league.';
-COMMENT ON COLUMN games.tournament IS 'Nome do torneio, ex.: ''CBLOL 2024 Split 2'', ''CBLOL 2024 Split 2 Playoffs'', ''LTA South 2025 Split 3'', ''CBLOL Cup 2026'', ''CBLOL 2027 Promotion''.';
-COMMENT ON COLUMN games.year IS 'Ano da temporada, ex.: 2024. A promoção de uma temporada é jogada no fim do ano anterior: a de year = 2027 foi jogada em 2026. Para o ano do calendário, use year(start_time_utc).';
-COMMENT ON COLUMN games.competition IS 'Competição: ''split'' (um split, com os playoffs dele), ''cup'' (a Copa CBLOL, que abriu a temporada 2026) ou ''promotion'' (série de promoção, que vale vaga na temporada seguinte). Perguntas sobre uma temporada ou um ano incluem todas, a não ser que a pergunta restrinja.';
-COMMENT ON COLUMN games.split IS 'Número do split: 1, 2 ou 3 (o split 3 só existiu em 2025). Inclui os playoffs do split: "split 2" é split = 2 (fase regular e playoffs). Para separar as fases, use playoffs. NULL na Copa e na promoção.';
-COMMENT ON COLUMN games.playoffs IS 'true para jogos de playoffs (mata-mata), false para a fase regular. Vale para os splits e a Copa (na Copa, o play-in e a chave final são playoffs): "sem os playoffs" é NOT playoffs. Desempates da fase regular (round_name ''Tiebreakers'') e a promoção são false. A LTA South 2025 Split 1 não tem playoffs no banco (foi só fase de grupos).';
-COMMENT ON COLUMN games.round_name IS 'Rodada segundo o Leaguepedia, ex.: ''Week 3'', ''Round 1'', ''Semifinals'', ''Finals'' (a final do torneio), ''Tiebreakers'', ''Play-In''. ''Round N'' pode ser fase de grupos ou playoffs: para saber a fase, use playoffs.';
-COMMENT ON COLUMN games.start_time_utc IS 'Início do jogo em UTC. Horário de Brasília = UTC - 3 horas.';
-COMMENT ON COLUMN games.patch IS 'Patch no padrão do Leaguepedia, ex.: ''12.5'', ''14.10'', ''25.S1.2'', ''26.3''. A ordem alfabética não é a cronológica: para ordenar no tempo, use start_time_utc.';
-COMMENT ON COLUMN games.game_version IS 'Versão do cliente do jogo segundo a Riot, ex.: ''15.2.652.6393''.';
-COMMENT ON COLUMN games.duration_seconds IS 'Duração do jogo em segundos. Divida por 60.0 para minutos.';
-COMMENT ON COLUMN games.blue_team_id IS 'Time do lado azul (referencia teams.id).';
-COMMENT ON COLUMN games.red_team_id IS 'Time do lado vermelho (referencia teams.id).';
-COMMENT ON COLUMN games.winner_team_id IS 'Time vencedor do jogo (referencia teams.id).';
+COMMENT ON TABLE games IS 'Uma linha por jogo (mapa). Os jogos de uma série (melhor de N) têm o mesmo series_id.';
+COMMENT ON COLUMN games.id IS 'Identificador na Riot.';
+COMMENT ON COLUMN games.series_id IS 'Série (confronto).';
+COMMENT ON COLUMN games.game_in_series IS 'Número do jogo na série.';
+COMMENT ON COLUMN games.best_of IS 'Melhor de 1, 3 ou 5.';
+COMMENT ON COLUMN games.league IS '''CBLOL'' ou ''LTA South'' (LTA Sul): a mesma liga brasileira (em 2025 o CBLOL fez parte da LTA). Sem ano, ou em vários anos, não filtre league.';
+COMMENT ON COLUMN games.tournament IS 'Ex.: ''CBLOL 2024 Split 2 Playoffs'', ''LTA South 2025 Split 3'', ''CBLOL Cup 2026''.';
+COMMENT ON COLUMN games.year IS 'Ano da temporada. A promoção é jogada no fim do ano anterior (a de 2027 foi em 2026). Ano do calendário: year(start_time_utc).';
+COMMENT ON COLUMN games.competition IS '''split'' (com os playoffs dele), ''cup'' (Copa CBLOL 2026) ou ''promotion'' (promoção, vale vaga). Um ano inclui todas.';
+COMMENT ON COLUMN games.split IS '1, 2 ou 3 (só em 2025), com os playoffs dele. NULL na Copa e na promoção.';
+COMMENT ON COLUMN games.playoffs IS 'true no mata-mata (inclusive play-in e chave final da Copa), false na fase regular, nos desempates e na promoção. LTA South 2025 Split 1 não teve playoffs.';
+COMMENT ON COLUMN games.round_name IS 'Ex.: ''Week 3'', ''Round 1'', ''Semifinals'', ''Finals'' (a final), ''Tiebreakers''. A fase é dada por playoffs.';
+COMMENT ON COLUMN games.start_time_utc IS 'Início em UTC (Brasília = UTC - 3).';
+COMMENT ON COLUMN games.patch IS 'Ex.: ''12.5'', ''25.S1.2''. Não ordena no tempo: use start_time_utc.';
+COMMENT ON COLUMN games.game_version IS 'Versão do cliente.';
+COMMENT ON COLUMN games.duration_seconds IS 'Duração em segundos.';
+COMMENT ON COLUMN games.blue_team_id IS 'Lado azul (teams.id).';
+COMMENT ON COLUMN games.red_team_id IS 'Lado vermelho (teams.id).';
+COMMENT ON COLUMN games.winner_team_id IS 'Vencedor (teams.id).';
 
 CREATE TABLE team_game_stats (
   game_id VARCHAR NOT NULL REFERENCES games (id),
@@ -130,30 +130,30 @@ CREATE TABLE team_game_stats (
   first_inhibitor BOOLEAN NOT NULL,
   PRIMARY KEY (game_id, team_id)
 );
-COMMENT ON TABLE team_game_stats IS 'Estatísticas de time por jogo: uma linha por time por jogo (2 por jogo). Use esta tabela para perguntas sobre times: vitórias, objetivos, first blood do time etc.';
-COMMENT ON COLUMN team_game_stats.game_id IS 'Jogo (referencia games.id).';
-COMMENT ON COLUMN team_game_stats.team_id IS 'Time desta linha (referencia teams.id).';
-COMMENT ON COLUMN team_game_stats.opponent_team_id IS 'Time adversário no jogo (referencia teams.id).';
-COMMENT ON COLUMN team_game_stats.side IS 'Lado do mapa: ''blue'' (azul) ou ''red'' (vermelho).';
-COMMENT ON COLUMN team_game_stats.win IS 'true se este time venceu o jogo.';
-COMMENT ON COLUMN team_game_stats.kills IS 'Abates de campeões do time (igual às mortes do adversário). Pode ser 1 a mais que a soma dos abates dos jogadores quando um inimigo morre executado (por torre ou tropa). Para responder quantos abates um time fez, some player_game_stats.kills dos jogadores do time: é o número que sites como gol.gg mostram.';
-COMMENT ON COLUMN team_game_stats.deaths IS 'Mortes de campeões do time, incluindo as execuções (morte para torre ou tropa).';
-COMMENT ON COLUMN team_game_stats.assists IS 'Soma das assistências dos jogadores do time.';
-COMMENT ON COLUMN team_game_stats.gold IS 'Ouro total ganho pelo time.';
-COMMENT ON COLUMN team_game_stats.towers IS 'Torres destruídas pelo time.';
-COMMENT ON COLUMN team_game_stats.inhibitors IS 'Inibidores destruídos pelo time.';
-COMMENT ON COLUMN team_game_stats.dragons IS 'Dragões elementais abatidos (sem contar o Dragão Ancião).';
-COMMENT ON COLUMN team_game_stats.elder_dragons IS 'Dragões Anciões abatidos.';
-COMMENT ON COLUMN team_game_stats.dragon_soul IS 'Alma de dragão conquistada pelo time (4 dragões elementais), em inglês: ''Infernal'' (infernal), ''Mountain'' (montanha), ''Ocean'' (oceano), ''Cloud'' (nuvens), ''Hextech'' (hextec), ''Chemtech'' (quimtec). NULL se o time não pegou alma.';
-COMMENT ON COLUMN team_game_stats.barons IS 'Barões (Baron Nashor) abatidos.';
-COMMENT ON COLUMN team_game_stats.rift_heralds IS 'Arautos do Vale (Rift Herald) abatidos.';
-COMMENT ON COLUMN team_game_stats.void_grubs IS 'Vastilarvas (Void Grubs) abatidas. Só existem desde 2024: antes é sempre 0.';
-COMMENT ON COLUMN team_game_stats.atakhans IS 'Atakhans abatidos. Só existe desde 2025: antes é sempre 0.';
-COMMENT ON COLUMN team_game_stats.first_blood IS 'true se o time fez o primeiro abate (first blood) do jogo.';
-COMMENT ON COLUMN team_game_stats.first_tower IS 'true se o time destruiu a primeira torre do jogo.';
-COMMENT ON COLUMN team_game_stats.first_dragon IS 'true se o time abateu o primeiro dragão do jogo.';
-COMMENT ON COLUMN team_game_stats.first_baron IS 'true se o time abateu o primeiro Barão do jogo.';
-COMMENT ON COLUMN team_game_stats.first_inhibitor IS 'true se o time destruiu o primeiro inibidor do jogo.';
+COMMENT ON TABLE team_game_stats IS 'Estatísticas de time, 2 linhas por jogo. Para vitórias, objetivos e outras perguntas sobre times.';
+COMMENT ON COLUMN team_game_stats.game_id IS 'games.id.';
+COMMENT ON COLUMN team_game_stats.team_id IS 'Time da linha (teams.id).';
+COMMENT ON COLUMN team_game_stats.opponent_team_id IS 'Adversário (teams.id).';
+COMMENT ON COLUMN team_game_stats.side IS '''blue'' (azul) ou ''red'' (vermelho).';
+COMMENT ON COLUMN team_game_stats.win IS 'Este time venceu.';
+COMMENT ON COLUMN team_game_stats.kills IS 'Pode ter 1 a mais por execuções: para abates de um time, some player_game_stats.kills.';
+COMMENT ON COLUMN team_game_stats.deaths IS 'Mortes, com execuções.';
+COMMENT ON COLUMN team_game_stats.assists IS 'Assistências.';
+COMMENT ON COLUMN team_game_stats.gold IS 'Ouro total.';
+COMMENT ON COLUMN team_game_stats.towers IS 'Torres destruídas.';
+COMMENT ON COLUMN team_game_stats.inhibitors IS 'Inibidores destruídos.';
+COMMENT ON COLUMN team_game_stats.dragons IS 'Dragões elementais (sem o Ancião).';
+COMMENT ON COLUMN team_game_stats.elder_dragons IS 'Dragões Anciões.';
+COMMENT ON COLUMN team_game_stats.dragon_soul IS 'Alma de dragão: ''Infernal'', ''Mountain'' (montanha), ''Ocean'' (oceano), ''Cloud'' (nuvens), ''Hextech'', ''Chemtech''. NULL sem alma.';
+COMMENT ON COLUMN team_game_stats.barons IS 'Barões.';
+COMMENT ON COLUMN team_game_stats.rift_heralds IS 'Arautos.';
+COMMENT ON COLUMN team_game_stats.void_grubs IS 'Vastilarvas, desde 2024.';
+COMMENT ON COLUMN team_game_stats.atakhans IS 'Atakhans, desde 2025.';
+COMMENT ON COLUMN team_game_stats.first_blood IS 'Fez o first blood.';
+COMMENT ON COLUMN team_game_stats.first_tower IS 'Destruiu a primeira torre.';
+COMMENT ON COLUMN team_game_stats.first_dragon IS 'Abateu o primeiro dragão.';
+COMMENT ON COLUMN team_game_stats.first_baron IS 'Abateu o primeiro Barão.';
+COMMENT ON COLUMN team_game_stats.first_inhibitor IS 'Destruiu o primeiro inibidor.';
 
 CREATE TABLE player_game_stats (
   game_id VARCHAR NOT NULL REFERENCES games (id),
@@ -214,63 +214,63 @@ CREATE TABLE player_game_stats (
   summoner_spells VARCHAR[],
   PRIMARY KEY (game_id, player_id)
 );
-COMMENT ON TABLE player_game_stats IS 'Estatísticas de jogador por jogo: uma linha por jogador por jogo (10 por jogo). Use esta tabela para perguntas sobre jogadores e campeões: KDA, first bloods, dano, visão, pentakills etc.';
-COMMENT ON COLUMN player_game_stats.game_id IS 'Jogo (referencia games.id).';
-COMMENT ON COLUMN player_game_stats.player_id IS 'Jogador (referencia players.id).';
-COMMENT ON COLUMN player_game_stats.team_id IS 'Time do jogador neste jogo (referencia teams.id).';
-COMMENT ON COLUMN player_game_stats.opponent_team_id IS 'Time adversário neste jogo (referencia teams.id).';
-COMMENT ON COLUMN player_game_stats.role IS 'Função (rota) no jogo: ''top'' (topo), ''jungle'' (caçador/selva), ''mid'' (meio), ''adc'' (atirador/bot) ou ''support'' (suporte).';
-COMMENT ON COLUMN player_game_stats.side IS 'Lado do mapa: ''blue'' (azul) ou ''red'' (vermelho).';
-COMMENT ON COLUMN player_game_stats.win IS 'true se o time do jogador venceu o jogo.';
-COMMENT ON COLUMN player_game_stats.champion_id IS 'Campeão jogado (referencia champions.id).';
-COMMENT ON COLUMN player_game_stats.champion IS 'Nome do campeão jogado, ex.: ''Azir'', ''K''''Sante''. Igual a champions.name.';
-COMMENT ON COLUMN player_game_stats.kills IS 'Abates (kills).';
-COMMENT ON COLUMN player_game_stats.deaths IS 'Mortes (deaths).';
-COMMENT ON COLUMN player_game_stats.assists IS 'Assistências (assists). KDA = (kills + assists) / deaths, tratando deaths = 0 como 1.';
-COMMENT ON COLUMN player_game_stats.gold IS 'Ouro ganho no jogo.';
-COMMENT ON COLUMN player_game_stats.gold_spent IS 'Ouro gasto no jogo.';
-COMMENT ON COLUMN player_game_stats.cs IS 'Creep score: tropas + monstros neutros abatidos.';
-COMMENT ON COLUMN player_game_stats.jungle_cs IS 'Monstros neutros (selva) abatidos, já incluídos em cs.';
-COMMENT ON COLUMN player_game_stats.champion_level IS 'Nível do campeão no fim do jogo (1 a 18).';
-COMMENT ON COLUMN player_game_stats.damage_to_champions IS 'Dano total causado a campeões inimigos.';
-COMMENT ON COLUMN player_game_stats.physical_damage_to_champions IS 'Parte física do dano a campeões.';
-COMMENT ON COLUMN player_game_stats.magic_damage_to_champions IS 'Parte mágica do dano a campeões.';
-COMMENT ON COLUMN player_game_stats.true_damage_to_champions IS 'Parte de dano verdadeiro do dano a campeões.';
-COMMENT ON COLUMN player_game_stats.total_damage IS 'Dano total causado a tudo (campeões, tropas, monstros, estruturas).';
-COMMENT ON COLUMN player_game_stats.damage_taken IS 'Dano total recebido.';
-COMMENT ON COLUMN player_game_stats.damage_mitigated IS 'Dano recebido que foi mitigado (absorvido por resistências, escudos etc.).';
-COMMENT ON COLUMN player_game_stats.damage_to_towers IS 'Dano causado a torres.';
-COMMENT ON COLUMN player_game_stats.damage_to_objectives IS 'Dano causado a objetivos (dragões, Barão, Arauto, torres).';
-COMMENT ON COLUMN player_game_stats.healing IS 'Cura total realizada.';
-COMMENT ON COLUMN player_game_stats.ally_healing IS 'Cura realizada em aliados.';
-COMMENT ON COLUMN player_game_stats.ally_shielding IS 'Escudo concedido a aliados.';
-COMMENT ON COLUMN player_game_stats.cc_time_seconds IS 'Tempo, em segundos, de controle de grupo (CC) aplicado em inimigos.';
-COMMENT ON COLUMN player_game_stats.vision_score IS 'Placar de visão (vision score).';
-COMMENT ON COLUMN player_game_stats.wards_placed IS 'Sentinelas (wards) colocadas.';
-COMMENT ON COLUMN player_game_stats.wards_killed IS 'Sentinelas inimigas destruídas.';
-COMMENT ON COLUMN player_game_stats.control_wards_bought IS 'Sentinelas de controle (control wards) compradas.';
-COMMENT ON COLUMN player_game_stats.double_kills IS 'Abates duplos (double kills).';
-COMMENT ON COLUMN player_game_stats.triple_kills IS 'Abates triplos (triple kills).';
-COMMENT ON COLUMN player_game_stats.quadra_kills IS 'Abates quádruplos (quadra kills).';
+COMMENT ON TABLE player_game_stats IS 'Estatísticas de jogador, 10 linhas por jogo. Para perguntas sobre jogadores e campeões. solo_kills, turret_plates, kill_participation e max_cs_advantage são NULL quando a Riot não informou (até o patch 12.2, início do CBLOL 2022).';
+COMMENT ON COLUMN player_game_stats.game_id IS 'games.id.';
+COMMENT ON COLUMN player_game_stats.player_id IS 'players.id.';
+COMMENT ON COLUMN player_game_stats.team_id IS 'Time no jogo (teams.id).';
+COMMENT ON COLUMN player_game_stats.opponent_team_id IS 'Adversário (teams.id).';
+COMMENT ON COLUMN player_game_stats.role IS 'Função no jogo, mesmos valores de players.main_role.';
+COMMENT ON COLUMN player_game_stats.side IS '''blue'' ou ''red''.';
+COMMENT ON COLUMN player_game_stats.win IS 'Venceu.';
+COMMENT ON COLUMN player_game_stats.champion_id IS 'champions.id.';
+COMMENT ON COLUMN player_game_stats.champion IS 'champions.name do campeão jogado.';
+COMMENT ON COLUMN player_game_stats.kills IS 'Abates.';
+COMMENT ON COLUMN player_game_stats.deaths IS 'Mortes.';
+COMMENT ON COLUMN player_game_stats.assists IS 'Assistências.';
+COMMENT ON COLUMN player_game_stats.gold IS 'Ouro ganho.';
+COMMENT ON COLUMN player_game_stats.gold_spent IS 'Ouro gasto.';
+COMMENT ON COLUMN player_game_stats.cs IS 'Tropas e monstros abatidos.';
+COMMENT ON COLUMN player_game_stats.jungle_cs IS 'Monstros da selva, já em cs.';
+COMMENT ON COLUMN player_game_stats.champion_level IS 'Nível final.';
+COMMENT ON COLUMN player_game_stats.damage_to_champions IS 'Dano a campeões.';
+COMMENT ON COLUMN player_game_stats.physical_damage_to_champions IS 'Parte física.';
+COMMENT ON COLUMN player_game_stats.magic_damage_to_champions IS 'Parte mágica.';
+COMMENT ON COLUMN player_game_stats.true_damage_to_champions IS 'Parte verdadeira.';
+COMMENT ON COLUMN player_game_stats.total_damage IS 'Dano a tudo.';
+COMMENT ON COLUMN player_game_stats.damage_taken IS 'Dano recebido.';
+COMMENT ON COLUMN player_game_stats.damage_mitigated IS 'Dano mitigado.';
+COMMENT ON COLUMN player_game_stats.damage_to_towers IS 'Dano a torres.';
+COMMENT ON COLUMN player_game_stats.damage_to_objectives IS 'Dano a objetivos e torres.';
+COMMENT ON COLUMN player_game_stats.healing IS 'Cura total.';
+COMMENT ON COLUMN player_game_stats.ally_healing IS 'Cura em aliados.';
+COMMENT ON COLUMN player_game_stats.ally_shielding IS 'Escudo em aliados.';
+COMMENT ON COLUMN player_game_stats.cc_time_seconds IS 'Segundos de controle de grupo aplicado.';
+COMMENT ON COLUMN player_game_stats.vision_score IS 'Placar de visão.';
+COMMENT ON COLUMN player_game_stats.wards_placed IS 'Sentinelas colocadas.';
+COMMENT ON COLUMN player_game_stats.wards_killed IS 'Sentinelas destruídas.';
+COMMENT ON COLUMN player_game_stats.control_wards_bought IS 'Sentinelas de controle compradas.';
+COMMENT ON COLUMN player_game_stats.double_kills IS 'Double kills.';
+COMMENT ON COLUMN player_game_stats.triple_kills IS 'Triple kills.';
+COMMENT ON COLUMN player_game_stats.quadra_kills IS 'Quadra kills.';
 COMMENT ON COLUMN player_game_stats.penta_kills IS 'Pentakills.';
-COMMENT ON COLUMN player_game_stats.largest_killing_spree IS 'Maior sequência de abates sem morrer (killing spree).';
-COMMENT ON COLUMN player_game_stats.solo_kills IS 'Abates solo (sem ajuda de aliados). NULL se a Riot não informou (jogos até o patch 12.2, início do CBLOL 2022 Split 1).';
-COMMENT ON COLUMN player_game_stats.first_blood_kill IS 'true se o jogador fez o primeiro abate do jogo (first blood). Para contar first bloods de um jogador, some os jogos em que isto é true.';
-COMMENT ON COLUMN player_game_stats.first_blood_assist IS 'true se o jogador deu assistência no primeiro abate do jogo.';
-COMMENT ON COLUMN player_game_stats.first_tower_kill IS 'true se o jogador deu o golpe final na primeira torre do jogo.';
-COMMENT ON COLUMN player_game_stats.first_tower_assist IS 'true se o jogador ajudou a destruir a primeira torre do jogo.';
-COMMENT ON COLUMN player_game_stats.turret_kills IS 'Torres em que o jogador deu o golpe final.';
-COMMENT ON COLUMN player_game_stats.turret_plates IS 'Placas de torre (turret plates) conquistadas. NULL se a Riot não informou (jogos até o patch 12.2, início do CBLOL 2022 Split 1).';
-COMMENT ON COLUMN player_game_stats.objectives_stolen IS 'Objetivos épicos roubados (smite steal de dragão, Barão etc.).';
-COMMENT ON COLUMN player_game_stats.kill_participation IS 'Participação em abates: (kills + assists) / abates do time, entre 0 e 1. NULL se a Riot não informou (jogos até o patch 12.2, início do CBLOL 2022 Split 1).';
-COMMENT ON COLUMN player_game_stats.max_cs_advantage IS 'Maior vantagem de CS sobre o oponente direto de rota durante o jogo. NULL se a Riot não informou (jogos até o patch 12.2, início do CBLOL 2022 Split 1).';
-COMMENT ON COLUMN player_game_stats.time_dead_seconds IS 'Tempo total morto, em segundos.';
-COMMENT ON COLUMN player_game_stats.items IS 'IDs dos itens no inventário final, sem slots vazios (referenciam items.id). Use list_contains(items, id).';
-COMMENT ON COLUMN player_game_stats.trinket IS 'ID do trinket (amuleto) final (referencia items.id).';
-COMMENT ON COLUMN player_game_stats.keystone IS 'Runa principal (keystone), em inglês, ex.: ''Conqueror'', ''Grasp of the Undying''.';
-COMMENT ON COLUMN player_game_stats.primary_rune_tree IS 'Árvore de runas primária, em inglês: ''Precision'', ''Domination'', ''Sorcery'', ''Resolve'', ''Inspiration''.';
-COMMENT ON COLUMN player_game_stats.secondary_rune_tree IS 'Árvore de runas secundária, mesmos valores de primary_rune_tree.';
-COMMENT ON COLUMN player_game_stats.summoner_spells IS 'Feitiços de invocador, em inglês, ex.: [''Flash'', ''Teleport'']. Use list_contains(summoner_spells, ''Ignite'').';
+COMMENT ON COLUMN player_game_stats.largest_killing_spree IS 'Maior sequência de abates sem morrer.';
+COMMENT ON COLUMN player_game_stats.solo_kills IS 'Abates solo.';
+COMMENT ON COLUMN player_game_stats.first_blood_kill IS 'Fez o first blood.';
+COMMENT ON COLUMN player_game_stats.first_blood_assist IS 'Deu assistência no first blood.';
+COMMENT ON COLUMN player_game_stats.first_tower_kill IS 'Golpe final na primeira torre.';
+COMMENT ON COLUMN player_game_stats.first_tower_assist IS 'Ajudou na primeira torre.';
+COMMENT ON COLUMN player_game_stats.turret_kills IS 'Golpes finais em torres.';
+COMMENT ON COLUMN player_game_stats.turret_plates IS 'Placas de torre.';
+COMMENT ON COLUMN player_game_stats.objectives_stolen IS 'Objetivos roubados.';
+COMMENT ON COLUMN player_game_stats.kill_participation IS 'Participação em abates, de 0 a 1.';
+COMMENT ON COLUMN player_game_stats.max_cs_advantage IS 'Maior vantagem de CS na rota.';
+COMMENT ON COLUMN player_game_stats.time_dead_seconds IS 'Segundos morto.';
+COMMENT ON COLUMN player_game_stats.items IS 'Inventário final (items.id).';
+COMMENT ON COLUMN player_game_stats.trinket IS 'Trinket final (items.id).';
+COMMENT ON COLUMN player_game_stats.keystone IS 'Runa principal, em inglês, ex.: ''Conqueror''.';
+COMMENT ON COLUMN player_game_stats.primary_rune_tree IS '''Precision'', ''Domination'', ''Sorcery'', ''Resolve'' ou ''Inspiration''.';
+COMMENT ON COLUMN player_game_stats.secondary_rune_tree IS 'Árvore secundária, mesmos valores.';
+COMMENT ON COLUMN player_game_stats.summoner_spells IS 'Feitiços, em inglês, ex.: ''Flash'', ''Teleport'', ''Ignite''.';
 
 CREATE TABLE picks_bans (
   game_id VARCHAR NOT NULL REFERENCES games (id),
@@ -285,17 +285,17 @@ CREATE TABLE picks_bans (
   player_id INTEGER REFERENCES players (id),
   PRIMARY KEY (game_id, draft_order)
 );
-COMMENT ON TABLE picks_bans IS 'Draft (seleção de campeões): uma linha por ação, 20 por jogo (10 bans e 10 picks), na ordem oficial do draft profissional. Ordem: 1 a 6 bans alternados começando pelo azul, 7 a 12 picks (azul 7, vermelho 8 e 9, azul 10 e 11, vermelho 12), 13 a 16 bans (vermelho 13, azul 14, vermelho 15, azul 16), 17 a 20 picks (vermelho 17, azul 18 e 19, vermelho 20). Para contar picks também se pode usar player_game_stats (um campeão jogado = um pick).';
-COMMENT ON COLUMN picks_bans.game_id IS 'Jogo (referencia games.id).';
-COMMENT ON COLUMN picks_bans.draft_order IS 'Posição da ação no draft, de 1 a 20. O primeiro pick do jogo (first pick) é draft_order = 7, sempre do lado azul. A primeira escolha de cada time é o menor draft_order com action = ''pick'' daquele time.';
-COMMENT ON COLUMN picks_bans.action IS 'Tipo da ação: ''ban'' (banimento) ou ''pick'' (escolha).';
-COMMENT ON COLUMN picks_bans.draft_phase IS 'Fase do draft: 1 (draft_order 1 a 12: 3 bans e 3 picks de cada time) ou 2 (draft_order 13 a 20: 2 bans e 2 picks de cada time).';
-COMMENT ON COLUMN picks_bans.team_id IS 'Time que fez a ação (referencia teams.id).';
-COMMENT ON COLUMN picks_bans.side IS 'Lado do time que fez a ação: ''blue'' (azul) ou ''red'' (vermelho).';
-COMMENT ON COLUMN picks_bans.champion_id IS 'Campeão escolhido ou banido (referencia champions.id). NULL quando o time perdeu o ban (não baniu ninguém).';
-COMMENT ON COLUMN picks_bans.champion IS 'Nome do campeão, igual a champions.name. NULL quando o time perdeu o ban. Para contar bans de um campeão: WHERE action = ''ban'' AND champion = ''Azir''.';
-COMMENT ON COLUMN picks_bans.role IS 'Só em picks: função de quem jogou o campeão, ''top'', ''jungle'', ''mid'', ''adc'' ou ''support''. NULL em bans.';
-COMMENT ON COLUMN picks_bans.player_id IS 'Só em picks: jogador que jogou o campeão (referencia players.id). NULL em bans.';
+COMMENT ON TABLE picks_bans IS 'Draft, 20 ações por jogo (10 bans e 10 picks) na ordem oficial: 1 a 6 bans e 7 a 12 picks (7 é o primeiro pick do jogo, sempre do lado azul), 13 a 16 bans e 17 a 20 picks.';
+COMMENT ON COLUMN picks_bans.game_id IS 'games.id.';
+COMMENT ON COLUMN picks_bans.draft_order IS '1 a 20.';
+COMMENT ON COLUMN picks_bans.action IS '''ban'' ou ''pick''.';
+COMMENT ON COLUMN picks_bans.draft_phase IS '1 (ações 1 a 12) ou 2 (13 a 20).';
+COMMENT ON COLUMN picks_bans.team_id IS 'Time que fez a ação (teams.id).';
+COMMENT ON COLUMN picks_bans.side IS '''blue'' ou ''red''.';
+COMMENT ON COLUMN picks_bans.champion_id IS 'champions.id. NULL em ban perdido.';
+COMMENT ON COLUMN picks_bans.champion IS 'champions.name. NULL em ban perdido.';
+COMMENT ON COLUMN picks_bans.role IS 'Função, só em picks.';
+COMMENT ON COLUMN picks_bans.player_id IS 'players.id, só em picks.';
 
 CREATE TABLE game_events (
   game_id VARCHAR NOT NULL REFERENCES games (id),
@@ -313,21 +313,21 @@ CREATE TABLE game_events (
   position_x INTEGER,
   position_y INTEGER
 );
-COMMENT ON TABLE game_events IS 'Eventos importantes de cada jogo, com o momento em que aconteceram (da timeline da Riot): abates de campeão, objetivos épicos, torres, inibidores e placas. Use para perguntas com tempo (antes dos 15 minutos, primeiro Barão, abate mais rápido) ou sobre quem matou quem. Totais por jogo já estão em team_game_stats e player_game_stats. Sentinelas, subidas de nível e habilidades não estão no banco.';
-COMMENT ON COLUMN game_events.game_id IS 'Jogo (referencia games.id).';
-COMMENT ON COLUMN game_events.game_time_seconds IS 'Momento do evento, em segundos de jogo desde o início. Ex.: antes dos 15 minutos = game_time_seconds < 900.';
-COMMENT ON COLUMN game_events.event_type IS 'Tipo do evento: ''kill'' (abate de campeão), ''dragon'' (dragão, inclusive Ancião), ''baron'' (Barão), ''rift_herald'' (Arauto), ''void_grub'' (vastilarva), ''atakhan'' (Atakhan), ''tower'' (torre), ''inhibitor'' (inibidor) ou ''turret_plate'' (placa de torre).';
-COMMENT ON COLUMN game_events.subtype IS 'Detalhe do evento. Para ''dragon'': ''Infernal'', ''Mountain'' (montanha), ''Ocean'' (oceano), ''Cloud'' (nuvens), ''Hextech'', ''Chemtech'' ou ''Elder'' (Ancião). Para ''tower'': ''outer'' (primeira torre da rota), ''inner'' (segunda), ''base'' (torre do inibidor) ou ''nexus''. NULL nos demais.';
-COMMENT ON COLUMN game_events.team_id IS 'Time que fez o evento: quem matou, abateu o objetivo ou destruiu a estrutura (referencia teams.id). Em placas e estruturas destruídas por tropas também é o time que ganhou. NULL num abate em que o jogador morreu só para monstros da selva (ninguém ganhou o abate, raríssimo).';
-COMMENT ON COLUMN game_events.player_id IS 'Jogador que deu o golpe final (referencia players.id). NULL quando não foi um jogador: abate por execução (vítima morta por torre ou tropa) ou estrutura destruída por tropas.';
-COMMENT ON COLUMN game_events.victim_player_id IS 'Só em ''kill'': jogador abatido (referencia players.id). NULL nos demais.';
-COMMENT ON COLUMN game_events.assisting_player_ids IS 'Lista de players.id de quem deu assistência no evento (lista vazia se ninguém). É uma lista: para filtrar use list_contains(assisting_player_ids, p.id), ex.: abates com assistência do jogador = WHERE event_type = ''kill'' AND list_contains(e.assisting_player_ids, p.id). Para contar assistências por jogador, abra a lista com unnest numa subconsulta e agrupe fora dela (o DuckDB não aceita GROUP BY no mesmo SELECT do unnest): SELECT a.player_id, count(*) FROM (SELECT unnest(assisting_player_ids) AS player_id FROM game_events WHERE event_type = ''kill'') a GROUP BY a.player_id. Nunca compare a lista com = nem use IN direto nela.';
-COMMENT ON COLUMN game_events.lane IS 'Rota da estrutura em ''tower'', ''inhibitor'' e ''turret_plate'': ''top'' (topo), ''mid'' (meio) ou ''bot'' (inferior). As torres do nexus ficam como ''mid''. NULL nos demais.';
-COMMENT ON COLUMN game_events.first_blood IS 'true só no abate que foi o primeiro do jogo (first blood). false em todos os outros eventos.';
-COMMENT ON COLUMN game_events.bounty_gold IS 'Só em ''kill'': ouro da recompensa pelo abate. NULL nos demais.';
-COMMENT ON COLUMN game_events.shutdown_gold IS 'Só em ''kill'': ouro extra de shutdown (encerrar a sequência de um inimigo que estava fortalecido), 0 quando não houve. NULL nos demais.';
-COMMENT ON COLUMN game_events.position_x IS 'Coordenada X do evento no mapa (0 a cerca de 15000, da base azul à base vermelha). NULL se a Riot não informou.';
-COMMENT ON COLUMN game_events.position_y IS 'Coordenada Y do evento no mapa (0 a cerca de 15000). NULL se a Riot não informou.';
+COMMENT ON TABLE game_events IS 'Eventos com o momento em que aconteceram: abates, objetivos, torres, inibidores e placas. Para perguntas com tempo ou sobre quem matou quem. Totais por jogo já estão em team_game_stats e player_game_stats. Sentinelas, subidas de nível e habilidades não estão no banco.';
+COMMENT ON COLUMN game_events.game_id IS 'games.id.';
+COMMENT ON COLUMN game_events.game_time_seconds IS 'Segundo de jogo (15 minutos = 900).';
+COMMENT ON COLUMN game_events.event_type IS '''kill'' (abate), ''dragon'' (inclui o Ancião), ''baron'', ''rift_herald'', ''void_grub'', ''atakhan'', ''tower'', ''inhibitor'' ou ''turret_plate''.';
+COMMENT ON COLUMN game_events.subtype IS 'Em ''dragon'': ''Infernal'', ''Mountain'', ''Ocean'', ''Cloud'', ''Hextech'', ''Chemtech'' ou ''Elder'' (Ancião). Em ''tower'': ''outer'' (primeira da rota), ''inner'', ''base'' (do inibidor) ou ''nexus''.';
+COMMENT ON COLUMN game_events.team_id IS 'Time que abateu ou destruiu (teams.id). NULL se o jogador morreu só para monstros.';
+COMMENT ON COLUMN game_events.player_id IS 'Quem deu o golpe final (players.id). NULL em execução ou estrutura destruída por tropas.';
+COMMENT ON COLUMN game_events.victim_player_id IS 'Abatido (players.id), só em ''kill''.';
+COMMENT ON COLUMN game_events.assisting_player_ids IS 'players.id de quem deu assistência. Filtre com list_contains(assisting_player_ids, p.id). Para contar por jogador: SELECT a.player_id, count(*) FROM (SELECT unnest(assisting_player_ids) AS player_id FROM game_events WHERE event_type = ''kill'') a GROUP BY a.player_id';
+COMMENT ON COLUMN game_events.lane IS 'Rota da estrutura: ''top'', ''mid'' (inclui o nexus) ou ''bot''.';
+COMMENT ON COLUMN game_events.first_blood IS 'true só no primeiro abate do jogo.';
+COMMENT ON COLUMN game_events.bounty_gold IS 'Ouro do abate, só em ''kill''.';
+COMMENT ON COLUMN game_events.shutdown_gold IS 'Ouro extra de shutdown, só em ''kill''.';
+COMMENT ON COLUMN game_events.position_x IS 'X no mapa (0 a 15000, da base azul à vermelha).';
+COMMENT ON COLUMN game_events.position_y IS 'Y no mapa (0 a 15000).';
 
 CREATE TABLE player_frames (
   game_id VARCHAR NOT NULL REFERENCES games (id),
@@ -344,19 +344,19 @@ CREATE TABLE player_frames (
   damage_to_champions INTEGER NOT NULL,
   PRIMARY KEY (game_id, player_id, minute)
 );
-COMMENT ON TABLE player_frames IS 'Estado de cada jogador minuto a minuto (da timeline da Riot): uma linha por jogador por minuto completo de jogo, do minuto 0 ao último minuto completo. Os valores são acumulados até aquele minuto. O estado no fim do jogo está em player_game_stats. Diferença de ouro aos 15 minutos contra o oponente de rota: junte a tabela com ela mesma pelo mesmo game_id, minute e role, com times diferentes, ex.: SELECT a.player_id, a.total_gold - b.total_gold FROM player_frames a JOIN player_frames b ON b.game_id = a.game_id AND b.minute = a.minute AND b.role = a.role AND b.team_id <> a.team_id WHERE a.minute = 15. Jogos que acabaram antes do minuto pedido não têm a linha.';
-COMMENT ON COLUMN player_frames.game_id IS 'Jogo (referencia games.id).';
-COMMENT ON COLUMN player_frames.player_id IS 'Jogador (referencia players.id).';
-COMMENT ON COLUMN player_frames.team_id IS 'Time do jogador neste jogo (referencia teams.id).';
-COMMENT ON COLUMN player_frames.role IS 'Função do jogador neste jogo: ''top'', ''jungle'', ''mid'', ''adc'' ou ''support''. Igual a player_game_stats.role.';
-COMMENT ON COLUMN player_frames.minute IS 'Minuto de jogo, a partir de 0 (início). Ex.: minute = 15 é o estado aos 15:00.';
-COMMENT ON COLUMN player_frames.total_gold IS 'Ouro total ganho até este minuto (inclui o ouro já gasto). É a base de ''diferença de ouro'' (gold diff).';
-COMMENT ON COLUMN player_frames.current_gold IS 'Ouro não gasto que o jogador tinha naquele minuto.';
-COMMENT ON COLUMN player_frames.xp IS 'Experiência acumulada até este minuto. Base de ''diferença de XP''.';
-COMMENT ON COLUMN player_frames.level IS 'Nível do campeão naquele minuto (1 a 18).';
-COMMENT ON COLUMN player_frames.cs IS 'Creep score até este minuto: tropas + monstros neutros. Base de ''diferença de CS''.';
-COMMENT ON COLUMN player_frames.jungle_cs IS 'Monstros neutros (selva) abatidos até este minuto, já incluídos em cs.';
-COMMENT ON COLUMN player_frames.damage_to_champions IS 'Dano a campeões inimigos acumulado até este minuto.';
+COMMENT ON TABLE player_frames IS 'Estado de cada jogador em cada minuto completo (valores acumulados, o fim do jogo está em player_game_stats). Diferença de ouro aos 15 minutos contra o oponente de rota: junte a tabela com ela mesma pelo mesmo game_id, minute e role, com times diferentes, ex.: SELECT a.player_id, a.total_gold - b.total_gold FROM player_frames a JOIN player_frames b ON b.game_id = a.game_id AND b.minute = a.minute AND b.role = a.role AND b.team_id <> a.team_id WHERE a.minute = 15.';
+COMMENT ON COLUMN player_frames.game_id IS 'games.id.';
+COMMENT ON COLUMN player_frames.player_id IS 'players.id.';
+COMMENT ON COLUMN player_frames.team_id IS 'teams.id.';
+COMMENT ON COLUMN player_frames.role IS 'Função no jogo.';
+COMMENT ON COLUMN player_frames.minute IS 'Minuto, de 0 em diante.';
+COMMENT ON COLUMN player_frames.total_gold IS 'Ouro ganho até o minuto (base do gold diff).';
+COMMENT ON COLUMN player_frames.current_gold IS 'Ouro não gasto.';
+COMMENT ON COLUMN player_frames.xp IS 'Experiência.';
+COMMENT ON COLUMN player_frames.level IS 'Nível.';
+COMMENT ON COLUMN player_frames.cs IS 'Tropas e monstros.';
+COMMENT ON COLUMN player_frames.jungle_cs IS 'Monstros da selva, já em cs.';
+COMMENT ON COLUMN player_frames.damage_to_champions IS 'Dano a campeões.';
 
 CREATE TABLE item_purchases (
   game_id VARCHAR NOT NULL REFERENCES games (id),
@@ -365,9 +365,9 @@ CREATE TABLE item_purchases (
   game_time_seconds INTEGER NOT NULL,
   item_id INTEGER NOT NULL REFERENCES items (id)
 );
-COMMENT ON TABLE item_purchases IS 'Compras de itens: uma linha por item comprado, com o momento da compra (da timeline da Riot). Compras desfeitas na loja (undo) já foram removidas. Inclui consumíveis (poções, sentinelas de controle) e trocas de trinket. O nome do item está em items: JOIN items i ON i.id = c.item_id e filtre por i.name_pt ou i.name_en. Inventário final em player_game_stats.items. Vendas de itens, itens destruídos e itens consumidos NÃO estão no banco: perguntas sobre venda de itens não têm resposta aqui, então diga isso em vez de estimar.';
-COMMENT ON COLUMN item_purchases.game_id IS 'Jogo (referencia games.id).';
-COMMENT ON COLUMN item_purchases.player_id IS 'Jogador que comprou (referencia players.id).';
-COMMENT ON COLUMN item_purchases.team_id IS 'Time do jogador neste jogo (referencia teams.id).';
-COMMENT ON COLUMN item_purchases.game_time_seconds IS 'Momento da compra, em segundos de jogo. Compras na base no início do jogo ficam perto de 0.';
-COMMENT ON COLUMN item_purchases.item_id IS 'Item comprado (referencia items.id).';
+COMMENT ON TABLE item_purchases IS 'Uma linha por item comprado (compras desfeitas já removidas, consumíveis incluídos). Vendas, itens destruídos e consumidos NÃO estão no banco: perguntas sobre venda de itens não têm resposta. Inventário final em player_game_stats.items.';
+COMMENT ON COLUMN item_purchases.game_id IS 'games.id.';
+COMMENT ON COLUMN item_purchases.player_id IS 'players.id.';
+COMMENT ON COLUMN item_purchases.team_id IS 'teams.id.';
+COMMENT ON COLUMN item_purchases.game_time_seconds IS 'Segundo de jogo da compra.';
+COMMENT ON COLUMN item_purchases.item_id IS 'items.id.';
