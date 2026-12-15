@@ -55,7 +55,7 @@ ones come from the client and are ignored.
 DuckDB never runs in the API process. It runs in a separate process, the worker, which:
 
 - starts with an empty environment (no key reaches it) and an operating-system memory limit
-  (256 MB);
+  (320 MB);
 - runs under its own seccomp filter: no network, no new processes, no signals to other processes;
 - opens the database read-only, without access to external files or extensions, and checks those
   settings right after opening (and fails if any did not take);

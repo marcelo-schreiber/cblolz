@@ -139,7 +139,8 @@ RUN --mount=type=bind,source=src/main/docker/cds-train.sh,target=/cds-train.sh \
 
 USER cblolz:cblolz
 EXPOSE 8080
-# Sized for 512 MB in all: this JVM ~150-200 MB, the worker up to its 256 MB RLIMIT_DATA.
+# Sized for 512 MB in all: this JVM ~150-200 MB, the worker ~210-250 MB resident under its 320 MB
+# RLIMIT_DATA (which also counts memory mapped but not in use).
 # The entrypoint moves the API keys from the environment into files the app reads and deletes,
 # then runs tini -- java with these arguments.
 ENTRYPOINT ["/usr/local/bin/cblolz-entrypoint", "-XX:AOTCache=/app/cds/app.aot", \

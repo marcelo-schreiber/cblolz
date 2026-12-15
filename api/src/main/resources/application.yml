@@ -87,8 +87,10 @@ query:
   # Queries run in a separate JVM (QueryWorker) capped by the operating system, so a query that
   # escapes DuckDB's memory_limit kills only that process, which starts again.
   worker:
-    # RLIMIT_DATA: writable memory of the worker (heap + DuckDB + stacks). Idle it uses ~110 MB.
-    memory-limit: 256MB
+    # RLIMIT_DATA: writable memory the worker has mapped (heap + DuckDB + stacks), resident or not.
+    # It levels off at ~270-305 MB over thousands of queries (RSS ~210-250 MB): 256 MB killed it
+    # after ~40-100 queries (2026-12-14, CLAUDE.md "Worker headroom").
+    memory-limit: 320MB
     heap: 64MB
     # Render's 0.1 CPU starts a JVM much slower than a laptop.
     start-timeout: 30s

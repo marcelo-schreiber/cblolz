@@ -47,7 +47,7 @@ final class QueryTestSupport {
 
   static QueryProperties.Worker worker() {
     return new QueryProperties.Worker(
-        DataSize.ofMegabytes(256),
+        DataSize.ofMegabytes(320),
         DataSize.ofMegabytes(64),
         Duration.ofSeconds(30),
         Duration.ofSeconds(2),

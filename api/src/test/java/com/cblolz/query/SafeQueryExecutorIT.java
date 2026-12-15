@@ -91,9 +91,9 @@ class SafeQueryExecutorIT {
     assertThat(executor.schema().tables()).hasSize(16);
     long pid = executor.worker().pid().orElseThrow();
     assertThat(pid).isNotEqualTo(ProcessHandle.current().pid());
-    // RLIMIT_DATA = worker.memory-limit (256 MB); thread stacks of 256 KB.
+    // RLIMIT_DATA = worker.memory-limit (320 MB); thread stacks of 256 KB.
     assertThat(proc(pid, "limits"))
-        .containsPattern("Max data size\\s+268435456\\s+268435456")
+        .containsPattern("Max data size\\s+335544320\\s+335544320")
         .containsPattern("Max stack size\\s+262144\\s+262144");
     // Nothing of the app's environment (API keys included) reaches the worker.
     String environment = proc(pid, "environ").replace('\0', '\n');
@@ -107,7 +107,7 @@ class SafeQueryExecutorIT {
     executor.run("SELECT 1");
     long pid = executor.worker().pid().orElseThrow();
     // The cap must be in place before the attack: without it this query takes ~1.4 GB.
-    assertThat(proc(pid, "limits")).containsPattern("Max data size\\s+268435456");
+    assertThat(proc(pid, "limits")).containsPattern("Max data size\\s+335544320");
 
     assertThatThrownBy(() -> executor.run(MEMORY_BOMB))
         .isInstanceOfSatisfying(
