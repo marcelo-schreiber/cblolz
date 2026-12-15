@@ -4,12 +4,26 @@
 
 **A pocket CBLOL analyst.** Ask in Portuguese, get a short answer, the assumptions behind it and the data.
 
-> **"Quem teve mais first bloods no split 2 de 2025?"**
-> Disamis, com 7 first bloods em 27 jogos.
+> **"Qual foi o first blood mais rápido de 2026?"**
+> O first blood mais rápido de 2026 foi do CarioK, pela paiN Gaming, aos 42 segundos de jogo, na CBLOL Cup 2026.
 
 An LLM turns the question into SQL; the app validates it and runs it on a read-only DuckDB database inside an isolated worker. The SQL never leaves the server.
 
-**Data today:** LTA South 2025 (194 games). **Next:** every CBLOL from 2016 on, plus titles, standings and awards ([roadmap](CLAUDE.md#roadmap)).
+**What sets it apart:** it answers from inside the matches, not just from season totals: gold leads and comebacks, KDA before minute 15, item purchase and sale times, level timings, where each player stood each minute. For example:
+
+- Quem comprou o Gume do Infinito mais rápido em 2024?
+- Qual a taxa de vitória de quem tinha 5 mil de ouro de vantagem aos 15 minutos em 2026?
+- Quem mais morreu antes dos 10 minutos em 2024?
+
+**Data today:** 1,269 games: CBLOL 2022–2024, LTA South 2025 (that year's CBLOL), CBLOL 2026 (Cup, splits and playoffs) and the promotion series for 2026 and 2027. **Next:** every CBLOL from 2016 on, plus titles, standings and awards ([roadmap](CLAUDE.md#roadmap)).
+
+| Per game | What's stored |
+| --- | --- |
+| End of game | Team and player stats, items, runes, summoner spells, draft, casts of each ability and summoner spell |
+| With the exact second | Kills, objectives, structures, item purchases and sales, level-ups |
+| Each minute | Every player's gold, XP, CS, damage and map position; each team's gold lead |
+
+Not stored: wards placed over time (Riot's timeline misses many of them) and games without Riot's data.
 
 ## How it works
 
@@ -49,9 +63,10 @@ flowchart LR
 | Decision | Why |
 | --- | --- |
 | **DuckDB, not Postgres** | The questions are analytical (sums, rankings, averages over timelines). An embedded columnar file needs no server and makes tests trivial. |
+| **Per-minute tables built ahead** | Team gold leads and who took part in each kill are computed once, at build time. The model writes simpler SQL, and the worker doesn't redo the work in every query on 0.1 CPU. |
 | **Database baked into the image** | No download on cold start, no credentials, and DuckDB can run with external access turned off. |
 | **SQL runs in a separate process** | DuckDB's `memory_limit` doesn't cover every allocation and it can't interrupt query planning. Only an OS limit on another process protects the API, so a runaway query kills the worker, not the server. |
-| **The LLM is treated as an attacker** | Security never depends on the prompt. SQL is parsed and checked against allowlists (tables, functions, expression types). The worker has 256 MB, no environment, no network, no new processes (seccomp) and can't read the API key. |
+| **The LLM is treated as an attacker** | Security never depends on the prompt. SQL is parsed and checked against allowlists (tables, functions, expression types). The worker has 320 MB, no environment, no network, no new processes (seccomp) and can't read the API key. |
 | **The code drives the loop, not the LLM** | At most 3 SQL attempts and 4 LLM calls per question, 60 s in total. Every call reserves its worst-case cost first, so the daily cap can't be overrun. |
 | **Answers are JSON, not free text** | Text and list items are cut to fixed sizes in code, so the model can't be turned into a general chatbot through the answer. |
 | **Raw sources kept, database rebuilt** | Leaguepedia is cross-checked against Riot's JSON game by game, and any mismatch stops the build. Totals were also checked against gol.gg for every 2025 tournament. |
@@ -61,7 +76,9 @@ flowchart LR
 
 ## By the numbers
 
-**Model choice** (25 eval questions × 2 runs, thinking off):
+**Accuracy today:** 93.5% with the default model (46 questions × 2 runs: 92.5% on the `test` split, 94.2% on `dev`, which the prompt is tuned on), about US$ 0.0002 per question.
+
+**Model choice** (an earlier comparison: 25 questions × 2 runs on the 2025 data alone, thinking off):
 
 | Model | Accuracy | US$ / question | p95 latency |
 | --- | --- | --- | --- |
@@ -70,20 +87,21 @@ flowchart LR
 | `gemma-4-26b-a4b` | 80% | 0.0002 | 3.5 s |
 | `qwen3-7-flash` | 76% | 0.0001 | 8.3 s |
 
-With 25 questions, runs vary by about ±5 points, so the top three are a tie; the default won on price. If a model is down, the API falls back to the next one in the list. CI reruns the evals whenever prompt, schema or data code changes, and fails below 65%.
+With 25 questions, runs vary by about ±5 points, so the top three were a tie; the default won on price. If a model is down, the API falls back to the next one in the list. CI reruns the evals whenever prompt, schema or data code changes, and fails below 65%.
 
 **Running on Render's free plan** (512 MB RAM, 0.1 CPU), measured with the same limits locally:
 
 | | |
 | --- | --- |
-| App ready | ~14 s (AOT cache, Serial GC, 128 MB heap) |
-| Query worker start or replacement | ~5 s |
-| Cold start after sleeping | ~40 s |
-| Idle memory | ~157 MiB; peak on Render ~41% of 512 MB |
-| Memory-bomb query through the API | peaks ~350 MB, no OOM kill |
-| Image | ~177 MB compressed; database ~15 MB for 194 games |
+| Ready after `docker run` | ~23 s (AOT cache, Serial GC, 128 MB heap) |
+| Query worker replacement | ~5 s |
+| Query time | ~1 s |
+| Cold start after sleeping, on Render | ~40 s |
+| Idle memory | ~175–190 MiB |
+| Memory-bomb query through the API | refused; peaks ~270 MiB, no OOM kill |
+| Image | ~200 MB compressed; database 50 MB for 1,269 games |
 
-**Cost guardrails:** US$ 0.11 per day in total, US$ 0.01 per client per day, and 5 questions a minute per IP. The ~6,300-token prompt is almost entirely cached after the first question.
+**Cost guardrails:** US$ 0.11 per day in total, US$ 0.01 per client per day, and 5 questions a minute per IP. The prompt, which carries the whole schema, is mostly served from the provider's cache after the first question.
 
 **Security:** three red-team agents attack a local copy of the production container: white-box (reads the code), black-box (HTTP only) and prompt injection. Of the 19 white-box findings, 18 are fixed (one partly: the worker can still write to `/tmp`). The last, heavy queries from many IPs slowing everyone down, is mitigated with per-IP backoff. A few smaller black-box and prompt findings are still open (listed there). Every fixed hole becomes a regression test, and the prompt-injection attempts also became eval questions. Details in [docs/SECURITY.md](docs/SECURITY.md).
 
@@ -93,7 +111,8 @@ Needs Java 25 and Node 26 (`mise install` in `api/` and `web/`) and pnpm (`mise 
 
 ```bash
 # 1. API (from api/)
-scripts/fetch-data.sh data-cblol-v1           # database from the Release
+scripts/fetch-data.sh data-cblol-v2           # raw match data from the Release
+./mvnw spring-boot:run -Dspring-boot.run.profiles=transform   # build the database (~20 s)
 echo 'LLM_API_KEY=your-key' > .env
 ./mvnw spring-boot:run                         # http://localhost:8080
 
@@ -108,7 +127,7 @@ Ask without the site:
 
 ```bash
 curl localhost:8080/api/ask -H 'Content-Type: application/json' \
-  -d '{"question":"Quem teve mais first bloods no split 2 de 2025?"}'
+  -d '{"question":"Qual foi o first blood mais rápido de 2026?"}'
 ```
 
 ## Test it
@@ -131,7 +150,7 @@ python3 -I scripts/fake-llm.py 18089 &
 LLM_BASE_URL=http://localhost:18089 LLM_API_KEY=x java -jar target/cblolz-*.jar
 ```
 
-**Docker image** (from `api/`, after fetching the data):
+**Docker image** (from `api/`, after the two data steps above):
 
 ```bash
 scripts/package-data.sh
