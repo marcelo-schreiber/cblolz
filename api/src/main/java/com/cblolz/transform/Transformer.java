@@ -8,11 +8,14 @@ import com.cblolz.transform.Tables.Champions;
 import com.cblolz.transform.Tables.GameEvents;
 import com.cblolz.transform.Tables.Games;
 import com.cblolz.transform.Tables.ItemPurchases;
+import com.cblolz.transform.Tables.ItemSales;
 import com.cblolz.transform.Tables.Items;
+import com.cblolz.transform.Tables.LevelUps;
 import com.cblolz.transform.Tables.PicksBans;
 import com.cblolz.transform.Tables.PlayerFrames;
 import com.cblolz.transform.Tables.PlayerGameStats;
 import com.cblolz.transform.Tables.Players;
+import com.cblolz.transform.Tables.SpellCasts;
 import com.cblolz.transform.Tables.TeamGameStats;
 import com.cblolz.transform.Tables.Teams;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -32,7 +35,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
@@ -75,6 +80,7 @@ public final class Transformer {
       try (DuckDbWriter db = new DuckDbWriter(tmp.toString())) {
         db.runScript("/db/schema.sql");
         build.writeTo(db);
+        db.runScript("/db/derived.sql");
         counts = db.rowCounts();
         db.checkpoint();
       }
@@ -95,9 +101,11 @@ public final class Transformer {
     // Expected in Riot's timelines, so counted instead of warned about.
     private int unclaimedMonsters;
     private int purchasesWithoutBuyer;
+    private int unmatchedSaleUndos;
     private final Map<Integer, Row> champions = new TreeMap<>();
     private final Map<Integer, Row> items = new TreeMap<>();
     private final Map<Integer, String> runes = new HashMap<>();
+    private final Map<Integer, String> summonerSpells = new HashMap<>();
     private final Map<String, Integer> teamIds = new HashMap<>();
     private final List<Row> teams = new ArrayList<>();
     private final Map<String, Integer> playerIdByLink = new HashMap<>();
@@ -109,6 +117,9 @@ public final class Transformer {
     private final List<Row> gameEvents = new ArrayList<>();
     private final List<Row> playerFrames = new ArrayList<>();
     private final List<Row> itemPurchases = new ArrayList<>();
+    private final List<Row> itemSales = new ArrayList<>();
+    private final List<Row> levelUps = new ArrayList<>();
+    private final List<Row> spellCasts = new ArrayList<>();
     private final List<TournamentPages.Game> coverage = new ArrayList<>();
     private final Map<String, Integer> championIdByLetters = new HashMap<>();
     private final Map<String, String> acceptedMismatches =
@@ -143,6 +154,9 @@ public final class Transformer {
       db.insert(GameEvents.TABLE, gameEvents);
       db.insert(PlayerFrames.TABLE, playerFrames);
       db.insert(ItemPurchases.TABLE, itemPurchases);
+      db.insert(ItemSales.TABLE, itemSales);
+      db.insert(LevelUps.TABLE, levelUps);
+      db.insert(SpellCasts.TABLE, spellCasts);
       db.appendTableComment(Games.TABLE, TournamentPages.coverage(coverage));
     }
 
@@ -182,6 +196,10 @@ public final class Transformer {
               row.set(Items.TOTAL_COST, entry.getValue().path("gold").path("total").asInt());
               items.put(row.get(Items.ID), row);
             });
+        for (JsonNode spell : raw.ddragon(version, "en_US", "summoner.json").path("data")) {
+          summonerSpells.put(
+              Integer.parseInt(spell.path("key").asText()), spell.path("name").asText());
+        }
         for (JsonNode tree : raw.ddragon(version, "en_US", "runesReforged.json")) {
           runes.put(tree.path("id").asInt(), tree.path("name").asText());
           for (JsonNode slot : tree.path("slots")) {
@@ -346,9 +364,11 @@ public final class Transformer {
       }
       stages.checkAllUsed();
       log.info(
-          "Left out: {} monster kills no team got (killer team 300), {} purchases without a buyer",
+          "Left out: {} monster kills no team got (killer team 300), {} purchases without a buyer,"
+              + " {} sale undos without a sale",
           unclaimedMonsters,
-          purchasesWithoutBuyer);
+          purchasesWithoutBuyer,
+          unmatchedSaleUndos);
     }
 
     private void addGame(
@@ -413,6 +433,7 @@ public final class Transformer {
                 side == 1 ? blue : red,
                 side == 1 ? red : blue);
         playerStats.add(stats);
+        spellCasts.addAll(spellCastRows(id, participants.path(index), stats));
         int playerId = stats.get(PlayerGameStats.PLAYER_ID);
         String role = stats.get(PlayerGameStats.ROLE);
         byParticipantId.put(
@@ -454,11 +475,52 @@ public final class Transformer {
       if (rows.unmatchedUndos > 0) {
         warn("Game %s: %d purchase undos without a purchase".formatted(id, rows.unmatchedUndos));
       }
+      unmatchedSaleUndos += rows.unmatchedSaleUndos;
       unclaimedMonsters += rows.unclaimedMonsters;
       purchasesWithoutBuyer += rows.purchasesWithoutBuyer;
       gameEvents.addAll(rows.events);
       playerFrames.addAll(rows.frames);
       itemPurchases.addAll(rows.purchases);
+      itemSales.addAll(rows.sales);
+      levelUps.addAll(rows.levelUps);
+    }
+
+    /**
+     * Six rows per player: casts of Q, W, E and R, then of each summoner spell, named as Data
+     * Dragon names it. The names must be the scoreboard's summoner_spells.
+     */
+    private List<Row> spellCastRows(String gameId, JsonNode p, Row stats) {
+      Map<String, Integer> casts = new LinkedHashMap<>();
+      List<String> abilities = List.of("Q", "W", "E", "R");
+      for (int slot = 1; slot <= 4; slot++) {
+        casts.put(abilities.get(slot - 1), requiredInt(p, "spell" + slot + "Casts"));
+      }
+      for (int slot = 1; slot <= 2; slot++) {
+        int key = requiredInt(p, "spell" + slot + "Id");
+        String name = summonerSpells.get(key);
+        if (name == null) {
+          throw new IllegalStateException("Unknown summoner spell " + key);
+        }
+        casts.merge(name, requiredInt(p, "summoner" + slot + "Casts"), (a, b) -> a + b);
+      }
+      List<String> scoreboard = stats.get(PlayerGameStats.SUMMONER_SPELLS);
+      Set<String> riot = new TreeSet<>(casts.keySet());
+      riot.removeAll(abilities);
+      if (scoreboard != null && !riot.equals(new TreeSet<>(scoreboard))) {
+        throw new IllegalStateException(
+            "Riot gives summoner spells %s, the scoreboard %s".formatted(riot, scoreboard));
+      }
+      List<Row> rows = new ArrayList<>();
+      casts.forEach((spell, count) -> {
+        Row row = SpellCasts.TABLE.row();
+        row.set(SpellCasts.GAME_ID, gameId);
+        row.set(SpellCasts.PLAYER_ID, stats.get(PlayerGameStats.PLAYER_ID));
+        row.set(SpellCasts.TEAM_ID, stats.get(PlayerGameStats.TEAM_ID));
+        row.set(SpellCasts.SPELL, spell);
+        row.set(SpellCasts.CASTS, count);
+        rows.add(row);
+      });
+      return rows;
     }
 
     /**

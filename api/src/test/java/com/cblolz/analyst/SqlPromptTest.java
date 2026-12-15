@@ -70,7 +70,7 @@ class SqlPromptTest {
             .contains("- " + column.name() + " " + column.type() + ": " + column.comment());
       }
     }
-    assertThat(schema.tables()).hasSize(11);
+    assertThat(schema.tables()).hasSize(16);
   }
 
   @Test
@@ -84,7 +84,8 @@ class SqlPromptTest {
 
   @Test
   void explainsTheJsonAndTheRefusal() {
-    assertThat(prompt).contains("\"cannot_answer\"", "vendas de itens", "LTA South 2025", "unnest");
+    assertThat(prompt)
+        .contains("\"cannot_answer\"", "sentinelas por momento", "LTA South 2025", "unnest");
   }
 
   /**

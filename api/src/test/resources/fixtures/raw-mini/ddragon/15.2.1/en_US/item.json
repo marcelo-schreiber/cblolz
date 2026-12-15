@@ -1106,6 +1106,44 @@
    },
    "stats": {}
   },
+  "2010": {
+   "name": "Total Biscuit of Everlasting Will",
+   "description": "<mainText><stats></stats><br><br><active>Active - Consume:</active> Eat the biscuit to restore <healing>12% missing Health</healing> over 5 seconds. Consuming or selling a biscuit permanently grants <healing>30 maximum Health</healing>. </mainText>",
+   "colloq": ";",
+   "plaintext": "",
+   "stacks": 10,
+   "consumed": true,
+   "inStore": false,
+   "hideFromAll": true,
+   "image": {
+    "full": "2010.png",
+    "sprite": "item0.png",
+    "group": "item",
+    "x": 336,
+    "y": 240,
+    "w": 48,
+    "h": 48
+   },
+   "gold": {
+    "base": 50,
+    "purchasable": false,
+    "total": 50,
+    "sell": 5
+   },
+   "tags": [],
+   "maps": {
+    "11": true,
+    "12": true,
+    "21": true,
+    "22": false,
+    "30": true,
+    "33": false
+   },
+   "stats": {},
+   "effect": {
+    "Effect1Amount": "10"
+   }
+  },
   "2019": {
    "name": "Steel Sigil",
    "description": "<mainText><stats><attention>15</attention> Attack Damage<br><attention>30</attention> Armor</stats><br><br></mainText>",

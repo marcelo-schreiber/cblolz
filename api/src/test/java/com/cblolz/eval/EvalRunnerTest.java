@@ -14,9 +14,14 @@ import com.cblolz.eval.EvalReport.Rate;
 import com.cblolz.eval.EvalReport.Summary;
 import com.cblolz.eval.EvalTestSupport.FakeLlm;
 import com.cblolz.eval.Grader.Verdict;
+import com.cblolz.query.DatabaseSchema;
 import com.cblolz.query.QueryEngine;
+import com.cblolz.query.QueryFailedException;
+import com.cblolz.query.QueryProblem;
 import com.cblolz.query.QueryProperties;
+import com.cblolz.query.QueryResult;
 import com.cblolz.query.ReadOnlyDatabase;
+import com.cblolz.query.SqlExecutor;
 import com.cblolz.query.SqlValidator;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -27,6 +32,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -288,6 +294,51 @@ class EvalRunnerTest {
             () -> runner().run(items, List.of(contender("model-a", scripted(), budget)), 1, budget))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("reference_sql of broken failed");
+  }
+
+  @Test
+  void aReferenceOutOfMemoryGetsASecondTryOnAFreshWorker() {
+    List<EvalItem> items =
+        EvalDataset.parse(
+            """
+            - id: heavy
+              subset: dev
+              category: easy
+              question: Quantos jogos no split 1?
+              reference_sql: SELECT 2 AS n
+            """);
+    AtomicInteger calls = new AtomicInteger();
+    SqlExecutor flaky =
+        new SqlExecutor() {
+          @Override
+          public QueryResult run(String sql) {
+            if ("SELECT 2 AS n".equals(sql) && calls.getAndIncrement() == 0) {
+              throw new QueryFailedException(
+                  QueryFailedException.Kind.MEMORY,
+                  QueryProblem.of(QueryProblem.Code.WORKER_DIED),
+                  null);
+            }
+            return engine.run(sql);
+          }
+
+          @Override
+          public DatabaseSchema schema() {
+            return engine.schema();
+          }
+
+          @Override
+          public int maxRows() {
+            return engine.maxRows();
+          }
+        };
+    DailyBudget budget = budget("1");
+
+    EvalReport report =
+        new EvalRunner(flaky, Clock.systemUTC(), now::get)
+            .run(items, List.of(contender("model-a", scripted(), budget)), 1, budget);
+
+    assertThat(calls).hasValue(2);
+    assertThat(report.markdown()).contains("| heavy | dev | easy |  | 1/1 |");
   }
 
   @Test

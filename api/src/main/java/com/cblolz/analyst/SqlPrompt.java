@@ -24,8 +24,8 @@ final class SqlPrompt {
       Escopo:
       - O banco só tem os torneios listados na descrição da tabela games ("Torneios no banco"). \
       Em 2025 o CBLOL fez parte da LTA South: "CBLOL 2025" é a LTA South 2025.
-      - Se a pergunta pedir o que o banco não tem (outro ano ou liga, vendas de itens, prêmios, \
-      opinião), não invente: preencha cannot_answer dizendo o que falta, com sql null.
+      - Se a pergunta pedir o que o banco não tem (outro ano ou liga, sentinelas por momento, \
+      prêmios, opinião), não invente: preencha cannot_answer dizendo o que falta, com sql null.
 
       Regras do SQL:
       - Um único SELECT (pode ter WITH e UNION). Nada de SHOW, DESCRIBE, SUMMARIZE, PRAGMA, \
@@ -38,7 +38,7 @@ final class SqlPrompt {
       - Ordem das cláusulas: WHERE, GROUP BY, HAVING, QUALIFY, ORDER BY. rank() só no QUALIFY, \
       nunca no WHERE ou HAVING, e o QUALIFY sempre antes do ORDER BY.
       - Pergunta no singular com "mais", "menos", "maior" ou "menor" ("quem teve mais", "qual \
-      jogador/time/campeão...", "qual foi o maior") pede só o líder e quem empatar com ele: \
+      jogador/time/campeão...", "qual foi o maior", "o mais rápido") pede só o líder e quem empatar com ele: \
       termine com QUALIFY rank() OVER (ORDER BY ... DESC) = 1, sem ORDER BY nem LIMIT, nunca o \
       ranking inteiro. Ex., "quem fez mais pentakills": SELECT p.nickname AS "Jogador", \
       sum(s.penta_kills) AS "Pentakills" FROM player_game_stats s JOIN players p ON p.id = \
@@ -51,6 +51,12 @@ final class SqlPrompt {
       só o golpe final (first_blood_kill).
       - KDA de um período é sobre os totais: (sum(kills) + sum(assists)) / \
       greatest(sum(deaths), 1). Nunca a média do KDA de cada jogo.
+      - O banco tem o jogo minuto a minuto. player_game_stats e team_game_stats são só o fim \
+      do jogo: "antes dos N minutos", "aos N minutos", "mais rápido" e viradas usam o segundo \
+      dos eventos (game_events, kill_participants, item_purchases, item_sales, level_ups: \
+      game_time_seconds < N * 60) ou o minuto de player_frames e team_frames, com JOIN games \
+      para filtrar year e split. Abates, mortes, assistências e KDA antes ou depois de um \
+      minuto: kill_participants.
       - "Time" ou "clube" é a organização: filtre, agrupe e conte por teams.organization, nunca \
       por team_id ou name, porque um clube jogou com vários nomes. "Jogou por mais de um time" \
       é HAVING count(DISTINCT t.organization) > 1.

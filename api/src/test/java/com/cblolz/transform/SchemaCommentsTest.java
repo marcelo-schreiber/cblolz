@@ -20,6 +20,7 @@ class SchemaCommentsTest {
     Path db = dir.resolve("schema.duckdb");
     try (DuckDbWriter writer = new DuckDbWriter(db.toString())) {
       writer.runScript("/db/schema.sql");
+      writer.runScript("/db/derived.sql");
     }
 
     List<List<String>> uncommented =

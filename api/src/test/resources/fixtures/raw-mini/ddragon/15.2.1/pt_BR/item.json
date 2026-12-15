@@ -1106,6 +1106,44 @@
    },
    "stats": {}
   },
+  "2010": {
+   "name": "Biscoito Total da Determinação Eterna",
+   "description": "<mainText><stats></stats><br><br><active>Ativo – Consumir:</active> Coma o biscoito para restaurar <healing>12% da Vida perdida</healing> ao longo de 5s. Consumir ou vender um biscoito concede <healing>30 de Vida máxima</healing> permanentemente. </mainText>",
+   "colloq": ";",
+   "plaintext": "",
+   "stacks": 10,
+   "consumed": true,
+   "inStore": false,
+   "hideFromAll": true,
+   "image": {
+    "full": "2010.png",
+    "sprite": "item0.png",
+    "group": "item",
+    "x": 336,
+    "y": 240,
+    "w": 48,
+    "h": 48
+   },
+   "gold": {
+    "base": 50,
+    "purchasable": false,
+    "total": 50,
+    "sell": 5
+   },
+   "tags": [],
+   "maps": {
+    "11": true,
+    "12": true,
+    "21": true,
+    "22": false,
+    "30": true,
+    "33": false
+   },
+   "stats": {},
+   "effect": {
+    "Effect1Amount": "10"
+   }
+  },
   "2019": {
    "name": "Sigilo de Aço",
    "description": "<mainText><stats><attention>15</attention> de Dano de Ataque<br><attention>30</attention> de Armadura</stats><br><br></mainText>",

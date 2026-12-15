@@ -110,8 +110,8 @@ check "app without seccomp, as on Render" test "$(status "$APP" Seccomp)" = "0"
 check "worker under the cblolz-sandbox seccomp filter" test "$(status "$WORKER" Seccomp)" = "2"
 check "log says the worker runs with seccomp" sh -c \
   "docker logs $NAME 2>&1 | grep -q 'Query worker .* ready in .* seccomp true'"
-check "worker with a 256 MB RLIMIT_DATA" sh -c \
-  "docker exec -u 0 $NAME grep -E 'Max data size +268435456 +268435456' /proc/$WORKER/limits"
+check "worker with a 320 MB RLIMIT_DATA" sh -c \
+  "docker exec -u 0 $NAME grep -E 'Max data size +335544320 +335544320' /proc/$WORKER/limits"
 # A class archive (AppCDS) that does not match the JVM or the jars is silently ignored. The /proc of
 # the app and the worker is closed even to the container's root (non-dumpable, no CAP_SYS_PTRACE):
 # each one reads its own /proc/self/maps and logs what it mapped (so it can be checked on Render too).
