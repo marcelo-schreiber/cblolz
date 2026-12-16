@@ -15,7 +15,7 @@ An LLM turns the question into SQL; the app validates it and runs it on a read-o
 - Qual a taxa de vitória de quem tinha 5 mil de ouro de vantagem aos 15 minutos em 2026?
 - Quem mais morreu antes dos 10 minutos em 2024?
 
-**Data today:** 1,269 games: CBLOL 2022–2024, LTA South 2025 (that year's CBLOL), CBLOL 2026 (Cup, splits and playoffs) and the promotion series for 2026 and 2027. **Next:** every CBLOL from 2016 on, plus titles, standings and awards ([roadmap](CLAUDE.md#roadmap)).
+**Data today:** 1,269 games: CBLOL 2022–2024, LTA South 2025 (that year's CBLOL), CBLOL 2026 (Cup, splits and playoffs) and the promotion series for 2026 and 2027, with titles and final placings, individual awards (some tournaments only) and each player's team history. **Next:** every CBLOL from 2016 on ([roadmap](CLAUDE.md#roadmap)).
 
 | Per game | What's stored |
 | --- | --- |
