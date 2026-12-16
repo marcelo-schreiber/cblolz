@@ -93,7 +93,23 @@ final class IngestQueries {
                     "PJ.GameId, PJ.MatchId, PJ.OverviewPage, PJ.N_GameInMatch=NGameInMatch,"
                         + " PJ.StatsPage, PJ.TimelinePage, PJ.RiotPlatformGameId")
                 .withWhere(in("PJ.OverviewPage", overviewPages))
-                .withOrderBy("PJ.GameId")));
+                .withOrderBy("PJ.GameId")),
+        // Final placings: the titles. A tournament page holds its final standings, ties as "5-6".
+        new NamedQuery(
+            "tournament_results",
+            CargoQuery.from(
+                    "TournamentResults=TR",
+                    "TR.OverviewPage, TR.Team, TR.Place, TR.Place_Number=PlaceNumber,"
+                        + " TR.Qualified")
+                .withWhere(in("TR.OverviewPage", overviewPages))
+                .withOrderBy("TR.OverviewPage, TR.Place_Number, TR.Team")),
+        new NamedQuery(
+            "awards",
+            CargoQuery.from(
+                    "IndividualAchievements=IA",
+                    "IA.OverviewPage, IA.Player, IA.Team, IA.AchievementType, IA.Display")
+                .withWhere(in("IA.OverviewPage", overviewPages))
+                .withOrderBy("IA.OverviewPage, IA.Display, IA.Player")));
   }
 
   /** Team infoboxes; scoreboard team names are team page names. */
@@ -140,10 +156,26 @@ final class IngestQueries {
         CargoQuery.from(
                 "PlayerRedirects=PR, Players=P",
                 "PR.AllName, P.OverviewPage, P.ID, P.Name, P.NativeName, P.Country,"
-                    + " P.NationalityPrimary, P.Birthdate, P.Role, P.Team, P.Residency")
+                    + " P.NationalityPrimary, P.Birthdate, P.Role, P.Team, P.Residency,"
+                    + " P.IsRetired")
             .withJoinOn("PR.OverviewPage=P.OverviewPage")
             .withWhere(in("PR.AllName", playerLinks))
             .withOrderBy("PR.AllName, P.OverviewPage"));
+  }
+
+  /**
+   * Every stint of these players at any team, back to before the games in the data. Tenures names a
+   * player as they were called at the time, so it joins through PlayerRedirects.
+   */
+  static NamedQuery tenures(Collection<String> playerPages) {
+    return new NamedQuery(
+        "tenures",
+        CargoQuery.from(
+                "PlayerRedirects=PR, Tenures=T",
+                "PR.OverviewPage=Page, T.Team, T.DateJoin, T.DateLeave")
+            .withJoinOn("PR.AllName=T.Player")
+            .withWhere(in("PR.OverviewPage", playerPages) + " AND T.Team IS NOT NULL")
+            .withOrderBy("PR.OverviewPage, T.DateJoin, T.Team"));
   }
 
   static String in(String column, Collection<String> values) {
