@@ -71,6 +71,9 @@ class CzApp extends LitElement {
     elapsed: { state: true },
     menu: { state: true },
     announce: { state: true },
+    emptyAsk: { state: true },
+    verdict: { state: true },
+    sent: { state: true },
   };
   declare view: View;
   declare status: ServerStatus;
@@ -83,6 +86,13 @@ class CzApp extends LitElement {
   declare announce: string;
   /** Set when a new answer arrives: focus moves to its heading after rendering. */
   private focusAnswer = false;
+  /** Set when a question starts or fails: focus moves to the loading or error heading. */
+  private focusView = false;
+  /** "Escreva uma pergunta." under the box after an empty submit (never asks on its own). */
+  declare emptyAsk: boolean;
+  /** Right/wrong feedback on the current answer: none yet, or the verdict picked. */
+  declare verdict: 'right' | 'wrong' | null;
+  declare sent: boolean;
   private demo: DemoState | null = initialDemoState();
   private abort: AbortController | null = null;
   private timers: number[] = [];
@@ -389,6 +399,7 @@ class CzApp extends LitElement {
       display: grid;
       gap: 22px;
       grid-template-columns: 1fr;
+      align-items: start;
     }
     @media (min-width: 1100px) {
       .home {
@@ -429,9 +440,45 @@ class CzApp extends LitElement {
       font: 600 20px/1.35 var(--ui);
     }
     textarea:focus {
-      outline: none;
+      outline: 2px solid var(--hex);
+      outline-offset: 2px;
       border-color: var(--hex);
       box-shadow: 0 0 14px var(--hex-glow);
+    }
+    .field-err {
+      margin: -6px 0 0;
+      min-height: 0;
+      font: 700 14px var(--ui);
+      color: var(--warn);
+    }
+    .field-err:empty {
+      display: none;
+    }
+    .fb {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin: 18px 0 0;
+      padding-top: 14px;
+      border-top: 1px solid var(--line-2);
+      color: var(--ink-2);
+      font: 600 15px var(--ui);
+    }
+    .fb .ghost[aria-pressed='true'] {
+      border-color: var(--hex);
+      color: var(--gold-1);
+    }
+    .fb-form {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      width: 100%;
+    }
+    .fb-form textarea {
+      flex: 1 1 240px;
+      min-height: 0;
+      font-size: 15px;
     }
     textarea.compact {
       min-height: 46px;
@@ -454,7 +501,7 @@ class CzApp extends LitElement {
     }
     .missions {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      grid-template-columns: 1fr;
       gap: 12px;
       margin-top: 24px;
       padding: 0;
@@ -470,6 +517,11 @@ class CzApp extends LitElement {
       border: 1px solid var(--line-2);
       height: 100%;
       box-sizing: border-box;
+    }
+    @media (min-width: 600px) {
+      .missions {
+        grid-template-columns: 1fr 1fr;
+      }
     }
     .mission:hover {
       border-color: var(--gold-3);
@@ -533,9 +585,19 @@ class CzApp extends LitElement {
       gap: 18px;
       grid-template-columns: 1fr;
     }
+    /* The result comes first in the DOM (and the tab order); on wide screens the other
+       questions sit in the left column. */
     @media (min-width: 1100px) {
       .answer {
         grid-template-columns: 340px minmax(0, 1fr);
+      }
+      .result {
+        grid-column: 2;
+        grid-row: 1 / span 3;
+      }
+      .history-nav {
+        grid-column: 1;
+        grid-row: 1;
       }
     }
     .history {
@@ -570,11 +632,6 @@ class CzApp extends LitElement {
       justify-content: center;
     }
     /* Phones and tablets: the answer first, other questions after it as a plain list. */
-    @media (max-width: 1099px) {
-      .history-nav {
-        order: 1;
-      }
-    }
     .hist-t {
       font-size: 12px;
     }
@@ -787,6 +844,9 @@ class CzApp extends LitElement {
     this.elapsed = 0;
     this.menu = false;
     this.announce = '';
+    this.emptyAsk = false;
+    this.verdict = null;
+    this.sent = false;
     this.view = this.fromUrl();
     window.addEventListener('popstate', () => (this.view = this.fromUrl()));
     document.addEventListener('keydown', (e) => this.onKey(e));
@@ -803,7 +863,6 @@ class CzApp extends LitElement {
     if (p.get('view') === 'replay') return { kind: 'replay', m: Number(p.get('m') ?? 24) };
     const fx = answerById(p.get('a'));
     if (fx) {
-      this.question = fx.question;
       this.tab = p.get('tab') === 'data' ? 'data' : 'chart';
       return { kind: 'answer', fx };
     }
@@ -812,9 +871,22 @@ class CzApp extends LitElement {
 
   private go(url: string, e?: Event): void {
     e?.preventDefault();
+    // Leaving the queue cancels the question: it must not pop up later on another page.
+    this.abort?.abort();
+    this.timers.forEach((t) => window.clearInterval(t));
     history.pushState(null, '', url);
     this.view = this.fromUrl();
+    this.resetFeedback();
+    if (this.view.kind === 'answer') {
+      this.focusAnswer = true;
+      this.announce = `Resposta: ${this.view.fx.response.answer}`;
+    }
     window.scrollTo({ top: 0 });
+  }
+
+  private resetFeedback(): void {
+    this.verdict = null;
+    this.sent = false;
   }
 
   private onKey(e: KeyboardEvent): void {
@@ -856,17 +928,24 @@ class CzApp extends LitElement {
     const start = performance.now();
     this.timers = [window.setInterval(() => (this.elapsed = Math.floor((performance.now() - start) / 1000)), 1000)];
     this.view = { kind: 'loading', q, asleep };
+    this.focusView = true;
+    this.announce = asleep ? 'Acordando o servidor. Pode levar até 2 minutos.' : 'Procurando a resposta.';
     try {
       const out = await ask(q, this.demo, fx ? 900 : 1600, this.abort.signal);
       if (asleep) this.status = 'ready';
       this.timers.forEach((t) => window.clearInterval(t));
-      if (out.kind === 'error') this.view = this.errorView(out.error);
-      else {
+      if (out.kind === 'error') {
+        this.view = this.errorView(out.error);
+        this.focusView = true;
+        this.announce = '';
+      } else {
         if (answers.includes(out.fixture)) history.pushState(null, '', `?a=${out.fixture.id}`);
         this.tab = 'chart';
         this.view = { kind: 'answer', fx: out.fixture };
         this.focusAnswer = true;
         this.announce = `Resposta: ${out.fixture.response.answer}`;
+        this.question = '';
+        this.resetFeedback();
       }
     } catch {
       /* aborted */
@@ -875,9 +954,11 @@ class CzApp extends LitElement {
 
   private onSubmit = (e: Event) => {
     e.preventDefault();
-    // An empty box asks the example shown as placeholder.
-    const q = this.question.trim() || placeholder;
-    void this.submit(q);
+    // An empty box never asks anything (each question spends budget): it says what to do.
+    const q = this.question.trim();
+    this.emptyAsk = q === '';
+    if (q) void this.submit(q);
+    else this.renderRoot.querySelector<HTMLElement>('textarea')?.focus();
   };
 
   private onAreaKey = (e: KeyboardEvent) => {
@@ -918,12 +999,28 @@ class CzApp extends LitElement {
       this.focusAnswer = false;
       this.renderRoot.querySelector<HTMLElement>('#answer-title')?.focus();
     }
+    if (this.focusView) {
+      this.focusView = false;
+      this.renderRoot.querySelector<HTMLElement>('#view-title')?.focus();
+    }
   }
 
   private askForm(compact = false) {
     return html`<form @submit=${this.onSubmit} novalidate>
       <label class="sr" for="q">Pergunta</label>
-      <textarea id="q" class=${compact ? 'compact' : ''} rows=${compact ? 2 : 3} maxlength="500" placeholder=${placeholder} .value=${this.question} @input=${(e: Event) => (this.question = (e.target as HTMLTextAreaElement).value)} @keydown=${this.onAreaKey}></textarea>
+      <textarea
+        id="q"
+        class=${compact ? 'compact' : ''}
+        rows=${compact ? 2 : 3}
+        maxlength="500"
+        placeholder=${placeholder}
+        aria-invalid=${this.emptyAsk ? 'true' : 'false'}
+        aria-describedby="q-err"
+        .value=${this.question}
+        @input=${(e: Event) => ((this.question = (e.target as HTMLTextAreaElement).value), (this.emptyAsk = false))}
+        @keydown=${this.onAreaKey}
+      ></textarea>
+      <p class="field-err" id="q-err" role="alert">${this.emptyAsk ? 'Escreva uma pergunta.' : ''}</p>
       <div class="row">
         <span class="count">${this.question.length}/500</span>
         <button class="btn-hex" type="submit" ?disabled=${this.cooldown > 0}>${this.cooldown > 0 ? `Aguarde ${countdown(this.cooldown)}` : 'Perguntar'}</button>
@@ -943,7 +1040,7 @@ class CzApp extends LitElement {
             return html`<li>
               <a class="mission" href="?a=${ex.id}" @click=${(e: Event) => (e.preventDefault(), void this.submit(fx.question, fx))}>
                 <span class="g">${chartIcon(fx.chartHint?.type)}</span>
-                <b>${ex.short}</b>
+                <b>${fx.question}</b>
                 <small>${TYPE[fx.chartHint?.type ?? ''] ?? 'Texto'}</small>
               </a>
             </li>`;
@@ -971,9 +1068,7 @@ class CzApp extends LitElement {
     // With a chart, the tiles keep to the top 5; the rest is one tap away in Dados.
     const tiles = rc ? r.items.slice(0, 5) : r.items;
     const more = r.items.length - tiles.length;
-    return html`<div class="answer">
-      <h1 class="sr">Respostas</h1>
-      <nav class="history-nav" aria-labelledby="hist-t">
+    const history = html`<nav class="history-nav" aria-labelledby="hist-t">
       <h2 class="label hist-t" id="hist-t">Outras perguntas</h2>
       <ol class="history">
         ${answers.map(
@@ -984,7 +1079,9 @@ class CzApp extends LitElement {
           </li>`,
         )}
       </ol>
-      </nav>
+    </nav>`;
+    return html`<div class="answer">
+      <h1 class="sr">Respostas</h1>
       <section class="frame result" aria-labelledby="answer-title">
         <h2 class="label" id="answer-title" tabindex="-1">Resposta</h2>
         <p class="q"><span class="sr">Pergunta: </span>${fx.question}</p>
@@ -1010,20 +1107,43 @@ class CzApp extends LitElement {
               : html`<p class="nochart">Nenhuma linha: a consulta rodou, mas nada bateu.</p>`}
           ${!rc && r.data.rows.length ? html`<p class="count">Sem gráfico: a resposta cabe numa frase.</p>` : nothing}
         </div>
+        ${this.feedback()}
         <h2 class="label next-t">Nova pergunta</h2>
         ${this.askForm(true)}
       </section>
+      ${history}
     </div>`;
   }
+
+  /** Same flow as the real site: "Certa" sends at once; "Errada" opens an optional comment. */
+  private feedback() {
+    if (this.sent) return html`<p class="fb" role="status">Obrigado.</p>`;
+    return html`<div class="fb" role="group" aria-labelledby="fb-t">
+      <span class="fb-t" id="fb-t">A resposta está certa?</span>
+      <button class="ghost" aria-pressed=${String(this.verdict === 'right')} @click=${() => ((this.verdict = 'right'), (this.sent = true))}>Certa</button>
+      <button class="ghost" aria-pressed=${String(this.verdict === 'wrong')} aria-expanded=${String(this.verdict === 'wrong')} aria-controls="fb-form" @click=${this.openWrong}>Errada</button>
+      ${this.verdict === 'wrong'
+        ? html`<form class="fb-form" id="fb-form" @submit=${(e: Event) => (e.preventDefault(), (this.sent = true))}>
+            <textarea rows="2" maxlength="1000" placeholder="O que está errado? (opcional)" aria-label="O que está errado"></textarea>
+            <button class="ghost" type="submit">Enviar</button>
+          </form>`
+        : nothing}
+    </div>`;
+  }
+
+  private openWrong = () => {
+    this.verdict = 'wrong';
+    void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>('.fb-form textarea')?.focus());
+  };
 
   private loading(q: string, asleep: boolean) {
     const mm = `${Math.floor(this.elapsed / 60)}:${String(this.elapsed % 60).padStart(2, '0')}`;
     return html`<section class="frame queue">
       <h1 class="sr">Na fila</h1>
       <div class="ring" aria-hidden="true"></div>
-      <h2 role="status">${asleep ? 'Acordando o servidor' : 'Procurando a resposta'}</h2>
+      <h2 id="view-title" tabindex="-1">${asleep ? 'Acordando o servidor' : 'Procurando a resposta'}</h2>
       <div class="timer" aria-hidden="true">${mm}</div>
-      <p>${asleep ? 'Tempo estimado 0:40 (até 2:00). O servidor gratuito dorme quando ninguém usa.' : `“${q}”`}</p>
+      <p>${asleep ? 'Tempo estimado 0:40 (até 2:00). O servidor gratuito dorme quando ninguém usa.' : html`“${q}”<br />Costuma levar uns 10 s.`}</p>
       <button class="ghost" @click=${() => (this.abort?.abort(), this.go('?'))}>Sair da fila</button>
     </section>`;
   }
@@ -1033,7 +1153,7 @@ class CzApp extends LitElement {
     return html`<section class="frame queue err ${waits ? 'rate' : ''}">
       <h1 class="sr">Aviso</h1>
       <div role="alert">
-        <h2>${ERROR_TITLE[err.error] ?? 'Algo deu errado'}</h2>
+        <h2 id="view-title" tabindex="-1">${ERROR_TITLE[err.error] ?? 'Algo deu errado'}</h2>
         <p>${err.message}</p>
       </div>
       ${waits

@@ -5,9 +5,14 @@ import uPlot from 'uplot';
 import uplotCss from 'uplot/dist/uPlot.min.css?inline';
 import { asNumber, asText, type ResolvedChart } from './core/chart';
 import type { Cell } from './core/types';
-import { columnLabel, compact, num } from './core/format';
+import { clock, columnLabel, compact, num, roleNames } from './core/format';
 import { DRAGON_PT, SERIES } from './colors';
 import { PixiRift } from './rift';
+
+/** Columns holding seconds of game time are read as m:ss ("14:24", not "864"). */
+const SECONDS = /segundo|second/i;
+/** Whole steps only: no "2.5" minutes on an axis. */
+const WHOLE = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000];
 
 const TYPE_PT: Record<string, string> = { bar: 'barras', line: 'linha', scatter: 'dispersão', pie: 'rosca', map: 'mapa' };
 
@@ -230,7 +235,8 @@ export class CzChart extends LitElement {
     const c = this.chart!;
     const val = (i: number): string => {
       const v = row[i]!;
-      return typeof v === 'number' ? num(v) : asText(v);
+      if (typeof v === 'number') return SECONDS.test(c.columns[i]!) ? clock(v) : num(v);
+      return roleNames[asText(v)] ?? asText(v);
     };
     if (c.type === 'map') {
       return c.columns
@@ -412,7 +418,10 @@ export class CzChart extends LitElement {
       return {
         ...base,
         scales: { x: { time: false } },
-        axes: [{ ...AXIS, label: columnLabel(c.columns[c.x]!), labelFont: '600 13px Rajdhani' }, { ...AXIS, values: (_u, s) => s.map((v) => compact(v)) }],
+        axes: [
+          { ...AXIS, label: columnLabel(c.columns[c.x]!), labelFont: '600 13px Rajdhani', incrs: WHOLE, values: (_u, s) => s.map((v) => num(v)) },
+          { ...AXIS, values: (_u, s) => s.map((v) => compact(v)) },
+        ],
         series: [{}, ...c.y.map((i, k) => ({ label: columnLabel(c.columns[i]!), stroke: SERIES[k], width: 2.5, fill: k === 0 ? '#0ac8b922' : undefined, points: { show: false } }))],
       };
     }
@@ -424,7 +433,7 @@ export class CzChart extends LitElement {
         { ...AXIS, label: columnLabel(c.columns[c.x]!), labelFont: '600 13px Rajdhani', values: (_u, s) => s.map((v) => compact(v)) },
         { ...AXIS, label: columnLabel(c.columns[yi]!), labelFont: '600 13px Rajdhani', values: (_u, s) => s.map((v) => compact(v)), size: 60 },
       ],
-      series: [{ label: columnLabel(c.columns[c.x]!) }, ...groups.map((g, k) => ({ label: g, stroke: SERIES[k % SERIES.length], fill: SERIES[k % SERIES.length], paths: () => null, points: { show: true, size: 8, fill: SERIES[k % SERIES.length], stroke: '#010a13' } }))],
+      series: [{ label: columnLabel(c.columns[c.x]!) }, ...groups.map((g, k) => ({ label: roleNames[g] ?? g, stroke: SERIES[k % SERIES.length], fill: SERIES[k % SERIES.length], paths: () => null, points: { show: true, size: 8, fill: SERIES[k % SERIES.length], stroke: '#010a13' } }))],
     };
   }
 
