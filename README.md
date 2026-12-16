@@ -76,7 +76,7 @@ flowchart LR
 
 ## By the numbers
 
-**Accuracy today:** 93.5% with the default model (46 questions × 2 runs: 92.5% on the `test` split, 94.2% on `dev`, which the prompt is tuned on), about US$ 0.0002 per question.
+**Accuracy today:** 88% with the default model (34 questions × 2 runs: 79% on the `test` split, 95% on `dev`, which the prompt is tuned on), about US$ 0.0001 per question.
 
 **Model choice** (an earlier comparison: 25 questions × 2 runs on the 2025 data alone, thinking off):
 
@@ -111,7 +111,7 @@ Needs Java 25 and Node 26 (`mise install` in `api/` and `web/`) and pnpm (`mise 
 
 ```bash
 # 1. API (from api/)
-scripts/fetch-data.sh data-cblol-v2           # raw match data from the Release
+scripts/fetch-data.sh data-cblol-v3           # raw match data from the Release
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=transform   # build the database (~20 s)
 echo 'LLM_API_KEY=your-key' > .env
 ./mvnw spring-boot:run                         # http://localhost:8080
