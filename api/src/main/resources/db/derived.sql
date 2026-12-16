@@ -33,7 +33,7 @@ SELECT * FROM (
   FROM game_events WHERE event_type = 'kill'
 )
 ORDER BY game_id, game_time_seconds, involvement, player_id;
-COMMENT ON TABLE kill_participants IS 'Cada abate de game_events uma vez para cada envolvido: quem matou, quem morreu e quem deu assistência. Para abates, mortes, assistências e KDA num período do jogo, ex.: antes dos 15 minutos é game_time_seconds < 900.';
+COMMENT ON TABLE kill_participants IS 'Cada abate de game_events uma vez para cada envolvido: quem matou, quem morreu e quem deu assistência. Para abates, mortes, assistências e KDA num período do jogo, ex.: antes dos 15 minutos é game_time_seconds < 900. First blood de cada jogador: player_game_stats.first_blood_kill e first_blood_assist.';
 COMMENT ON COLUMN kill_participants.game_id IS 'games.id.';
 COMMENT ON COLUMN kill_participants.game_time_seconds IS 'Segundo de jogo do abate.';
 COMMENT ON COLUMN kill_participants.player_id IS 'players.id do envolvido.';

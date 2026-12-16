@@ -93,7 +93,7 @@ COMMENT ON COLUMN games.game_in_series IS 'Número do jogo na série.';
 COMMENT ON COLUMN games.best_of IS 'Melhor de 1, 3 ou 5.';
 COMMENT ON COLUMN games.league IS '''CBLOL'' ou ''LTA South'' (LTA Sul): a mesma liga brasileira (em 2025 o CBLOL fez parte da LTA). Sem ano, ou em vários anos, não filtre league.';
 COMMENT ON COLUMN games.tournament IS 'Ex.: ''CBLOL 2024 Split 2 Playoffs'', ''LTA South 2025 Split 3'', ''CBLOL Cup 2026''.';
-COMMENT ON COLUMN games.year IS 'Ano da temporada. A promoção é jogada no fim do ano anterior (a de 2027 foi em 2026). Ano do calendário: year(start_time_utc).';
+COMMENT ON COLUMN games.year IS 'Ano da temporada, nem sempre o ano em que foi jogado: a promoção para 2027 foi jogada em 2026 e tem year = 2027. Ano do calendário: year(start_time_utc).';
 COMMENT ON COLUMN games.competition IS '''split'' (com os playoffs dele), ''cup'' (Copa CBLOL 2026) ou ''promotion'' (promoção, vale vaga). Um ano inclui todas.';
 COMMENT ON COLUMN games.split IS '1, 2 ou 3 (só em 2025), com os playoffs dele. NULL na Copa e na promoção.';
 COMMENT ON COLUMN games.playoffs IS 'true no mata-mata (inclusive play-in e chave final da Copa), false na fase regular, nos desempates e na promoção. LTA South 2025 Split 1 não teve playoffs.';
@@ -433,7 +433,7 @@ CREATE TABLE tournament_results (
 );
 COMMENT ON TABLE tournament_results IS 'Classificação final de cada torneio, uma linha por time: campeões, títulos, vices e colocações. Título é do clube: junte teams e conte por organization.';
 COMMENT ON COLUMN tournament_results.tournament IS 'Como games.tournament.';
-COMMENT ON COLUMN tournament_results.year IS 'Como games.year.';
+COMMENT ON COLUMN tournament_results.year IS 'Ano da temporada, nem sempre o ano em que foi jogado: a promoção para 2027 foi jogada em 2026 e tem year = 2027.';
 COMMENT ON COLUMN tournament_results.competition IS 'Como games.competition.';
 COMMENT ON COLUMN tournament_results.split IS 'Como games.split.';
 COMMENT ON COLUMN tournament_results.phase IS '''playoffs'' (termina em mata-mata), ''regular_season'' (só fase de pontos: o 1º não é campeão) ou ''promotion''.';
@@ -455,7 +455,7 @@ CREATE TABLE awards (
 );
 COMMENT ON TABLE awards IS 'Prêmios individuais, uma linha por premiado. Muitos torneios não têm.';
 COMMENT ON COLUMN awards.tournament IS 'Como games.tournament.';
-COMMENT ON COLUMN awards.year IS 'Como games.year.';
+COMMENT ON COLUMN awards.year IS 'Ano da temporada, nem sempre o ano em que foi jogado: a promoção para 2027 foi jogada em 2026 e tem year = 2027.';
 COMMENT ON COLUMN awards.competition IS 'Como games.competition.';
 COMMENT ON COLUMN awards.split IS 'Como games.split.';
 COMMENT ON COLUMN awards.award IS '''Most Valuable Player'' (MVP), ''Finals MVP'' (MVP da final), ''All Pro Team'' (seleção), ''Rookie of the Year'' ou ''Outstanding Rookie'' (revelação), ''Most Fearless Player'' ou ''Coaching Staff'' (comissão técnica).';

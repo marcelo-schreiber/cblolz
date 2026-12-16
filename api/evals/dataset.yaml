@@ -596,7 +596,7 @@
     with games in the database) instead of clubs.
 
 - id: promoted-for-2027
-  subset: test
+  subset: dev
   category: trap
   question: Qual time ficou com a vaga na promoção para 2027?
   reference_sql: |
@@ -606,7 +606,9 @@
     WHERE r.qualified AND r.year = 2027
   order_matters: false
   verified: false
-  notes: The promotion for 2027 was played in 2026.
+  notes: >
+    The promotion for 2027 was played in 2026. Moved to dev on 2026-12-16 (user request): the model
+    filtered year = 2026, so every year COMMENT now says it is the tournament name's year.
 
 - id: mvp-split-2-2026
   subset: test
