@@ -1,21 +1,59 @@
 // Spectator mode: PixiJS map in the middle, rosters on the sides, kill feed beside the map and a
 // uPlot gold timeline at the bottom that doubles as the scrubber.
 import { LitElement, css, html, nothing, unsafeCSS } from 'lit';
+import { repeat } from 'lit/directives/repeat.js';
+import { DRAGON } from './colors';
 import uPlot from 'uplot';
 import uplotCss from 'uplot/dist/uPlot.min.css?inline';
 import { bluePlayers, blueTeamId, championImage, game, itemImage, itemName, playerByNick, redPlayers, sideOfTeam } from './core/fixtures';
 import { clock, dragonNames, eventLabel, num, roleNames, signedK } from './core/format';
 import { duration, goldDiff, goldDiffAt, itemsAt, kdaAt, killsUntil, markerEvents, playersAt, tallyAt } from './core/replay';
-import type { Player } from './core/types';
+import type { GameEvent, Player } from './core/types';
 import { PixiRift } from './rift';
 
-/** Gold chart height: small enough that the whole replay fits a 900 px tall screen. */
-const GOLD_HEIGHT = 130;
+/** Gold chart height: room for a labelled scale and two marker lanes per side, and the whole
+    replay still fits a 1440x900 screen. */
+const GOLD_HEIGHT = 160;
 
-const DRAGON: Record<string, string> = { Mountain: '#c08a4a', Cloud: '#b9d8f0', Infernal: '#ff6a2f', Ocean: '#2fb5ff', Hextech: '#4fe0d0', Chemtech: '#8ad13b', Elder: '#c9b6ff' };
+/** One glyph and color per objective, the same in the chart, the legend and the event list. */
+const MARK: Record<string, { glyph: string; color: string; name: string }> = {
+  dragon: { glyph: '◆', color: '#c8aa6e', name: 'dragão' },
+  void_grub: { glyph: '●', color: '#9d8cff', name: 'larva' },
+  rift_herald: { glyph: '⬢', color: '#4fe0d0', name: 'arauto' },
+  baron: { glyph: '■', color: '#b48cff', name: 'barão' },
+  atakhan: { glyph: '★', color: '#ff8a3d', name: 'atakhan' },
+  tower: { glyph: '▲', color: '#c8aa6e', name: 'torre' },
+  inhibitor: { glyph: '✦', color: '#f0e6d2', name: 'inibidor' },
+  kill: { glyph: '✕', color: '#f0e6d2', name: 'abate' },
+};
+
+function markColor(e: GameEvent): string {
+  if (e.event_type === 'dragon') return DRAGON[e.subtype ?? ''] ?? MARK.dragon!.color;
+  if (e.event_type === 'kill') return e.team_id === blueTeamId ? '#3aa0ff' : '#ff4655';
+  return MARK[e.event_type]?.color ?? '#c8aa6e';
+}
+
+function plural(n: number, one: string, many: string): string {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+/** A gold-axis step that gives two or three labelled lines per side (500, 1k, 2k, 5k, 10k...). */
+function goldStep(max: number): number {
+  const steps = [500, 1000, 2000, 2500, 5000, 10000, 20000];
+  return steps.find((s) => max / s <= 3) ?? 20000;
+}
+
+/** One event in words, for the readout and the event list. */
+function describe(e: GameEvent): string {
+  const team = e.team_id === blueTeamId ? game.blue_team : game.red_team;
+  if (e.event_type === 'kill') return `${team}: ${e.killer ?? 'execução'} abateu ${e.victim ?? ''}`.trim();
+  return `${team}: ${eventLabel(e.event_type, e.subtype, e.lane)}`;
+}
 
 export class CzReplay extends LitElement {
-  static override properties = { t: { type: Number }, playing: { state: true }, speed: { state: true } };
+  static override properties = { t: { type: Number }, playing: { state: true }, speed: { state: true }, nearEvent: { state: true } };
+  /** The marker under the pointer on the gold chart (hover or tap), shown in words below it. */
+  declare nearEvent: GameEvent | null;
   declare t: number;
   declare playing: boolean;
   declare speed: number;
@@ -36,11 +74,75 @@ export class CzReplay extends LitElement {
       }
       /* Desktop: the replay fills the screen below the top bar, so map, rosters, feed and
          timeline are all visible at once (1440x900 and up). */
-      @media (min-width: 1100px) and (min-height: 700px) {
+      @media (min-width: 1100px) and (min-height: 760px) {
         :host {
           grid-template-rows: auto minmax(0, 1fr) auto;
           height: calc(100dvh - 92px);
         }
+        /* Short screens never push the timeline over the rosters: they scroll inside. */
+        .roster {
+          min-height: 0;
+          overflow: auto;
+        }
+      }
+      .sr {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+      /* Under 1100 px: map, then controls, then feed, then rosters; play stays reachable. */
+      /* :host raises specificity over the base rules declared further down. */
+      @media (max-width: 1099px) {
+        :host .arena {
+          display: contents;
+        }
+        :host .stage {
+          order: 1;
+        }
+        :host .timeline {
+          order: 2;
+        }
+        :host .roster {
+          order: 3;
+        }
+        :host .bar {
+          position: sticky;
+          bottom: 64px;
+          z-index: 2;
+          background: var(--panel-solid);
+          padding: 6px 0;
+        }
+      }
+      @media (min-width: 761px) and (max-width: 1099px) {
+        :host .bar {
+          bottom: 0;
+        }
+      }
+      .mini {
+        display: none;
+        grid-column: 1 / -1;
+        margin: 0;
+        padding: 6px 10px;
+        font: 600 13px/1.3 var(--ui);
+        color: var(--ink-2);
+        border-top: 1px solid var(--gold-5);
+        justify-content: space-between;
+        gap: 8px;
+      }
+      @media (max-width: 1099px) {
+        .mini {
+          display: flex;
+        }
+      }
+      .mini .b {
+        color: var(--blue);
+      }
+      .mini .r {
+        color: var(--red);
+        text-align: right;
       }
       /* Score bar in team colors: each half is tinted and underlined with its side's color. */
       .hud-top {
@@ -138,9 +240,6 @@ export class CzReplay extends LitElement {
         }
       }
       @media (max-width: 1099px) {
-        .stage {
-          order: -1;
-        }
         .roster {
           display: grid;
           grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
@@ -261,7 +360,7 @@ export class CzReplay extends LitElement {
       }
       @media (min-width: 1100px) {
         .stage {
-          grid-template-columns: minmax(0, auto) 210px;
+          grid-template-columns: minmax(0, auto) 250px;
           grid-template-rows: minmax(0, 1fr);
           justify-content: center;
           justify-items: stretch;
@@ -295,7 +394,7 @@ export class CzReplay extends LitElement {
         overflow: hidden;
       }
       .feed-title {
-        font: 700 12px/1 var(--ui);
+        font: 700 12px/1.2 var(--ui);
         letter-spacing: 0.16em;
         text-transform: uppercase;
         color: var(--gold-2);
@@ -309,18 +408,41 @@ export class CzReplay extends LitElement {
       }
       .feed li {
         display: flex;
+      }
+      .feed li > button {
+        flex: 1;
+        display: flex;
         align-items: center;
         flex-wrap: wrap;
         gap: 4px 6px;
-        padding: 4px 8px;
-        font: 600 13px/1 var(--ui);
+        padding: 5px 8px;
+        min-height: 32px;
+        text-align: left;
+        text-transform: none;
+        letter-spacing: 0;
+        font: 600 13px/1.1 var(--ui);
+        color: var(--ink);
         background: #010a13dd;
         border: 1px solid var(--line-2);
         border-right: 3px solid var(--blue);
         animation: in 0.3s ease-out;
       }
-      .feed li.red {
+      .feed li.red > button {
         border-right-color: var(--red);
+      }
+      .feed li > button:hover {
+        border-color: var(--gold-3);
+        box-shadow: none;
+      }
+      .feed .tag {
+        font-size: 11px;
+        font-weight: 700;
+        padding: 1px 4px;
+        color: var(--void);
+        background: var(--blue);
+      }
+      .feed li.red .tag {
+        background: var(--red);
       }
       .feed img {
         width: 22px;
@@ -378,6 +500,7 @@ export class CzReplay extends LitElement {
         color: var(--hex);
       }
       .play {
+        white-space: nowrap;
         min-width: 7em;
         border-color: var(--hex);
         box-shadow: inset 0 0 12px #0ac8b944;
@@ -403,13 +526,74 @@ export class CzReplay extends LitElement {
       }
       .gold {
         width: 100%;
-        cursor: crosshair;
+        cursor: ew-resize;
+        touch-action: pan-y;
+      }
+      .ev-readout {
+        margin: 2px 0;
+        min-height: 1.4em;
+        font: 600 14px/1.4 var(--ui);
+        color: var(--gold-1);
       }
       .legend {
-        font: 600 12px/1.4 var(--ui);
-        color: var(--ink-3);
-        letter-spacing: 0.04em;
-        margin: 4px 0 2px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px 12px;
+        font: 600 13px/1.4 var(--ui);
+        color: var(--ink-2);
+        margin: 2px 0;
+        padding: 0;
+        list-style: none;
+      }
+      .legend .lb {
+        color: var(--blue);
+      }
+      .legend .lr {
+        color: var(--red);
+      }
+      .legend .g {
+        margin-right: 3px;
+      }
+      ${unsafeCSS(Object.entries(MARK).map(([k, m]) => `.m-${k}{color:${m.color}}`).join(''))}
+      details.events {
+        margin-top: 4px;
+      }
+      details.events summary {
+        cursor: pointer;
+        font: 700 13px var(--ui);
+        color: var(--gold-2);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        padding: 4px 0;
+      }
+      .ev-list {
+        list-style: none;
+        margin: 4px 0 0;
+        padding: 0;
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+        gap: 3px;
+        max-height: 220px;
+        overflow: auto;
+      }
+      .ev-list button {
+        width: 100%;
+        text-align: left;
+        text-transform: none;
+        letter-spacing: 0;
+        font: 600 13px var(--ui);
+        color: var(--ink);
+        padding: 5px 8px;
+        background: #010a13;
+        border: 1px solid var(--line-2);
+      }
+      .ev-list button[aria-current='true'] {
+        border-color: var(--hex);
+      }
+      .ev-list .when {
+        color: var(--ink-2);
+        margin-right: 6px;
+        font-variant-numeric: tabular-nums;
       }
       :focus-visible {
         outline: 2px solid var(--hex);
@@ -423,12 +607,38 @@ export class CzReplay extends LitElement {
     this.t = 24 * 60;
     this.playing = false;
     this.speed = 30;
+    this.nearEvent = null;
   }
+
+  private seek(time: number): void {
+    this.t = Math.max(0, Math.min(duration, time));
+  }
+
+  /** Previous or next marker event from the current time. */
+  private jump(dir: 1 | -1): void {
+    const list = dir > 0 ? markerEvents.find((e) => e.t > this.t + 0.5) : [...markerEvents].reverse().find((e) => e.t < this.t - 0.5);
+    if (list) this.seek(list.t);
+  }
+
+  /** The slider moves by minutes: arrows 1 min, Page Up/Down 5 min. */
+  private onSlideKey = (e: KeyboardEvent) => {
+    const step = { ArrowRight: 60, ArrowUp: 60, ArrowLeft: -60, ArrowDown: -60, PageUp: 300, PageDown: -300 }[e.key];
+    if (step !== undefined) {
+      e.preventDefault();
+      this.seek(this.t + step);
+    } else if (e.key === 'Home' || e.key === 'End') {
+      e.preventDefault();
+      this.seek(e.key === 'Home' ? 0 : duration);
+    }
+  };
 
   private card(p: Player, k: { k: number; d: number; a: number }, at: { level: number; cs: number; dead: boolean }) {
     return html`<article class="card ${at.dead ? 'dead' : ''}">
-      <span class="face"><img src=${championImage(p.ddragon_key) ?? ''} alt=${p.champion} /><span class="lvl">${at.level}</span></span>
-      <span class="nm"><span>${p.nickname} <small>${roleNames[p.role] ?? p.role}</small></span><span class="kda">${k.k}/${k.d}/${k.a}</span></span>
+      <span class="face"><img src=${championImage(p.ddragon_key) ?? ''} alt=${p.champion} /><span class="lvl"><span class="sr">nível </span>${at.level}</span></span>
+      <span class="nm"
+        ><span>${p.nickname} <small>${roleNames[p.role] ?? p.role}</small>${at.dead ? html`<span class="sr"> (morto)</span>` : nothing}</span
+        ><span class="kda"><span aria-hidden="true">${k.k}/${k.d}/${k.a}</span><span class="sr">${k.k} abates, ${k.d} mortes, ${k.a} assistências</span></span></span
+      >
       <span class="its">${itemsAt(p, this.t).map((id) => html`<img src=${itemImage(id) ?? ''} alt=${itemName(id)} title=${itemName(id)} />`)}<span class="cs">${at.cs} CS</span></span>
     </article>`;
   }
@@ -440,51 +650,91 @@ export class CzReplay extends LitElement {
     const at = new Map(playersAt(t).map((x) => [x.player.nickname, x]));
     const diff = goldDiffAt(t);
     const feed = killsUntil(t).slice(-8).reverse();
-    const drakes = (l: string[]) => html`<span class="drakes">${l.map((d) => html`<span class="drk d-${d}" title=${dragonNames[d] ?? d}></span>`)}</span>`;
+    const drakes = (l: string[]) => html`<span class="drakes" aria-hidden="true">${l.map((d) => html`<span class="drk d-${d}" title=${dragonNames[d] ?? d}></span>`)}</span>`;
+    const side = (name: string, x: { gold: number; towers: number; dragons: string[] }) =>
+      `${name}: ${num(x.gold)} ouro, ${plural(x.towers, 'torre', 'torres')}, ${plural(x.dragons.length, 'dragão', 'dragões')}`;
+    const nowEvent = this.nearEvent;
     return html`
       <div class="hud-top" role="group" aria-label="Placar">
         <div class="team blue">
-          <span class="stat">${num(tally.blue.gold)} ouro · ${tally.blue.towers} torres</span>${drakes(tally.blue.dragons)}<span class="name">${game.blue_team}</span>
+          <span class="stat">${num(tally.blue.gold)} ouro · ${plural(tally.blue.towers, 'torre', 'torres')}</span>${drakes(tally.blue.dragons)}<span class="name">${game.blue_team}</span>
         </div>
         <div class="center">
-          <div class="kills"><span class="b">${tally.blue.kills}</span> ⚔ <span class="r">${tally.red.kills}</span></div>
+          <div class="kills"><span class="b">${tally.blue.kills}</span> <span aria-hidden="true">⚔</span><span class="sr">a</span> <span class="r">${tally.red.kills}</span><span class="sr"> em abates</span></div>
           <div class="clock">${clock(t)}</div>
           <div class="lead">${diff === 0 ? 'ouro igual' : `${diff > 0 ? game.blue_team : game.red_team} ${signedK(Math.abs(diff))}`}</div>
         </div>
         <div class="team red">
-          <span class="name">${game.red_team}</span>${drakes(tally.red.dragons)}<span class="stat">${tally.red.towers} torres · ${num(tally.red.gold)} ouro</span>
+          <span class="name">${game.red_team}</span>${drakes(tally.red.dragons)}<span class="stat">${plural(tally.red.towers, 'torre', 'torres')} · ${num(tally.red.gold)} ouro</span>
         </div>
+        <p class="mini"><span class="b">${side(game.blue_team, tally.blue)}</span><span class="r">${side(game.red_team, tally.red)}</span></p>
+        <p class="sr">${side(game.blue_team, tally.blue)}. ${side(game.red_team, tally.red)}.</p>
       </div>
       <div class="arena">
-        <section class="roster blue" aria-label=${game.blue_team}>${bluePlayers.map((p) => this.card(p, kda.get(p.nickname)!, at.get(p.nickname)!))}</section>
+        <section class="roster blue" aria-labelledby="t-blue"><h2 class="sr" id="t-blue">${game.blue_team}</h2>${bluePlayers.map((p) => this.card(p, kda.get(p.nickname)!, at.get(p.nickname)!))}</section>
         <div class="stage">
-          <div class="map" aria-label="Mapa com as posições dos campeões"></div>
+          <div class="map" role="img" aria-label="Mapa com as posições dos campeões; as posições estão nos cartões dos jogadores e nos abates"></div>
           <div class="feed-col">
-            <p class="feed-title" id="feed-title">Abates</p>
-            <ol class="feed" aria-live="polite" aria-labelledby="feed-title">
+            <h2 class="feed-title" id="feed-title">Abates <span class="sr">até ${clock(t)}; escolha um para ir ao momento</span></h2>
+            <!-- Quiet while playing or scrubbing: announcing every row at 60x is noise. -->
+            <ol class="feed" aria-live=${this.playing ? 'off' : 'polite'} aria-labelledby="feed-title">
               ${feed.length === 0 ? html`<li class="none">Nenhum abate ainda.</li>` : nothing}
-              ${feed.map((e) => {
-                const k = e.killer ? playerByNick.get(e.killer) : undefined;
-                const v = e.victim ? playerByNick.get(e.victim) : undefined;
-                return html`<li class=${sideOfTeam(e.team_id)}>
-                  <span class="when">${clock(e.t)}</span> ${k ? html`<img src=${championImage(k.ddragon_key) ?? ''} alt="" />` : ''}${e.killer ?? '—'}
-                  <span class="x">⚔</span> ${v ? html`<img src=${championImage(v.ddragon_key) ?? ''} alt="" />` : ''}${e.victim ?? ''}
-                </li>`;
-              })}
+              ${repeat(
+                feed,
+                (e) => `${e.t}-${e.killer}-${e.victim}`,
+                (e) => {
+                  const k = e.killer ? playerByNick.get(e.killer) : undefined;
+                  const v = e.victim ? playerByNick.get(e.victim) : undefined;
+                  const team = e.team_id === blueTeamId ? game.blue_team : game.red_team;
+                  return html`<li class=${sideOfTeam(e.team_id)}>
+                    <button @click=${() => this.seek(e.t)}>
+                      <span class="when">${clock(e.t)}</span><span class="tag">${team}</span>
+                      ${k ? html`<img src=${championImage(k.ddragon_key) ?? ''} alt="" />` : ''}${e.killer ?? 'execução'}
+                      <span class="x" aria-hidden="true">⚔</span><span class="sr">abateu</span>
+                      ${v ? html`<img src=${championImage(v.ddragon_key) ?? ''} alt="" />` : ''}${e.victim ?? ''}
+                    </button>
+                  </li>`;
+                },
+              )}
             </ol>
           </div>
         </div>
-        <section class="roster red" aria-label=${game.red_team}>${redPlayers.map((p) => this.card(p, kda.get(p.nickname)!, at.get(p.nickname)!))}</section>
+        <section class="roster red" aria-labelledby="t-red"><h2 class="sr" id="t-red">${game.red_team}</h2>${redPlayers.map((p) => this.card(p, kda.get(p.nickname)!, at.get(p.nickname)!))}</section>
       </div>
-      <div class="timeline">
+      <section class="timeline" aria-labelledby="tl-t">
+        <h2 class="sr" id="tl-t">Linha do tempo</h2>
         <div class="bar">
-          <button class="play" @click=${this.toggle} aria-label=${this.playing ? 'Pausar' : 'Reproduzir'}>${this.playing ? '❚❚ Pausar' : '▶ Assistir'}</button>
-          <input type="range" min="0" max=${duration} step="1" .value=${String(Math.round(t))} @input=${this.onSlide} aria-label="Minuto da partida" />
-          ${[10, 30, 60].map((s) => html`<button aria-pressed=${String(this.speed === s)} @click=${() => (this.speed = s)}>${s}×</button>`)}
+          <button class="play" @click=${this.toggle}><span aria-hidden="true">${this.playing ? '❚❚' : '▶'}</span> ${this.playing ? 'Pausar' : 'Assistir'}</button>
+          <button class="step" @click=${() => this.jump(-1)} aria-label="Evento anterior"><span aria-hidden="true">◀</span> Evento</button>
+          <button class="step" @click=${() => this.jump(1)} aria-label="Próximo evento">Evento <span aria-hidden="true">▶</span></button>
+          <input
+            type="range"
+            min="0"
+            max=${duration}
+            step="1"
+            .value=${String(Math.round(t))}
+            aria-label="Tempo da partida"
+            aria-valuetext="${clock(t)} de ${clock(duration)}"
+            @input=${this.onSlide}
+            @keydown=${this.onSlideKey}
+          />
+          ${[10, 30, 60].map((s) => html`<button aria-pressed=${String(this.speed === s)} aria-label="Velocidade ${s}×" @click=${() => (this.speed = s)}>${s}×</button>`)}
         </div>
-        <div class="gold" role="img" aria-label="Diferença de ouro por minuto com objetivos; clique para ir ao minuto"></div>
-        <p class="legend">Acima: ${game.blue_team} na frente · abaixo: ${game.red_team} · ◆ dragão · ● larva · ⬢ arauto · ■ barão · ▲ torre · ✦ inibidor · ✕ abate</p>
-      </div>
+        <div class="gold" role="img" aria-label="Diferença de ouro por minuto, com objetivos e abates. Arraste ou toque para mudar o tempo; a lista de eventos abaixo tem os mesmos dados."></div>
+        <p class="ev-readout" aria-hidden="true">${nowEvent ? `${clock(nowEvent.t)} · ${describe(nowEvent)}` : 'Toque ou arraste no gráfico para ir a um momento.'}</p>
+        <ul class="legend" aria-label="Legenda">
+          <li><span class="lb">Acima: ${game.blue_team} na frente</span> · <span class="lr">abaixo: ${game.red_team}</span></li>
+          ${Object.entries(MARK).map(([k, m]) => html`<li><span class="g m-${k}" aria-hidden="true">${m.glyph}</span>${m.name}</li>`)}
+        </ul>
+        <details class="events">
+          <summary>Lista de eventos (${markerEvents.length})</summary>
+          <ol class="ev-list">
+            ${markerEvents.map(
+              (e) => html`<li><button aria-current=${String(Math.abs(e.t - t) < 1)} @click=${() => this.seek(e.t)}><span class="when">${clock(e.t)}</span><span class="g m-${e.event_type}" aria-hidden="true">${MARK[e.event_type]?.glyph ?? '•'}</span> ${describe(e)}</button></li>`,
+            )}
+          </ol>
+        </details>
+      </section>
     `;
   }
 
@@ -511,7 +761,9 @@ export class CzReplay extends LitElement {
     const mins = goldDiff.map((d) => Math.min(d.minute, duration / 60));
     const pos = goldDiff.map((d) => Math.max(0, d.diff));
     const neg = goldDiff.map((d) => Math.min(0, d.diff));
-    const max = Math.max(...goldDiff.map((d) => Math.abs(d.diff)));
+    const max = Math.max(...goldDiff.map((d) => Math.abs(d.diff)), 500);
+    const step = goldStep(max);
+    const top = Math.ceil(max / step) * step;
     const glyph = (ctx: CanvasRenderingContext2D, type: string, x: number, y: number, r: number) => {
       ctx.beginPath();
       if (type === 'kill') {
@@ -522,23 +774,42 @@ export class CzReplay extends LitElement {
         ctx.stroke();
         return;
       }
+      // Shapes match the legend: ◆ dragon, ● grub, ⬢ herald, ■ baron, ★ atakhan, ▲ tower, ✦ inhibitor.
+      const star = (points: number, inner: number) => {
+        for (let i = 0; i < points * 2; i++) {
+          const a = (i * Math.PI) / points - Math.PI / 2;
+          const rr = i % 2 === 0 ? r * 1.2 : r * inner;
+          ctx.lineTo(x + rr * Math.cos(a), y + rr * Math.sin(a));
+        }
+      };
       if (type === 'dragon') ctx.moveTo(x, y - r), ctx.lineTo(x + r, y), ctx.lineTo(x, y + r), ctx.lineTo(x - r, y);
       else if (type === 'void_grub') ctx.arc(x, y, r * 0.8, 0, Math.PI * 2);
       else if (type === 'baron') ctx.rect(x - r, y - r, r * 2, r * 2);
       else if (type === 'tower') ctx.moveTo(x, y - r), ctx.lineTo(x + r, y + r), ctx.lineTo(x - r, y + r);
+      else if (type === 'atakhan') star(5, 0.45);
+      else if (type === 'inhibitor') star(4, 0.35);
       else for (let i = 0; i < 6; i++) ctx.lineTo(x + r * Math.cos((i * Math.PI) / 3), y + r * Math.sin((i * Math.PI) / 3));
       ctx.closePath();
       ctx.fill();
     };
     const opts: uPlot.Options = {
-      width: Math.max(300, host.clientWidth),
+      width: Math.max(200, host.clientWidth),
       height: GOLD_HEIGHT,
       legend: { show: false },
-      cursor: { y: false, points: { show: false } },
-      scales: { x: { time: false, range: [0, duration / 60] }, y: { range: [-max * 1.3, max * 1.3] } },
+      cursor: { y: false, points: { show: false }, drag: { x: false, y: false, setScale: false } },
+      // The line keeps to the middle; the outer bands are the marker lanes.
+      scales: { x: { time: false, range: [0, duration / 60] }, y: { range: [-top * 1.9, top * 1.9] } },
       axes: [
         { stroke: '#a09b8c', grid: { stroke: '#1e2328' }, ticks: { stroke: '#3c3c41' }, values: (_u, s) => s.map((v) => `${v}'`), font: '12px Rajdhani', incrs: [5] },
-        { stroke: '#a09b8c', grid: { stroke: '#1e2328' }, ticks: { stroke: '#3c3c41' }, values: (_u, s) => s.map((v) => (Math.abs(v) > max ? '' : signedK(v))), font: '12px Rajdhani', size: 52 },
+        {
+          stroke: '#a09b8c',
+          grid: { stroke: '#1e2328' },
+          ticks: { stroke: '#3c3c41' },
+          splits: () => [-top, 0, top],
+          values: (_u, s) => s.map((v) => signedK(v)),
+          font: '12px Rajdhani',
+          size: 52,
+        },
       ],
       series: [{}, { stroke: '#3aa0ff', fill: '#3aa0ff40', width: 1.5, points: { show: false } }, { stroke: '#ff4655', fill: '#ff465540', width: 1.5, points: { show: false } }],
       hooks: {
@@ -555,8 +826,8 @@ export class CzReplay extends LitElement {
               const x = u.valToPos(e.t / 60, 'x', true);
               const lane = e.event_type === 'kill' ? 22 : 8;
               const y = blue ? top + lane * dpr : bot - lane * dpr;
-              const color = e.event_type === 'dragon' ? DRAGON[e.subtype ?? ''] ?? '#c8aa6e' : e.event_type === 'kill' ? (blue ? '#3aa0ff' : '#ff4655') : e.event_type === 'baron' ? '#b48cff' : '#c8aa6e';
-              ctx.globalAlpha = e.t <= this.t ? 1 : 0.25;
+              const color = markColor(e);
+              ctx.globalAlpha = e.t <= this.t ? 1 : 0.3;
               ctx.fillStyle = color;
               ctx.strokeStyle = color;
               glyph(ctx, e.event_type, x, y, (e.event_type === 'kill' ? 3.5 : 5) * dpr);
@@ -577,10 +848,36 @@ export class CzReplay extends LitElement {
       },
     };
     const u = new uPlot(opts, [mins, pos, neg], host);
-    u.over.addEventListener('click', (ev) => {
-      const m = u.posToVal((ev as MouseEvent).offsetX, 'x');
-      this.t = Math.max(0, Math.min(duration, m * 60));
+    // The chart is the scrubber: press and drag (mouse, pen or touch) to move the time; a press
+    // near a marker snaps to that event. Hover names the nearest marker.
+    const near = (offsetX: number): GameEvent | null => {
+      let best: GameEvent | null = null;
+      let bestD = 9;
+      for (const e of markerEvents) {
+        const d = Math.abs(u.valToPos(e.t / 60, 'x') - offsetX);
+        if (d < bestD) {
+          bestD = d;
+          best = e;
+        }
+      }
+      return best;
+    };
+    const at = (offsetX: number) => u.posToVal(offsetX, 'x') * 60;
+    let dragging = false;
+    u.over.addEventListener('pointerdown', (ev) => {
+      dragging = true;
+      u.over.setPointerCapture(ev.pointerId);
+      const e = near(ev.offsetX);
+      this.nearEvent = e;
+      this.seek(e ? e.t : at(ev.offsetX));
     });
+    u.over.addEventListener('pointermove', (ev) => {
+      if (dragging) this.seek(at(ev.offsetX));
+      else this.nearEvent = near(ev.offsetX);
+    });
+    const stop = () => (dragging = false);
+    u.over.addEventListener('pointerup', stop);
+    u.over.addEventListener('pointercancel', stop);
     return u;
   }
 
@@ -623,4 +920,3 @@ export class CzReplay extends LitElement {
   }
 }
 customElements.define('cz-replay', CzReplay);
-void eventLabel;

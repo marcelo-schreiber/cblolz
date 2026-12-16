@@ -3,9 +3,10 @@ import '@fontsource/rajdhani/500.css';
 import '@fontsource/rajdhani/600.css';
 import '@fontsource/rajdhani/700.css';
 import './tokens.css';
-import { LitElement, css, html, nothing } from 'lit';
+import { LitElement, css, html, nothing, type PropertyValues } from 'lit';
 import { answerById, answers, game } from './core/fixtures';
-import { resolveChart } from './core/chart';
+import { resolveChart, type ResolvedChart } from './core/chart';
+import { chartIcon } from './icons';
 import { cell, columnLabel } from './core/format';
 import {
   ask,
@@ -32,7 +33,33 @@ type View = { kind: 'home' } | { kind: 'answer'; fx: AnswerFixture } | { kind: '
 type Tab = 'chart' | 'data';
 
 const TYPE: Record<string, string> = { bar: 'Barras', pie: 'Rosca', scatter: 'Dispersão', line: 'Linha', map: 'Mapa' };
-const GLYPH: Record<string, string> = { bar: '▮▮▮', pie: '◔', scatter: '⁘', line: '⟋', map: '⌖' };
+/** Error codes of the API, worded for fans; an unknown code gets a generic title, never the raw code. */
+const ERROR_TITLE: Record<string, string> = {
+  RATE_LIMITED: 'Fila bloqueada',
+  DAILY_LIMIT: 'Limite do dia atingido',
+  NO_VALID_SQL: 'Pergunta não entendida',
+  TIMEOUT: 'A resposta demorou demais',
+  BUSY: 'Servidor ocupado',
+  UNAVAILABLE: 'Servidor indisponível',
+};
+
+/** 42 -> "0:42", 3600 -> "1:00:00". */
+function countdown(s: number): string {
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = String(s % 60).padStart(2, '0');
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
+}
+
+/** A chart is resolved once per answer, so typing a new question doesn't rebuild it. */
+const chartCache = new WeakMap<AnswerFixture, ResolvedChart | null>();
+function chartFor(fx: AnswerFixture): ResolvedChart | null {
+  if (!chartCache.has(fx)) chartCache.set(fx, resolveChart(fx.chartHint, fx.response));
+  return chartCache.get(fx)!;
+}
+
+/** Keys pressed on these keep their own meaning (Space presses a button, arrows move a tab...). */
+const OWN_KEYS = 'textarea, input, select, button, a, summary, [role="tab"], [tabindex]:not([tabindex="-1"])';
 
 class CzApp extends LitElement {
   static override properties = {
@@ -43,6 +70,7 @@ class CzApp extends LitElement {
     cooldown: { state: true },
     elapsed: { state: true },
     menu: { state: true },
+    announce: { state: true },
   };
   declare view: View;
   declare status: ServerStatus;
@@ -51,6 +79,10 @@ class CzApp extends LitElement {
   declare cooldown: number;
   declare elapsed: number;
   declare menu: boolean;
+  /** Polite live region: the answer, once, when it arrives. */
+  declare announce: string;
+  /** Set when a new answer arrives: focus moves to its heading after rendering. */
+  private focusAnswer = false;
   private demo: DemoState | null = initialDemoState();
   private abort: AbortController | null = null;
   private timers: number[] = [];
@@ -292,6 +324,15 @@ class CzApp extends LitElement {
       border-left: 0;
       border-top: 0;
     }
+    h2.label {
+      font-weight: 700;
+    }
+    .label:focus {
+      outline: none;
+    }
+    .label:focus-visible {
+      outline: 2px solid var(--hex);
+    }
     .label {
       margin: 0 0 12px;
       font: 700 13px var(--ui);
@@ -321,6 +362,15 @@ class CzApp extends LitElement {
         0 0 20px #0ac8b955,
         inset 0 0 14px #0ac8b944;
       clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 12px 100%, 0 50%);
+    }
+    /* clip-path cuts any outline, so focus draws inside the shape. */
+    .btn-hex:focus-visible {
+      outline: none;
+      color: #fff;
+      background: linear-gradient(180deg, #2a5a70, #0a1428);
+      box-shadow:
+        inset 0 0 0 3px #f0e6d2,
+        inset 0 0 0 5px var(--hex);
     }
     .btn-hex:hover {
       color: #fff;
@@ -374,7 +424,7 @@ class CzApp extends LitElement {
       resize: vertical;
       background: #010a13;
       color: var(--ink);
-      border: 1px solid var(--gold-4);
+      border: 1px solid var(--gold-3);
       padding: 12px 14px;
       font: 600 20px/1.35 var(--ui);
     }
@@ -385,7 +435,9 @@ class CzApp extends LitElement {
     }
     textarea.compact {
       min-height: 46px;
+      max-height: 160px;
       font-size: 17px;
+      field-sizing: content;
     }
     textarea::placeholder {
       color: var(--ink-3);
@@ -424,8 +476,8 @@ class CzApp extends LitElement {
       box-shadow: 0 0 16px var(--gold-5);
     }
     .mission .g {
-      font-size: 22px;
       color: var(--hex);
+      display: flex;
     }
     .mission b {
       font: 700 17px/1.2 var(--ui);
@@ -513,16 +565,34 @@ class CzApp extends LitElement {
       background: linear-gradient(90deg, #0ac8b922, #010a13aa);
     }
     .history .g {
-      font-size: 18px;
       color: var(--gold-3);
-      text-align: center;
+      display: flex;
+      justify-content: center;
     }
+    /* Phones and tablets: the answer first, other questions after it as a plain list. */
     @media (max-width: 1099px) {
-      .history {
-        grid-auto-flow: column;
-        grid-auto-columns: minmax(200px, 1fr);
-        overflow-x: auto;
+      .history-nav {
+        order: 1;
       }
+    }
+    .hist-t {
+      font-size: 12px;
+    }
+    .more {
+      margin: 8px 0 0;
+      font: 600 14px var(--ui);
+      color: var(--ink-2);
+    }
+    .next-t {
+      margin-top: 26px;
+    }
+    .wait {
+      margin: 0;
+      color: var(--ink-2);
+    }
+    .wait .timer {
+      display: inline;
+      font-size: 28px;
     }
     .q {
       margin: 0;
@@ -536,6 +606,7 @@ class CzApp extends LitElement {
       color: var(--gold-1);
     }
     .items {
+      counter-reset: none;
       list-style: none;
       margin: 16px 0 0;
       padding: 0;
@@ -715,6 +786,7 @@ class CzApp extends LitElement {
     this.cooldown = 0;
     this.elapsed = 0;
     this.menu = false;
+    this.announce = '';
     this.view = this.fromUrl();
     window.addEventListener('popstate', () => (this.view = this.fromUrl()));
     document.addEventListener('keydown', (e) => this.onKey(e));
@@ -746,8 +818,14 @@ class CzApp extends LitElement {
   }
 
   private onKey(e: KeyboardEvent): void {
-    const path = e.composedPath()[0] as HTMLElement;
-    if (path?.closest?.('textarea, input')) return;
+    if (e.key === 'Escape' && this.menu) {
+      this.menu = false;
+      this.renderRoot.querySelector<HTMLElement>('.menu-btn')?.focus();
+      return;
+    }
+    // Only when nothing interactive has focus: Space on a button must press that button.
+    const target = e.composedPath()[0] as HTMLElement | undefined;
+    if (target?.closest?.(OWN_KEYS)) return;
     if (this.view.kind === 'replay') {
       const r = this.renderRoot.querySelector<CzReplay>('cz-replay');
       if (r?.key(e)) e.preventDefault();
@@ -787,6 +865,8 @@ class CzApp extends LitElement {
         if (answers.includes(out.fixture)) history.pushState(null, '', `?a=${out.fixture.id}`);
         this.tab = 'chart';
         this.view = { kind: 'answer', fx: out.fixture };
+        this.focusAnswer = true;
+        this.announce = `Resposta: ${out.fixture.response.answer}`;
       }
     } catch {
       /* aborted */
@@ -795,8 +875,9 @@ class CzApp extends LitElement {
 
   private onSubmit = (e: Event) => {
     e.preventDefault();
-    const q = this.question.trim();
-    if (q) void this.submit(q);
+    // An empty box asks the example shown as placeholder.
+    const q = this.question.trim() || placeholder;
+    void this.submit(q);
   };
 
   private onAreaKey = (e: KeyboardEvent) => {
@@ -814,13 +895,38 @@ class CzApp extends LitElement {
     else this.view = { kind: 'home' };
   }
 
+  private toggleMenu = () => {
+    this.menu = !this.menu;
+    if (this.menu) void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>('.menu button')?.focus());
+  };
+
+  /** Tabs pattern: arrows move between enabled tabs and select them. */
+  private onTabKey = (e: KeyboardEvent, hasChart: boolean) => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key) || !hasChart) return;
+    e.preventDefault();
+    this.tab = e.key === 'Home' ? 'chart' : e.key === 'End' ? 'data' : this.tab === 'chart' ? 'data' : 'chart';
+    void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>(`#tab-${this.tab}`)?.focus());
+  };
+
+  protected override updated(changed: PropertyValues): void {
+    if (changed.has('view')) {
+      const v = this.view;
+      document.title =
+        v.kind === 'replay' ? `Replay: ${game.blue_team} × ${game.red_team} · cblolz` : v.kind === 'answer' ? `${v.fx.question} · cblolz` : v.kind === 'loading' ? 'Procurando a resposta · cblolz' : v.kind === 'error' ? 'Aviso · cblolz' : 'cblolz: o analista de bolso do CBLOL';
+    }
+    if (this.focusAnswer) {
+      this.focusAnswer = false;
+      this.renderRoot.querySelector<HTMLElement>('#answer-title')?.focus();
+    }
+  }
+
   private askForm(compact = false) {
     return html`<form @submit=${this.onSubmit} novalidate>
       <label class="sr" for="q">Pergunta</label>
-      <textarea id="q" class=${compact ? 'compact' : ''} rows=${compact ? 1 : 3} maxlength="500" placeholder=${placeholder} .value=${this.question} @input=${(e: Event) => (this.question = (e.target as HTMLTextAreaElement).value)} @keydown=${this.onAreaKey}></textarea>
+      <textarea id="q" class=${compact ? 'compact' : ''} rows=${compact ? 2 : 3} maxlength="500" placeholder=${placeholder} .value=${this.question} @input=${(e: Event) => (this.question = (e.target as HTMLTextAreaElement).value)} @keydown=${this.onAreaKey}></textarea>
       <div class="row">
         <span class="count">${this.question.length}/500</span>
-        <button class="btn-hex" type="submit" ?disabled=${this.cooldown > 0}>${this.cooldown > 0 ? `Aguarde ${this.cooldown} s` : 'Perguntar'}</button>
+        <button class="btn-hex" type="submit" ?disabled=${this.cooldown > 0}>${this.cooldown > 0 ? `Aguarde ${countdown(this.cooldown)}` : 'Perguntar'}</button>
       </div>
     </form>`;
   }
@@ -836,7 +942,7 @@ class CzApp extends LitElement {
             const fx = answerById(ex.id)!;
             return html`<li>
               <a class="mission" href="?a=${ex.id}" @click=${(e: Event) => (e.preventDefault(), void this.submit(fx.question, fx))}>
-                <span class="g" aria-hidden="true">${GLYPH[fx.chartHint?.type ?? ''] ?? '¶'}</span>
+                <span class="g">${chartIcon(fx.chartHint?.type)}</span>
                 <b>${ex.short}</b>
                 <small>${TYPE[fx.chartHint?.type ?? ''] ?? 'Texto'}</small>
               </a>
@@ -845,14 +951,14 @@ class CzApp extends LitElement {
         </ul>
       </section>
       <section class="frame">
-        <p class="label">Assistir</p>
+        <h2 class="label">Assistir</h2>
         <a class="spectate" href="?view=replay" @click=${(e: Event) => this.go('?view=replay', e)}>
           <b>${game.blue_team} × ${game.red_team}</b>
           <span>Final do Split 2 de 2026, jogo 5 · modo espectador</span>
         </a>
       </section>
       <section class="frame" aria-labelledby="faq-t">
-        <p class="label" id="faq-t">Perguntas frequentes</p>
+        <h2 class="label" id="faq-t">Perguntas frequentes</h2>
         ${faq.map((f) => html`<details><summary>${f.q}</summary><p>${f.a}</p></details>`)}
       </section>
     </div>`;
@@ -860,35 +966,42 @@ class CzApp extends LitElement {
 
   private answer(fx: AnswerFixture) {
     const r = fx.response;
-    const rc = resolveChart(fx.chartHint, r);
+    const rc = chartFor(fx);
     const tab: Tab = rc ? this.tab : 'data';
+    // With a chart, the tiles keep to the top 5; the rest is one tap away in Dados.
+    const tiles = rc ? r.items.slice(0, 5) : r.items;
+    const more = r.items.length - tiles.length;
     return html`<div class="answer">
-      <ol class="history" aria-label="Respostas">
+      <h1 class="sr">Respostas</h1>
+      <nav class="history-nav" aria-labelledby="hist-t">
+      <h2 class="label hist-t" id="hist-t">Outras perguntas</h2>
+      <ol class="history">
         ${answers.map(
           (a) => html`<li>
             <a href="?a=${a.id}" aria-current=${a.id === fx.id ? 'page' : nothing} @click=${(e: Event) => this.go(`?a=${a.id}`, e)}>
-              <span class="g" aria-hidden="true">${GLYPH[a.chartHint?.type ?? ''] ?? '¶'}</span><span>${a.question}</span>
+              <span class="g">${chartIcon(a.chartHint?.type)}</span><span>${a.question}</span>
             </a>
           </li>`,
         )}
       </ol>
-      <section class="frame">
-        ${this.askForm(true)}
-        <p class="label">Resposta</p>
-        <p class="q">${fx.question}</p>
+      </nav>
+      <section class="frame result" aria-labelledby="answer-title">
+        <h2 class="label" id="answer-title" tabindex="-1">Resposta</h2>
+        <p class="q"><span class="sr">Pergunta: </span>${fx.question}</p>
         <p class="a">${r.answer}</p>
         ${fx.id === 'text' ? html`<a class="cta btn-hex" href="?view=replay" @click=${(e: Event) => this.go('?view=replay', e)}>Assistir ao jogo 5</a>` : nothing}
-        ${r.items.length ? html`<ul class="items">${r.items.map((it) => html`<li><span>${it.label}</span><b>${it.value}</b></li>`)}</ul>` : nothing}
+        ${tiles.length ? html`<ol class="items" aria-label="Destaques">${tiles.map((it) => html`<li><span>${it.label}</span><b>${it.value}</b></li>`)}</ol>` : nothing}
+        ${more > 0 ? html`<p class="more">Mais ${more} na aba Dados.</p>` : nothing}
         ${r.assumptions.length + r.notes.length ? html`<ul class="notes">${[...r.assumptions, ...r.notes].map((n) => html`<li>${n}</li>`)}</ul>` : nothing}
-        <div class="tabs" role="tablist">
-          <button role="tab" aria-selected=${String(tab === 'chart')} ?disabled=${!rc} @click=${() => (this.tab = 'chart')}>Gráfico${rc ? ` · ${TYPE[rc.type]}` : ': nenhum'}</button>
-          <button role="tab" aria-selected=${String(tab === 'data')} @click=${() => (this.tab = 'data')}>Dados · ${r.data.rows.length}</button>
+        <div class="tabs" role="tablist" aria-label="Ver como" @keydown=${(e: KeyboardEvent) => this.onTabKey(e, rc !== null)}>
+          <button role="tab" id="tab-chart" aria-controls="panel" aria-selected=${String(tab === 'chart')} tabindex=${tab === 'chart' ? 0 : -1} ?disabled=${!rc} @click=${() => (this.tab = 'chart')}>Gráfico${rc ? ` · ${TYPE[rc.type]}` : ': nenhum'}</button>
+          <button role="tab" id="tab-data" aria-controls="panel" aria-selected=${String(tab === 'data')} tabindex=${tab === 'data' ? 0 : -1} @click=${() => (this.tab = 'data')}>Dados · ${r.data.rows.length}</button>
         </div>
-        <div role="tabpanel">
+        <div role="tabpanel" id="panel" aria-labelledby=${tab === 'chart' ? 'tab-chart' : 'tab-data'}>
           ${tab === 'chart' && rc
             ? html`<cz-chart .chart=${rc}></cz-chart>`
             : r.data.rows.length
-              ? html`<div class="tbl-wrap" tabindex="0">
+              ? html`<div class="tbl-wrap" tabindex="0" role="region" aria-label="Tabela de dados">
                   <table>
                     <thead><tr>${r.data.columns.map((c, i) => html`<th class=${typeof r.data.rows[0]?.[i] === 'number' ? 'n' : ''} scope="col">${columnLabel(c)}</th>`)}</tr></thead>
                     <tbody>${r.data.rows.map((row) => html`<tr>${row.map((v) => html`<td class=${typeof v === 'number' ? 'n' : ''}>${cell(v)}</td>`)}</tr>`)}</tbody>
@@ -897,28 +1010,35 @@ class CzApp extends LitElement {
               : html`<p class="nochart">Nenhuma linha: a consulta rodou, mas nada bateu.</p>`}
           ${!rc && r.data.rows.length ? html`<p class="count">Sem gráfico: a resposta cabe numa frase.</p>` : nothing}
         </div>
+        <h2 class="label next-t">Nova pergunta</h2>
+        ${this.askForm(true)}
       </section>
     </div>`;
   }
 
   private loading(q: string, asleep: boolean) {
     const mm = `${Math.floor(this.elapsed / 60)}:${String(this.elapsed % 60).padStart(2, '0')}`;
-    return html`<section class="frame queue" role="status">
+    return html`<section class="frame queue">
+      <h1 class="sr">Na fila</h1>
       <div class="ring" aria-hidden="true"></div>
-      <h2>${asleep ? 'Acordando o servidor' : 'Procurando a resposta'}</h2>
-      <div class="timer">${mm}</div>
+      <h2 role="status">${asleep ? 'Acordando o servidor' : 'Procurando a resposta'}</h2>
+      <div class="timer" aria-hidden="true">${mm}</div>
       <p>${asleep ? 'Tempo estimado 0:40 (até 2:00). O servidor gratuito dorme quando ninguém usa.' : `“${q}”`}</p>
       <button class="ghost" @click=${() => (this.abort?.abort(), this.go('?'))}>Sair da fila</button>
     </section>`;
   }
 
   private error(err: ApiError) {
-    const rate = err.error === 'RATE_LIMITED';
-    return html`<section class="frame queue err ${rate ? 'rate' : ''}" role="alert">
-      <h2>${rate ? 'Fila bloqueada' : err.error === 'NO_VALID_SQL' ? 'Pergunta não entendida' : 'Servidor indisponível'}</h2>
-      ${rate ? html`<div class="timer">${this.cooldown > 0 ? `0:${String(this.cooldown).padStart(2, '0')}` : 'Liberada'}</div>` : nothing}
-      <p>${err.message}</p>
-      <p class="count">${err.error}</p>
+    const waits = err.retryAfter !== undefined;
+    return html`<section class="frame queue err ${waits ? 'rate' : ''}">
+      <h1 class="sr">Aviso</h1>
+      <div role="alert">
+        <h2>${ERROR_TITLE[err.error] ?? 'Algo deu errado'}</h2>
+        <p>${err.message}</p>
+      </div>
+      ${waits
+        ? html`<p class="wait">${this.cooldown > 0 ? html`Você pode perguntar de novo em <span class="timer">${countdown(this.cooldown)}</span>` : html`<span class="timer">Liberada</span>`}</p>`
+        : nothing}
       ${this.askForm(true)}
     </section>`;
   }
@@ -937,9 +1057,9 @@ class CzApp extends LitElement {
       <header class="top">
         <span class="crumb">${crumb}</span>
         <span class="status" data-s=${this.status} role="status"><span class="dot" aria-hidden="true"></span>${statusLabel[this.status]}</span>
-        <button class="menu-btn" aria-expanded=${String(this.menu)} @click=${() => (this.menu = !this.menu)}>Estados</button>
+        <button class="menu-btn" aria-expanded=${String(this.menu)} aria-controls="menu" @click=${this.toggleMenu}>Estados</button>
         ${this.menu
-          ? html`<div class="menu">
+          ? html`<div class="menu" id="menu" role="group" aria-label="Mostrar estados (demonstração)">
               <p>Pergunta</p>
               <div>${demoStates.map((d) => html`<button @click=${() => this.pickDemo(d.id)}>${d.label}</button>`)}<button @click=${() => this.pickDemo(null)}>Normal</button></div>
               <p>Servidor</p>
@@ -953,11 +1073,13 @@ class CzApp extends LitElement {
           : v.kind === 'answer'
             ? this.answer(v.fx)
             : v.kind === 'replay'
-              ? html`<cz-replay .t=${v.m * 60}></cz-replay>`
+              ? html`<h1 class="sr">Replay: ${game.blue_team} × ${game.red_team}, ${game.tournament}, final, jogo 5</h1>
+                  <cz-replay .t=${v.m * 60}></cz-replay>`
               : v.kind === 'loading'
                 ? this.loading(v.q, v.asleep)
                 : this.error(v.err)}
       </main>
+      <p class="sr" aria-live="polite">${this.announce}</p>
       <footer>
         <p>Dados do <a href="https://lol.fandom.com" rel="noopener">Leaguepedia</a>, sob <a href="https://creativecommons.org/licenses/by-sa/3.0/deed.pt-br" rel="noopener license">CC BY-SA 3.0</a>.</p>
         <p class="legal" lang="en">${riotNotice}</p>

@@ -1,18 +1,24 @@
 // uPlot answer charts inside Lit (uPlot's CSS is adopted into the shadow root). uPlot has no pie,
 // so the donut is drawn by hand on a canvas; the map type goes to PixiRift.
-import { LitElement, css, html, unsafeCSS, type PropertyValues } from 'lit';
+import { LitElement, css, html, svg, unsafeCSS, type PropertyValues } from 'lit';
 import uPlot from 'uplot';
 import uplotCss from 'uplot/dist/uPlot.min.css?inline';
 import { asNumber, asText, type ResolvedChart } from './core/chart';
 import type { Cell } from './core/types';
 import { columnLabel, compact, num } from './core/format';
+import { DRAGON_PT, SERIES } from './colors';
 import { PixiRift } from './rift';
 
-export const SERIES = ['#0ac8b9', '#c8aa6e', '#3aa0ff', '#ff4655', '#b48cff', '#0acf83', '#f0e6d2'];
+const TYPE_PT: Record<string, string> = { bar: 'barras', line: 'linha', scatter: 'dispersão', pie: 'rosca', map: 'mapa' };
+
+/** Below this width a bar chart is drawn as horizontal bars: vertical labels collide on phones. */
+const NARROW = 560;
 const AXIS = { stroke: '#a09b8c', grid: { stroke: '#1e2328', width: 1 }, ticks: { stroke: '#3c3c41', width: 1 }, font: '13px Rajdhani, sans-serif' };
 
 export class CzChart extends LitElement {
-  static override properties = { chart: { attribute: false }, readout: { state: true } };
+  static override properties = { chart: { attribute: false }, readout: { state: true }, narrow: { state: true } };
+  declare narrow: boolean;
+  private sizer: ResizeObserver | null = null;
   declare chart: ResolvedChart | null;
   /** The picked row in words: hover, tap and the arrow keys all write here, so no value needs a mouse. */
   declare readout: string;
@@ -78,9 +84,7 @@ export class CzChart extends LitElement {
       .sw {
         width: 12px;
         height: 12px;
-        transform: rotate(45deg);
       }
-      ${unsafeCSS(SERIES.map((c, i) => `.s${i}{background:${c}}`).join(''))}
       .box:focus-visible,
       .map:focus-visible {
         outline: 2px solid var(--hex);
@@ -103,6 +107,56 @@ export class CzChart extends LitElement {
         color: var(--ink-2);
         border-left-color: var(--line-2);
       }
+      .hbars {
+        margin: 0;
+      }
+      .hbars ol {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: grid;
+        gap: 2px;
+      }
+      .hbars li {
+        position: relative;
+        display: grid;
+        grid-template-columns: 34% 1fr auto;
+        align-items: center;
+        height: 30px;
+        font: 600 15px var(--ui);
+      }
+      .hb {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+      .hb-bar {
+        fill: #0ac8b955;
+        stroke: #0ac8b9;
+        stroke-width: 0.3;
+      }
+      .hb-l {
+        position: relative;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        padding-right: 6px;
+      }
+      .hb-v {
+        position: relative;
+        grid-column: 3;
+        color: var(--gold-1);
+        font-variant-numeric: tabular-nums;
+      }
+      .sr {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
       .u-legend {
         font: 600 14px var(--ui);
         color: var(--ink-2);
@@ -117,6 +171,43 @@ export class CzChart extends LitElement {
     super();
     this.chart = null;
     this.readout = '';
+    this.narrow = false;
+  }
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    this.sizer = new ResizeObserver(() => {
+      const narrow = this.clientWidth > 0 && this.clientWidth < NARROW;
+      if (narrow !== this.narrow) this.narrow = narrow;
+    });
+    this.sizer.observe(this);
+  }
+
+  /** Pie colors: dragon names keep the replay's dragon colors; anything else uses the palette. */
+  private sliceColor(label: string, i: number): string {
+    return DRAGON_PT[label] ?? SERIES[i % SERIES.length]!;
+  }
+
+  /** Horizontal bars in SVG: every name and value is printed, nothing needs hover. */
+  private hbars(c: ResolvedChart) {
+    const yi = c.y[0]!;
+    const vals = c.rows.map((r) => asNumber(r[yi]!));
+    const max = Math.max(...vals, 0) || 1;
+    const rowH = 30;
+    const labelW = 34; // percent of the width for names
+    return html`<figure class="hbars">
+      <figcaption class="sr">${columnLabel(c.columns[yi]!)} por ${columnLabel(c.columns[c.label ?? c.x]!)}</figcaption>
+      <ol>
+        ${c.rows.map((r, i) => {
+          const w = (vals[i]! / max) * (100 - labelW - 14);
+          return html`<li>
+            <svg viewBox="0 0 100 ${rowH}" preserveAspectRatio="none" class="hb" aria-hidden="true">${svg`<rect x="${labelW}" y="6" width="${w}" height="${rowH - 12}" class="hb-bar" />`}</svg>
+            <span class="hb-l">${asText(r[c.label ?? c.x]!)}</span>
+            <b class="hb-v">${num(vals[i]!)}</b>
+          </li>`;
+        })}
+      </ol>
+    </figure>`;
   }
 
   protected override willUpdate(changed: PropertyValues): void {
@@ -202,7 +293,7 @@ export class CzChart extends LitElement {
     const c = this.chart;
     if (!c) return html``;
     if (c.type === 'map')
-      return html`<div class="map" tabindex="0" aria-label="Mapa com os pontos do resultado; use as setas para percorrer" @keydown=${this.onKey} @pointerdown=${this.onMapTap}></div>
+      return html`<div class="map" tabindex="0" role="group" aria-roledescription="mapa" aria-label="Mapa com ${c.rows.length} pontos do resultado. Use as setas para percorrer; o ponto escolhido é lido abaixo." @keydown=${this.onKey} @pointerdown=${this.onMapTap}></div>
         ${this.readoutLine()}`;
     if (c.type === 'pie') {
       const yi = c.y[0]!;
@@ -212,18 +303,19 @@ export class CzChart extends LitElement {
         <ul>
           ${c.rows.map(
             (r, i) =>
-              html`<li><span class="sw s${i % SERIES.length}"></span><span>${asText(r[c.x]!)}</span><b>${num(asNumber(r[yi]!))} · ${Math.round((asNumber(r[yi]!) / total) * 100)}%</b></li>`,
+              html`<li><svg class="sw" viewBox="0 0 12 12" aria-hidden="true">${svg`<rect x="2" y="2" width="8" height="8" transform="rotate(45 6 6)" fill=${this.sliceColor(asText(r[c.x]!), i)} />`}</svg><span>${asText(r[c.x]!)}</span><b>${num(asNumber(r[yi]!))} · ${Math.round((asNumber(r[yi]!) / total) * 100)}%</b></li>`,
           )}
         </ul>
       </div>`;
     }
-    return html`<div class="box" tabindex="0" role="img" aria-label="Gráfico; use as setas para percorrer os valores" @keydown=${this.onKey}></div>
+    if (c.type === 'bar' && this.narrow) return this.hbars(c);
+    return html`<div class="box" tabindex="0" role="group" aria-roledescription="gráfico" aria-label="Gráfico de ${TYPE_PT[c.type]}: ${c.y.map((i) => columnLabel(c.columns[i]!)).join(', ')} por ${columnLabel(c.columns[c.x]!)}. Use as setas para percorrer; o valor escolhido é lido abaixo." @keydown=${this.onKey}></div>
       ${this.readoutLine()}`;
   }
 
   protected override updated(changed: PropertyValues): void {
     // Only a new chart rebuilds; a new readout must not tear the plot down.
-    if (!changed.has('chart')) return;
+    if (!changed.has('chart') && !changed.has('narrow')) return;
     this.teardown();
     const c = this.chart;
     if (!c) return;
@@ -239,15 +331,16 @@ export class CzChart extends LitElement {
       this.donut(this.renderRoot.querySelector<HTMLCanvasElement>('canvas')!, c);
       return;
     }
-    const box = this.renderRoot.querySelector<HTMLElement>('.box')!;
-    const w = Math.max(300, box.clientWidth);
+    const box = this.renderRoot.querySelector<HTMLElement>('.box');
+    if (!box) return; // horizontal bars: plain SVG, nothing to build
+    const w = Math.max(200, box.clientWidth);
     this.plot = new uPlot(this.opts(c, w), this.data(c), box);
     // A tap moves the cursor too (touch screens have no hover).
     const over = this.plot.over;
     over.addEventListener('pointerdown', (e) => {
       if (e.pointerType !== 'mouse') this.plot?.setCursor({ left: e.offsetX, top: e.offsetY });
     });
-    this.ro = new ResizeObserver(() => this.plot?.setSize({ width: Math.max(300, box.clientWidth), height: 340 }));
+    this.ro = new ResizeObserver(() => this.plot?.setSize({ width: Math.max(200, box.clientWidth), height: 340 }));
     this.ro.observe(box);
   }
 
@@ -270,7 +363,8 @@ export class CzChart extends LitElement {
     const base = {
       width,
       height: 340,
-      cursor: { points: { size: 8 } },
+      // No drag-to-zoom: it had no visible reset.
+      cursor: { points: { size: 8 }, drag: { x: false, y: false, setScale: false } },
       // live: false keeps the legend to names; values go to the readout (no "--" while idle).
       legend: { show: c.type === 'scatter', live: false },
       hooks: {
@@ -353,8 +447,9 @@ export class CzChart extends LitElement {
       g.arc(cx, cx, R, a + 0.01, b - 0.01);
       g.arc(cx, cx, R * 0.62, b - 0.01, a + 0.01, true);
       g.closePath();
-      g.fillStyle = SERIES[i % SERIES.length]!;
-      g.shadowColor = SERIES[i % SERIES.length]!;
+      const color = this.sliceColor(asText(c.rows[i]![c.x]!), i);
+      g.fillStyle = color;
+      g.shadowColor = color;
       g.shadowBlur = 10;
       g.fill();
       a = b;
@@ -382,6 +477,7 @@ export class CzChart extends LitElement {
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.teardown();
+    this.sizer?.disconnect();
   }
 }
 customElements.define('cz-chart', CzChart);

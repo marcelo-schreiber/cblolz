@@ -16,7 +16,7 @@
   --hex-glow: #0ac8b966;
   --ink: #f0e6d2;
   --ink-2: #a09b8c;
-  --ink-3: #5b5a56;
+  --ink-3: #928d80; /* 4.8:1 or more on every panel (was #5b5a56, 2.7:1) */
   --blue: #3aa0ff;
   --red: #ff4655;
   --ok: #0acf83;
