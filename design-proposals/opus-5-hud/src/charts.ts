@@ -98,6 +98,9 @@ export class CzChart extends LitElement {
       .map {
         cursor: pointer;
       }
+      .map canvas {
+        display: block;
+      }
       .readout {
         min-height: 1.45em;
         margin: 10px 0 0;
@@ -240,7 +243,7 @@ export class CzChart extends LitElement {
     };
     if (c.type === 'map') {
       return c.columns
-        .flatMap((col, i) => (i === c.x || i === c.y[0] ? [] : [`${columnLabel(col)}: ${val(i)}`]))
+        .flatMap((col, i) => (i === c.x || i === c.y[0] ? [] : [`${SECONDS.test(col) ? 'Tempo' : columnLabel(col)}: ${val(i)}`]))
         .join(' · ');
     }
     let lead = c.type === 'line' ? `${columnLabel(c.columns[c.x]!)} ${val(c.x)}` : val(c.label ?? c.x);

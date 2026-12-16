@@ -25,6 +25,8 @@ export class PixiRift {
   private answer: { x: number; y: number }[] | null = null;
   private selected: number | null = null;
   private readonly still = window.matchMedia('(prefers-reduced-motion: reduce)');
+  /** Where each champion was drawn last (CSS pixels), for hover and tap. */
+  private drawn: { nick: string; x: number; y: number }[] = [];
 
   constructor(private host: HTMLElement) {
     this.ready = this.init();
@@ -140,10 +142,12 @@ export class PixiRift {
   /** Replay mode: champion tokens at time t plus pulses for recent fights and objectives. */
   frame(list: PlayerAt[], evts: GameEvent[], t: number): void {
     if (!this.map) return;
+    this.drawn = [];
     for (const pa of list) {
       const tok = this.tokens.get(pa.player.nickname);
       if (!tok) continue;
       const [x, y] = this.px(pa.x, pa.y);
+      this.drawn.push({ nick: pa.player.nickname, x, y });
       tok.root.position.set(x, y);
       tok.root.alpha = pa.dead ? 0.3 : 1;
       // Reduced motion: a steady glow instead of a pulse.
@@ -159,6 +163,21 @@ export class PixiRift {
       this.fx.circle(x, y, 6 + k * 34).stroke({ width: 2.5, color, alpha: 1 - k });
       if (e.event_type !== 'kill') this.fx.circle(x, y, 4).fill({ color: GOLD, alpha: 1 - k });
     }
+  }
+
+  /** The champion drawn nearest a spot on the map (CSS pixels), if one is close enough. */
+  tokenAt(cssX: number, cssY: number): string | null {
+    const reach = Math.max(14, this.size * 0.04);
+    let best: string | null = null;
+    let bestD = reach * reach;
+    for (const d of this.drawn) {
+      const dd = (d.x - cssX) ** 2 + (d.y - cssY) ** 2;
+      if (dd < bestD) {
+        bestD = dd;
+        best = d.nick;
+      }
+    }
+    return best;
   }
 
   /** Safe at any time: before init finishes, init itself releases the app once it resolves. */

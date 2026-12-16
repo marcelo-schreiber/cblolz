@@ -88,6 +88,8 @@ class CzApp extends LitElement {
   private focusAnswer = false;
   /** Set when a question starts or fails: focus moves to the loading or error heading. */
   private focusView = false;
+  /** The answer page the person was on, for "Sair da fila". */
+  private lastAnswer: string | null = null;
   /** "Escreva uma pergunta." under the box after an empty submit (never asks on its own). */
   declare emptyAsk: boolean;
   /** Right/wrong feedback on the current answer: none yet, or the verdict picked. */
@@ -181,7 +183,7 @@ class CzApp extends LitElement {
       padding: 10px 0;
       text-decoration: none;
       color: var(--ink-2);
-      font: 700 11px/1 var(--ui);
+      font: 700 13px/1 var(--ui);
       letter-spacing: 0.12em;
       text-transform: uppercase;
       border-left: 2px solid transparent;
@@ -266,7 +268,7 @@ class CzApp extends LitElement {
       background: none;
       border: 1px solid var(--line-2);
       color: var(--ink-3);
-      font: 600 12px var(--ui);
+      font: 600 13px var(--ui);
       padding: 4px 8px;
       cursor: pointer;
     }
@@ -284,7 +286,7 @@ class CzApp extends LitElement {
     }
     .menu p {
       margin: 6px 0 0;
-      font: 700 11px var(--ui);
+      font: 700 13px var(--ui);
       letter-spacing: 0.12em;
       color: var(--ink-3);
       text-transform: uppercase;
@@ -295,7 +297,7 @@ class CzApp extends LitElement {
       gap: 4px;
     }
     .menu button {
-      font: 600 12px var(--ui);
+      font: 600 13px var(--ui);
       color: var(--ink);
       background: #1e2328;
       border: 1px solid var(--line-2);
@@ -405,9 +407,7 @@ class CzApp extends LitElement {
       .home {
         grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);
       }
-      .hero {
-        grid-row: span 2;
-      }
+
     }
     h1 {
       margin: 0;
@@ -444,6 +444,68 @@ class CzApp extends LitElement {
       outline-offset: 2px;
       border-color: var(--hex);
       box-shadow: 0 0 14px var(--hex-glow);
+    }
+    .skip {
+      position: absolute;
+      left: 8px;
+      top: -60px;
+      z-index: 50;
+      padding: 10px 14px;
+      background: var(--panel-solid);
+      color: var(--gold-1);
+      border: 2px solid var(--hex);
+      font: 700 15px var(--ui);
+    }
+    .skip:focus {
+      top: 8px;
+    }
+    main:focus,
+    [tabindex='-1']:focus {
+      outline: none;
+    }
+    .crumb .short {
+      display: none;
+    }
+    @media (max-width: 760px) {
+      .crumb .long {
+        display: none;
+      }
+      .crumb .short {
+        display: inline;
+      }
+    }
+    .side {
+      display: grid;
+      gap: 22px;
+      align-content: start;
+    }
+    .hint {
+      color: var(--ink-2);
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: none;
+    }
+    .ex-t {
+      margin-top: 26px;
+    }
+    .mission {
+      width: 100%;
+      text-align: left;
+      font: inherit;
+      cursor: pointer;
+    }
+    .notes-box {
+      margin-top: 12px;
+    }
+    .mini-t {
+      margin: 0 0 4px;
+      font: 700 13px var(--ui);
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--gold-2);
+    }
+    .notes.plain li::before {
+      content: '';
     }
     .field-err {
       margin: -6px 0 0;
@@ -535,7 +597,7 @@ class CzApp extends LitElement {
       font: 700 17px/1.2 var(--ui);
     }
     .mission small {
-      font: 700 11px var(--ui);
+      font: 700 13px var(--ui);
       letter-spacing: 0.14em;
       text-transform: uppercase;
       color: var(--gold-3);
@@ -576,7 +638,7 @@ class CzApp extends LitElement {
       }
     }
     footer .legal {
-      font-size: 11px;
+      font-size: 13px;
       max-width: 90ch;
     }
     /* ---------- answer ---------- */
@@ -633,7 +695,7 @@ class CzApp extends LitElement {
     }
     /* Phones and tablets: the answer first, other questions after it as a plain list. */
     .hist-t {
-      font-size: 12px;
+      font-size: 13px;
     }
     .more {
       margin: 8px 0 0;
@@ -668,7 +730,7 @@ class CzApp extends LitElement {
       margin: 16px 0 0;
       padding: 0;
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
       gap: 6px;
     }
     .items li {
@@ -751,7 +813,7 @@ class CzApp extends LitElement {
       top: 0;
       background: var(--panel-solid);
       color: var(--gold-2);
-      font-size: 12px;
+      font-size: 13px;
       letter-spacing: 0.12em;
       text-transform: uppercase;
       padding: 8px 10px;
@@ -848,7 +910,10 @@ class CzApp extends LitElement {
     this.verdict = null;
     this.sent = false;
     this.view = this.fromUrl();
-    window.addEventListener('popstate', () => (this.view = this.fromUrl()));
+    window.addEventListener('popstate', () => {
+      this.stopQuestion();
+      this.view = this.fromUrl();
+    });
     document.addEventListener('keydown', (e) => this.onKey(e));
     if (this.demo && this.view.kind === 'home') {
       const now = immediateOutcome(this.demo, placeholder);
@@ -860,7 +925,8 @@ class CzApp extends LitElement {
 
   private fromUrl(): View {
     const p = params();
-    if (p.get('view') === 'replay') return { kind: 'replay', m: Number(p.get('m') ?? 24) };
+    // The replay opens at the start unless the link names a minute.
+    if (p.get('view') === 'replay') return { kind: 'replay', m: Number(p.get('m') ?? 0) };
     const fx = answerById(p.get('a'));
     if (fx) {
       this.tab = p.get('tab') === 'data' ? 'data' : 'chart';
@@ -871,17 +937,47 @@ class CzApp extends LitElement {
 
   private go(url: string, e?: Event): void {
     e?.preventDefault();
-    // Leaving the queue cancels the question: it must not pop up later on another page.
-    this.abort?.abort();
-    this.timers.forEach((t) => window.clearInterval(t));
+    this.stopQuestion();
     history.pushState(null, '', url);
     this.view = this.fromUrl();
     this.resetFeedback();
     if (this.view.kind === 'answer') {
       this.focusAnswer = true;
       this.announce = `Resposta: ${this.view.fx.response.answer}`;
+      this.lastAnswer = url;
+    } else {
+      // Home and replay: focus the page's heading, so keyboard and screen-reader users land there.
+      this.focusView = true;
+      this.announce = '';
     }
     window.scrollTo({ top: 0 });
+  }
+
+  /** Leaving the queue (link, Back, "Sair da fila") cancels the question: it must not pop up later. */
+  private stopQuestion(): void {
+    this.abort?.abort();
+    this.timers.forEach((t) => window.clearInterval(t));
+  }
+
+  /** "Sair da fila": back to the answer the person came from (or home), with the question kept. */
+  private leaveQueue = () => {
+    const q = this.question;
+    this.go(this.lastAnswer ?? '?');
+    this.question = q;
+    this.focusView = false;
+    this.focusAnswer = false;
+    void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>('textarea')?.focus());
+  };
+
+  /** Examples only fill the box, as on the live site: each question spends budget. */
+  private fillQuestion(q: string): void {
+    this.question = q;
+    this.emptyAsk = false;
+    void this.updateComplete.then(() => {
+      const area = this.renderRoot.querySelector<HTMLTextAreaElement>('textarea');
+      area?.focus();
+      area?.setSelectionRange(q.length, q.length);
+    });
   }
 
   private resetFeedback(): void {
@@ -910,7 +1006,10 @@ class CzApp extends LitElement {
       this.cooldown = err.retryAfter;
       const id = window.setInterval(() => {
         this.cooldown = Math.max(0, this.cooldown - 1);
-        if (this.cooldown === 0) window.clearInterval(id);
+        if (this.cooldown === 0) {
+          window.clearInterval(id);
+          this.announce = 'Você já pode perguntar de novo.';
+        }
       }, 1000);
     }
     return { kind: 'error', err };
@@ -944,6 +1043,7 @@ class CzApp extends LitElement {
         this.view = { kind: 'answer', fx: out.fixture };
         this.focusAnswer = true;
         this.announce = `Resposta: ${out.fixture.response.answer}`;
+        this.lastAnswer = `?a=${out.fixture.id}`;
         this.question = '';
         this.resetFeedback();
       }
@@ -975,6 +1075,12 @@ class CzApp extends LitElement {
     if (d) void this.submit(placeholder);
     else this.view = { kind: 'home' };
   }
+
+  /** Fragment links don't reach into the shadow root, so the skip link moves focus itself. */
+  private skip = (e: Event) => {
+    e.preventDefault();
+    this.renderRoot.querySelector<HTMLElement>('#main')?.focus();
+  };
 
   private toggleMenu = () => {
     this.menu = !this.menu;
@@ -1031,22 +1137,24 @@ class CzApp extends LitElement {
   private home() {
     return html`<div class="home">
       <section class="frame hero">
-        <h1>cblolz</h1>
+        <h1 id="view-title" tabindex="-1">cblolz</h1>
         <p class="sub">Pergunte sobre o CBLOL de 2022 a 2026: splits, playoffs e promoções.</p>
         ${this.askForm()}
-        <ul class="missions" aria-label="Exemplos">
+        <h2 class="label ex-t" id="ex-t">Exemplos <span class="hint">· toque para usar</span></h2>
+        <ul class="missions" aria-labelledby="ex-t">
           ${examples.map((ex) => {
             const fx = answerById(ex.id)!;
             return html`<li>
-              <a class="mission" href="?a=${ex.id}" @click=${(e: Event) => (e.preventDefault(), void this.submit(fx.question, fx))}>
+              <button class="mission" type="button" @click=${() => this.fillQuestion(fx.question)}>
                 <span class="g">${chartIcon(fx.chartHint?.type)}</span>
                 <b>${fx.question}</b>
                 <small>${TYPE[fx.chartHint?.type ?? ''] ?? 'Texto'}</small>
-              </a>
+              </button>
             </li>`;
           })}
         </ul>
       </section>
+      <div class="side">
       <section class="frame">
         <h2 class="label">Assistir</h2>
         <a class="spectate" href="?view=replay" @click=${(e: Event) => this.go('?view=replay', e)}>
@@ -1058,6 +1166,7 @@ class CzApp extends LitElement {
         <h2 class="label" id="faq-t">Perguntas frequentes</h2>
         ${faq.map((f) => html`<details><summary>${f.q}</summary><p>${f.a}</p></details>`)}
       </section>
+      </div>
     </div>`;
   }
 
@@ -1089,7 +1198,18 @@ class CzApp extends LitElement {
         ${fx.id === 'text' ? html`<a class="cta btn-hex" href="?view=replay" @click=${(e: Event) => this.go('?view=replay', e)}>Assistir ao jogo 5</a>` : nothing}
         ${tiles.length ? html`<ol class="items" aria-label="Destaques">${tiles.map((it) => html`<li><span>${it.label}</span><b>${it.value}</b></li>`)}</ol>` : nothing}
         ${more > 0 ? html`<p class="more">Mais ${more} na aba Dados.</p>` : nothing}
-        ${r.assumptions.length + r.notes.length ? html`<ul class="notes">${[...r.assumptions, ...r.notes].map((n) => html`<li>${n}</li>`)}</ul>` : nothing}
+        ${r.assumptions.length
+          ? html`<div class="notes-box">
+              <h3 class="mini-t">Suposições</h3>
+              <ul class="notes">${r.assumptions.map((n) => html`<li>${n}</li>`)}</ul>
+            </div>`
+          : nothing}
+        ${r.notes.length
+          ? html`<div class="notes-box">
+              <h3 class="mini-t">Observações</h3>
+              <ul class="notes plain">${r.notes.map((n) => html`<li>${n}</li>`)}</ul>
+            </div>`
+          : nothing}
         <div class="tabs" role="tablist" aria-label="Ver como" @keydown=${(e: KeyboardEvent) => this.onTabKey(e, rc !== null)}>
           <button role="tab" id="tab-chart" aria-controls="panel" aria-selected=${String(tab === 'chart')} tabindex=${tab === 'chart' ? 0 : -1} ?disabled=${!rc} @click=${() => (this.tab = 'chart')}>Gráfico${rc ? ` · ${TYPE[rc.type]}` : ': nenhum'}</button>
           <button role="tab" id="tab-data" aria-controls="panel" aria-selected=${String(tab === 'data')} tabindex=${tab === 'data' ? 0 : -1} @click=${() => (this.tab = 'data')}>Dados · ${r.data.rows.length}</button>
@@ -1117,18 +1237,24 @@ class CzApp extends LitElement {
 
   /** Same flow as the real site: "Certa" sends at once; "Errada" opens an optional comment. */
   private feedback() {
-    if (this.sent) return html`<p class="fb" role="status">Obrigado.</p>`;
+    if (this.sent) return html`<p class="fb" id="fb-done" tabindex="-1" role="status">Obrigado.</p>`;
     return html`<div class="fb" role="group" aria-labelledby="fb-t">
       <span class="fb-t" id="fb-t">A resposta está certa?</span>
-      <button class="ghost" aria-pressed=${String(this.verdict === 'right')} @click=${() => ((this.verdict = 'right'), (this.sent = true))}>Certa</button>
+      <button class="ghost" aria-pressed=${String(this.verdict === 'right')} @click=${() => ((this.verdict = 'right'), this.sendFeedback())}>Certa</button>
       <button class="ghost" aria-pressed=${String(this.verdict === 'wrong')} aria-expanded=${String(this.verdict === 'wrong')} aria-controls="fb-form" @click=${this.openWrong}>Errada</button>
       ${this.verdict === 'wrong'
-        ? html`<form class="fb-form" id="fb-form" @submit=${(e: Event) => (e.preventDefault(), (this.sent = true))}>
+        ? html`<form class="fb-form" id="fb-form" @submit=${(e: Event) => (e.preventDefault(), this.sendFeedback())}>
             <textarea rows="2" maxlength="1000" placeholder="O que está errado? (opcional)" aria-label="O que está errado"></textarea>
             <button class="ghost" type="submit">Enviar</button>
           </form>`
         : nothing}
     </div>`;
+  }
+
+  /** The buttons go away once sent, so focus moves to the thanks. */
+  private sendFeedback(): void {
+    this.sent = true;
+    void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>('#fb-done')?.focus());
   }
 
   private openWrong = () => {
@@ -1144,7 +1270,7 @@ class CzApp extends LitElement {
       <h2 id="view-title" tabindex="-1">${asleep ? 'Acordando o servidor' : 'Procurando a resposta'}</h2>
       <div class="timer" aria-hidden="true">${mm}</div>
       <p>${asleep ? 'Tempo estimado 0:40 (até 2:00). O servidor gratuito dorme quando ninguém usa.' : html`“${q}”<br />Costuma levar uns 10 s.`}</p>
-      <button class="ghost" @click=${() => (this.abort?.abort(), this.go('?'))}>Sair da fila</button>
+      <button class="ghost" @click=${this.leaveQueue}>Sair da fila</button>
     </section>`;
   }
 
@@ -1168,6 +1294,7 @@ class CzApp extends LitElement {
     const cur = v.kind === 'replay' ? 'replay' : v.kind === 'home' ? 'home' : 'answer';
     const crumb = v.kind === 'replay' ? `Espectador · ${game.tournament} · final, jogo 5` : v.kind === 'answer' ? 'Respostas' : v.kind === 'loading' ? 'Na fila' : v.kind === 'error' ? 'Aviso' : 'Início';
     return html`
+      <a class="skip" href="#main" @click=${this.skip}>Pular para o conteúdo</a>
       <nav class="rail" aria-label="Principal">
         <a class="logo" href="?" @click=${(e: Event) => this.go('?', e)} aria-label="cblolz, início"><span>c</span></a>
         <a href="?" aria-current=${cur === 'home' ? 'page' : nothing} @click=${(e: Event) => this.go('?', e)}><span class="ic" aria-hidden="true">⌂</span>Início</a>
@@ -1175,7 +1302,7 @@ class CzApp extends LitElement {
         <a href="?view=replay" aria-current=${cur === 'replay' ? 'page' : nothing} @click=${(e: Event) => this.go('?view=replay', e)}><span class="ic" aria-hidden="true">◉</span>Replay</a>
       </nav>
       <header class="top">
-        <span class="crumb">${crumb}</span>
+        <span class="crumb"><span class="long">${crumb}</span><span class="short" aria-hidden="true">${v.kind === 'replay' ? 'Replay' : crumb}</span></span>
         <span class="status" data-s=${this.status} role="status"><span class="dot" aria-hidden="true"></span>${statusLabel[this.status]}</span>
         <button class="menu-btn" aria-expanded=${String(this.menu)} aria-controls="menu" @click=${this.toggleMenu}>Estados</button>
         ${this.menu
@@ -1187,13 +1314,13 @@ class CzApp extends LitElement {
             </div>`
           : nothing}
       </header>
-      <main>
+      <main id="main" tabindex="-1">
         ${v.kind === 'home'
           ? this.home()
           : v.kind === 'answer'
             ? this.answer(v.fx)
             : v.kind === 'replay'
-              ? html`<h1 class="sr">Replay: ${game.blue_team} × ${game.red_team}, ${game.tournament}, final, jogo 5</h1>
+              ? html`<h1 class="sr" id="view-title" tabindex="-1">Replay: ${game.blue_team} × ${game.red_team}, ${game.tournament}, final, jogo 5</h1>
                   <cz-replay .t=${v.m * 60}></cz-replay>`
               : v.kind === 'loading'
                 ? this.loading(v.q, v.asleep)

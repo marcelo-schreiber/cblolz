@@ -37,3 +37,13 @@ body {
   font: 500 16px/1.45 var(--ui);
   min-height: 100vh;
 }
+/* Focused items never hide behind the sticky top bar or the phones' bottom nav (WCAG 2.4.11). */
+html {
+  scroll-padding-top: 64px;
+  scroll-padding-bottom: 24px;
+}
+@media (max-width: 760px) {
+  html {
+    scroll-padding-bottom: 88px;
+  }
+}

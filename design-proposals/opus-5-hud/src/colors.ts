@@ -1,6 +1,6 @@
 // Colors shared by charts and the replay. Team colors (blue/red side) never appear in the
 // categorical palette, so a series is never mistaken for a side.
-export const SERIES = ['#0ac8b9', '#c8aa6e', '#b48cff', '#0acf83', '#f0e6d2', '#e879f9', '#fb923c'];
+export const SERIES = ['#0ac8b9', '#c8aa6e', '#b48cff', '#f0e6d2', '#e879f9', '#fb923c', '#a3e635'];
 
 /** Dragon colors by Riot subtype and by the Portuguese name the answers use. */
 export const DRAGON: Record<string, string> = {
