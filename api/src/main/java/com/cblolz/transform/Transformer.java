@@ -110,6 +110,13 @@ public final class Transformer {
     private final List<Row> teams = new ArrayList<>();
     private final Map<String, Integer> playerIdByLink = new HashMap<>();
     private final List<Row> players = new ArrayList<>();
+    private final Map<String, HistoryRows.Player> playersByName = new HashMap<>();
+    private final List<Organizations.Team> teamsInData = new ArrayList<>();
+    private final Map<String, String> organizations = new HashMap<>();
+    private final Map<String, String> teamPageByName = new HashMap<>();
+    private final List<TeamNames.Team> teamNames = new ArrayList<>();
+    // Tournament page to what results and awards need to know about it, filled from its games.
+    private final Map<String, HistoryRows.Tournament> playedTournaments = new TreeMap<>();
     private final List<Row> games = new ArrayList<>();
     private final List<Row> teamStats = new ArrayList<>();
     private final List<Row> playerStats = new ArrayList<>();
@@ -157,7 +164,53 @@ public final class Transformer {
       db.insert(ItemSales.TABLE, itemSales);
       db.insert(LevelUps.TABLE, levelUps);
       db.insert(SpellCasts.TABLE, spellCasts);
+      writeHistory(db);
       db.appendTableComment(Games.TABLE, TournamentPages.coverage(coverage));
+    }
+
+    /** Placings, awards and players' teams, after the games say who played where. */
+    private void writeHistory(DuckDbWriter db) {
+      TeamNames names = new TeamNames(teamNames, teamPageByName);
+      db.insert(
+          Tables.TournamentResults.TABLE,
+          HistoryRows.results(raw.cargo("tournament_results"), playedTournaments, names));
+      Map<String, String> tournamentOfGame =
+          games.stream()
+              .collect(
+                  Collectors.toMap(game -> game.get(Games.ID), game -> game.get(Games.TOURNAMENT)));
+      Map<HistoryRows.Played, Integer> teamOfPlayer = new HashMap<>();
+      for (Row stats : playerStats) {
+        teamOfPlayer.put(
+            new HistoryRows.Played(
+                tournamentOfGame.get(stats.get(PlayerGameStats.GAME_ID)),
+                stats.get(PlayerGameStats.PLAYER_ID)),
+            stats.get(PlayerGameStats.TEAM_ID));
+      }
+      List<Row> awards =
+          HistoryRows.awards(
+              raw.cargo("awards"), playedTournaments, names, playersByName, teamOfPlayer);
+      db.insert(Tables.Awards.TABLE, awards);
+      Map<String, String> others = new TreeMap<>();
+      for (Map<String, String> tenure : raw.cargo("tenures")) {
+        String team = blankToNull(tenure.get("Team"));
+        if (team != null) {
+          others.put(team, names.page(team));
+        }
+      }
+      Map<String, String> clubs =
+          new HashMap<>(
+              Organizations.others(teamsInData, organizations, raw.cargo("team_renames"), others));
+      // A name that played in the data keeps its club, override included.
+      for (String team : others.keySet()) {
+        Integer id = teamIds.get(lower(team));
+        if (id != null) {
+          clubs.put(team, teams.get(id - 1).get(Teams.ORGANIZATION));
+        }
+      }
+      db.insert(
+          Tables.PlayerTeams.TABLE,
+          HistoryRows.playerTeams(raw.cargo("tenures"), names, playersByName, clubs));
+      db.appendTableComment(Tables.Awards.TABLE, TournamentPages.awardsCoverage(awards));
     }
 
     private void loadDataDragon() {
@@ -222,9 +275,10 @@ public final class Transformer {
         infoByPage.putIfAbsent(lower(row.get("OverviewPage")), row);
       }
       Map<String, String> pageByName = new HashMap<>();
-      for (Map<String, String> row : raw.cargoIfPresent("team_redirects")) {
+      for (Map<String, String> row : raw.cargo("team_redirects")) {
         pageByName.putIfAbsent(lower(row.get("AllName")), row.get("Page"));
       }
+      teamPageByName.putAll(pageByName);
       Map<String, String> spellingByName = new TreeMap<>();
       Map<String, LocalDateTime> lastPlayed = new HashMap<>();
       for (Map<String, String> game : raw.cargo("scoreboard_games")) {
@@ -236,7 +290,6 @@ public final class Transformer {
           lastPlayed.merge(lower(name), start, (a, b) -> a.isAfter(b) ? a : b);
         }
       }
-      List<Organizations.Team> inData = new ArrayList<>();
       Map<String, Map<String, String>> infoByName = new HashMap<>();
       for (String name : spellingByName.values()) {
         String page = pageByName.getOrDefault(lower(name), name);
@@ -246,11 +299,12 @@ public final class Transformer {
               "No Leaguepedia team page for '%s' (redirects to '%s')".formatted(name, page));
         }
         infoByName.put(name, info);
-        inData.add(
+        teamsInData.add(
             new Organizations.Team(name, info.get("OverviewPage"), lastPlayed.get(lower(name))));
       }
-      Map<String, String> organizations =
-          Organizations.resolve(inData, raw.cargo("team_renames"), properties.organizations());
+      organizations.putAll(
+          Organizations.resolve(
+              teamsInData, raw.cargo("team_renames"), properties.organizations()));
       int id = 1;
       for (String name : spellingByName.values()) {
         Map<String, String> info = infoByName.get(name);
@@ -266,6 +320,8 @@ public final class Transformer {
         team.set(Teams.LEAGUEPEDIA_PAGE, info.get("OverviewPage"));
         teams.add(team);
         teamIds.put(lower(name), id);
+        teamNames.add(
+            new TeamNames.Team(id, name, info.get("OverviewPage"), blankToNull(info.get("Short"))));
         id++;
       }
     }
@@ -324,10 +380,15 @@ public final class Transformer {
                 .orElseThrow()
                 .getKey());
         player.set(Players.LEAGUEPEDIA_PAGE, page);
+        String retired = info == null ? null : blankToNull(info.get("IsRetired"));
+        player.set(Players.RETIRED, retired == null ? null : "1".equals(retired));
         players.add(player);
+        playersByName.put(lower(page), new HistoryRows.Player(id, player.get(Players.NICKNAME)));
         idByPage.put(page, id++);
       }
       pageByLink.forEach((link, page) -> playerIdByLink.put(link, idByPage.get(page)));
+      pageByLink.forEach(
+          (link, page) -> playersByName.putIfAbsent(lower(link), playersByName.get(lower(page))));
     }
 
     private void loadGames() {
@@ -409,6 +470,16 @@ public final class Transformer {
       row.set(Games.RED_TEAM_ID, red);
       row.set(Games.WINNER_TEAM_ID, blueWon ? blue : red);
       games.add(row);
+      playedTournaments.merge(
+          tournament.get("OverviewPage"),
+          new HistoryRows.Tournament(
+              row.get(Games.TOURNAMENT),
+              row.get(Games.YEAR),
+              row.get(Games.COMPETITION),
+              row.get(Games.SPLIT),
+              row.get(Games.PLAYOFFS),
+              Set.of(blue, red)),
+          HistoryRows.Tournament::with);
       coverage.add(
           new TournamentPages.Game(
               tournament.get("OverviewPage"),

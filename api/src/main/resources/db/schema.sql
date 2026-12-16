@@ -27,7 +27,8 @@ CREATE TABLE players (
   country VARCHAR,
   birth_date DATE,
   main_role VARCHAR,
-  leaguepedia_page VARCHAR NOT NULL UNIQUE
+  leaguepedia_page VARCHAR NOT NULL UNIQUE,
+  retired BOOLEAN
 );
 COMMENT ON TABLE players IS 'Jogadores que atuaram em pelo menos um jogo.';
 COMMENT ON COLUMN players.id IS 'Identificador.';
@@ -37,6 +38,7 @@ COMMENT ON COLUMN players.country IS 'País de nascimento, em inglês, ex.: ''Br
 COMMENT ON COLUMN players.birth_date IS 'Data de nascimento.';
 COMMENT ON COLUMN players.main_role IS 'Função mais jogada: ''top'' (topo), ''jungle'' (caçador/selva), ''mid'' (meio), ''adc'' (atirador) ou ''support'' (suporte).';
 COMMENT ON COLUMN players.leaguepedia_page IS 'Página no Leaguepedia.';
+COMMENT ON COLUMN players.retired IS 'Aposentado, na data da coleta.';
 
 CREATE TABLE champions (
   id INTEGER PRIMARY KEY,
@@ -417,3 +419,61 @@ COMMENT ON COLUMN spell_casts.player_id IS 'players.id.';
 COMMENT ON COLUMN spell_casts.team_id IS 'teams.id.';
 COMMENT ON COLUMN spell_casts.spell IS 'Habilidade do campeão: ''Q'', ''W'', ''E'' ou ''R'' (ultimate). Ou o feitiço, como em player_game_stats.summoner_spells: ''Flash'', ''Smite'' (Golpear), ''Teleport'', ''Ignite'' (Incendiar), ''Heal'' (Curar), ''Exhaust'' (Exaustão), ''Barrier'', ''Cleanse'', ''Ghost''.';
 COMMENT ON COLUMN spell_casts.casts IS 'Usos.';
+
+CREATE TABLE tournament_results (
+  tournament VARCHAR NOT NULL,
+  year INTEGER NOT NULL,
+  competition VARCHAR NOT NULL,
+  split INTEGER,
+  phase VARCHAR NOT NULL,
+  team_id INTEGER NOT NULL REFERENCES teams (id),
+  place INTEGER,
+  champion BOOLEAN NOT NULL,
+  qualified BOOLEAN
+);
+COMMENT ON TABLE tournament_results IS 'Classificação final de cada torneio, uma linha por time: campeões, títulos, vices e colocações. Título é do clube: junte teams e conte por organization.';
+COMMENT ON COLUMN tournament_results.tournament IS 'Como games.tournament.';
+COMMENT ON COLUMN tournament_results.year IS 'Como games.year.';
+COMMENT ON COLUMN tournament_results.competition IS 'Como games.competition.';
+COMMENT ON COLUMN tournament_results.split IS 'Como games.split.';
+COMMENT ON COLUMN tournament_results.phase IS '''playoffs'' (termina em mata-mata), ''regular_season'' (só fase de pontos: o 1º não é campeão) ou ''promotion''.';
+COMMENT ON COLUMN tournament_results.team_id IS 'teams.id.';
+COMMENT ON COLUMN tournament_results.place IS 'Colocação (empate em 5º e 6º vira 5). NULL na promoção.';
+COMMENT ON COLUMN tournament_results.champion IS 'true no campeão. Vice: phase = ''playoffs'' AND place = 2.';
+COMMENT ON COLUMN tournament_results.qualified IS 'Só na promoção: ficou com a vaga.';
+
+CREATE TABLE awards (
+  tournament VARCHAR NOT NULL,
+  year INTEGER NOT NULL,
+  competition VARCHAR NOT NULL,
+  split INTEGER,
+  award VARCHAR NOT NULL,
+  team_rank INTEGER,
+  player_id INTEGER REFERENCES players (id),
+  name VARCHAR NOT NULL,
+  team_id INTEGER REFERENCES teams (id)
+);
+COMMENT ON TABLE awards IS 'Prêmios individuais, uma linha por premiado. Muitos torneios não têm.';
+COMMENT ON COLUMN awards.tournament IS 'Como games.tournament.';
+COMMENT ON COLUMN awards.year IS 'Como games.year.';
+COMMENT ON COLUMN awards.competition IS 'Como games.competition.';
+COMMENT ON COLUMN awards.split IS 'Como games.split.';
+COMMENT ON COLUMN awards.award IS '''Most Valuable Player'' (MVP), ''Finals MVP'' (MVP da final), ''All Pro Team'' (seleção), ''Rookie of the Year'' ou ''Outstanding Rookie'' (revelação), ''Most Fearless Player'' ou ''Coaching Staff'' (comissão técnica).';
+COMMENT ON COLUMN awards.team_rank IS 'Na seleção: 1ª, 2ª ou 3ª.';
+COMMENT ON COLUMN awards.player_id IS 'players.id. NULL em prêmio de comissão.';
+COMMENT ON COLUMN awards.name IS 'Premiado.';
+COMMENT ON COLUMN awards.team_id IS 'teams.id.';
+
+CREATE TABLE player_teams (
+  player_id INTEGER NOT NULL REFERENCES players (id),
+  team_name VARCHAR NOT NULL,
+  organization VARCHAR NOT NULL,
+  joined_on DATE,
+  left_on DATE
+);
+COMMENT ON TABLE player_teams IS 'Histórico de times de cada jogador (também antes de 2022, base e outras ligas), na data da coleta. Só para ''por quais times passou'' e ''onde está''. Quem jogou por um time nos jogos: player_game_stats.';
+COMMENT ON COLUMN player_teams.player_id IS 'players.id.';
+COMMENT ON COLUMN player_teams.team_name IS 'Time, como se chamava.';
+COMMENT ON COLUMN player_teams.organization IS 'Clube, como teams.organization.';
+COMMENT ON COLUMN player_teams.joined_on IS 'Entrada.';
+COMMENT ON COLUMN player_teams.left_on IS 'Saída. NULL: ainda está.';

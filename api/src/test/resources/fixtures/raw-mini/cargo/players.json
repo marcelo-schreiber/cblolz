@@ -11,20 +11,7 @@
   "Role": "Jungle",
   "Team": "",
   "Residency": "Brazil",
-  "Birthdate__precision": "1"
- },
- {
-  "AllName": "DyNquedo",
-  "OverviewPage": "DyNquedo",
-  "ID": "dyNquedo",
-  "Name": "Matheus Rossini Miranda",
-  "NativeName": "",
-  "Country": "Brazil",
-  "NationalityPrimary": "",
-  "Birthdate": "1997-10-14",
-  "Role": "Streamer",
-  "Team": "paiN Gaming",
-  "Residency": "Brazil",
+  "IsRetired": "0",
   "Birthdate__precision": "1"
  },
  {
@@ -39,6 +26,7 @@
   "Role": "Support",
   "Team": "",
   "Residency": "Brazil",
+  "IsRetired": "1",
   "Birthdate__precision": "1"
  },
  {
@@ -53,6 +41,7 @@
   "Role": "Top",
   "Team": "",
   "Residency": "Brazil",
+  "IsRetired": "0",
   "Birthdate__precision": "1"
  },
  {
@@ -67,20 +56,22 @@
   "Role": "Bot",
   "Team": "",
   "Residency": "Korea",
+  "IsRetired": "0",
   "Birthdate__precision": "1"
  },
  {
-  "AllName": "Tinowns",
-  "OverviewPage": "Tinowns",
-  "ID": "tinowns",
-  "Name": "Thiago Sartori",
+  "AllName": "DyNquedo",
+  "OverviewPage": "DyNquedo",
+  "ID": "dyNquedo",
+  "Name": "Matheus Rossini Miranda",
   "NativeName": "",
   "Country": "Brazil",
   "NationalityPrimary": "",
-  "Birthdate": "1997-05-06",
-  "Role": "Mid",
-  "Team": "",
+  "Birthdate": "1997-10-14",
+  "Role": "Streamer",
+  "Team": "paiN Gaming",
   "Residency": "Brazil",
+  "IsRetired": "0",
   "Birthdate__precision": "1"
  },
  {
@@ -95,6 +86,7 @@
   "Role": "Bot",
   "Team": "",
   "Residency": "Brazil",
+  "IsRetired": "0",
   "Birthdate__precision": "1"
  },
  {
@@ -109,6 +101,7 @@
   "Role": "Support",
   "Team": "",
   "Residency": "North America",
+  "IsRetired": "0",
   "Birthdate__precision": "1"
  },
  {
@@ -123,6 +116,7 @@
   "Role": "Jungle",
   "Team": "L Guide Gaming",
   "Residency": "Korea",
+  "IsRetired": "0",
   "Birthdate__precision": "1"
  },
  {
@@ -137,6 +131,22 @@
   "Role": "Top",
   "Team": "",
   "Residency": "Brazil",
+  "IsRetired": "0",
+  "Birthdate__precision": "1"
+ },
+ {
+  "AllName": "Tinowns",
+  "OverviewPage": "Tinowns",
+  "ID": "tinowns",
+  "Name": "Thiago Sartori",
+  "NativeName": "",
+  "Country": "Brazil",
+  "NationalityPrimary": "",
+  "Birthdate": "1997-05-06",
+  "Role": "Mid",
+  "Team": "",
+  "Residency": "Brazil",
+  "IsRetired": "0",
   "Birthdate__precision": "1"
  }
 ]

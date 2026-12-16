@@ -48,10 +48,19 @@ final class Tables {
     static final Column<LocalDate> BIRTH_DATE = date("birth_date", true);
     static final Column<String> MAIN_ROLE = varchar("main_role", true);
     static final Column<String> LEAGUEPEDIA_PAGE = varchar("leaguepedia_page");
+    static final Column<Boolean> RETIRED = bool("retired", true);
 
     static final Table TABLE =
         new Table(
-            "players", ID, NICKNAME, REAL_NAME, COUNTRY, BIRTH_DATE, MAIN_ROLE, LEAGUEPEDIA_PAGE);
+            "players",
+            ID,
+            NICKNAME,
+            REAL_NAME,
+            COUNTRY,
+            BIRTH_DATE,
+            MAIN_ROLE,
+            LEAGUEPEDIA_PAGE,
+            RETIRED);
 
     private Players() {}
   }
@@ -467,6 +476,76 @@ final class Tables {
     private SpellCasts() {}
   }
 
+  /** {@code tournament_results}. */
+  static final class TournamentResults {
+    static final Column<String> TOURNAMENT = varchar("tournament");
+    static final Column<Integer> YEAR = integer("year");
+    static final Column<String> COMPETITION = varchar("competition");
+    static final Column<Integer> SPLIT = integer("split", true);
+    static final Column<String> PHASE = varchar("phase");
+    static final Column<Integer> TEAM_ID = integer("team_id");
+    static final Column<Integer> PLACE = integer("place", true);
+    static final Column<Boolean> CHAMPION = bool("champion");
+    static final Column<Boolean> QUALIFIED = bool("qualified", true);
+
+    static final Table TABLE =
+        new Table(
+            "tournament_results",
+            TOURNAMENT,
+            YEAR,
+            COMPETITION,
+            SPLIT,
+            PHASE,
+            TEAM_ID,
+            PLACE,
+            CHAMPION,
+            QUALIFIED);
+
+    private TournamentResults() {}
+  }
+
+  /** {@code awards}. */
+  static final class Awards {
+    static final Column<String> TOURNAMENT = varchar("tournament");
+    static final Column<Integer> YEAR = integer("year");
+    static final Column<String> COMPETITION = varchar("competition");
+    static final Column<Integer> SPLIT = integer("split", true);
+    static final Column<String> AWARD = varchar("award");
+    static final Column<Integer> TEAM_RANK = integer("team_rank", true);
+    static final Column<Integer> PLAYER_ID = integer("player_id", true);
+    static final Column<String> NAME = varchar("name");
+    static final Column<Integer> TEAM_ID = integer("team_id", true);
+
+    static final Table TABLE =
+        new Table(
+            "awards",
+            TOURNAMENT,
+            YEAR,
+            COMPETITION,
+            SPLIT,
+            AWARD,
+            TEAM_RANK,
+            PLAYER_ID,
+            NAME,
+            TEAM_ID);
+
+    private Awards() {}
+  }
+
+  /** {@code player_teams}. */
+  static final class PlayerTeams {
+    static final Column<Integer> PLAYER_ID = integer("player_id");
+    static final Column<String> TEAM_NAME = varchar("team_name");
+    static final Column<String> ORGANIZATION = varchar("organization");
+    static final Column<LocalDate> JOINED_ON = date("joined_on", true);
+    static final Column<LocalDate> LEFT_ON = date("left_on", true);
+
+    static final Table TABLE =
+        new Table("player_teams", PLAYER_ID, TEAM_NAME, ORGANIZATION, JOINED_ON, LEFT_ON);
+
+    private PlayerTeams() {}
+  }
+
   /** Every table, in the order they are written. */
   static final List<Table> ALL =
       List.of(
@@ -483,5 +562,8 @@ final class Tables {
           ItemPurchases.TABLE,
           ItemSales.TABLE,
           LevelUps.TABLE,
-          SpellCasts.TABLE);
+          SpellCasts.TABLE,
+          TournamentResults.TABLE,
+          Awards.TABLE,
+          PlayerTeams.TABLE);
 }

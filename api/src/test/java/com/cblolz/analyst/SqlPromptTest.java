@@ -70,7 +70,7 @@ class SqlPromptTest {
             .contains("- " + column.name() + " " + column.type() + ": " + column.comment());
       }
     }
-    assertThat(schema.tables()).hasSize(16);
+    assertThat(schema.tables()).hasSize(19);
   }
 
   @Test

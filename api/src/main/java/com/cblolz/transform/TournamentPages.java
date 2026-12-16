@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -113,6 +114,27 @@ final class TournamentPages {
     stagesByEdition.forEach(
         (edition, stages) -> editions.add(edition + " (" + joinPortuguese(stages) + ")"));
     return "Torneios no banco: %s, %d jogos.".formatted(joinPortuguese(editions), games.size());
+  }
+
+  /**
+   * The sentence, in Portuguese, that says which tournaments have awards: Leaguepedia has them for
+   * some only, so "no row" must not read as "nobody won".
+   */
+  static String awardsCoverage(List<Row> awards) {
+    Map<Integer, List<String>> byYear = new TreeMap<>();
+    for (Row award : awards) {
+      String tournament = award.get(Tables.Awards.TOURNAMENT);
+      List<String> names =
+          byYear.computeIfAbsent(award.get(Tables.Awards.YEAR), y -> new ArrayList<>());
+      if (!names.contains(tournament)) {
+        names.add(tournament);
+      }
+    }
+    if (byYear.isEmpty()) {
+      return "Há prêmios de: nenhum torneio.";
+    }
+    List<String> names = byYear.values().stream().flatMap(List::stream).toList();
+    return "Há prêmios só de: " + String.join(", ", names) + ".";
   }
 
   /** "a", "a e b", "a, b e c". */

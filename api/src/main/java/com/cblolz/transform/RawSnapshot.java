@@ -48,16 +48,6 @@ final class RawSnapshot {
     }
   }
 
-  /**
-   * A Cargo table that older snapshots do not have (team_redirects, since 14.3): empty when the
-   * file is absent. Use only where empty is a safe answer that fails loudly later if it is not.
-   */
-  List<Map<String, String>> cargoIfPresent(String table) {
-    return Files.isRegularFile(root.resolve("cargo").resolve(table + ".json"))
-        ? cargo(table)
-        : List.of();
-  }
-
   JsonNode game(String id) {
     return gzipJson(root.resolve("games").resolve(id + ".json.gz"));
   }
