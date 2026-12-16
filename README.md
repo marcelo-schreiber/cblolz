@@ -76,7 +76,7 @@ flowchart LR
 
 ## By the numbers
 
-**Accuracy today:** 88% with the default model (34 questions × 2 runs: 79% on the `test` split, 95% on `dev`, which the prompt is tuned on), about US$ 0.0001 per question.
+**Accuracy today:** 91% with the default model (34 questions × 3 runs: 90% on the `test` split, 92% on `dev`, which the prompt is tuned on), about US$ 0.0001 per question.
 
 **Model choice** (an earlier comparison: 25 questions × 2 runs on the 2025 data alone, thinking off):
 
