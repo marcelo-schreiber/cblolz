@@ -40,6 +40,37 @@ final class Organizations {
   private Organizations() {}
 
   /**
+   * The clubs of teams that played no game in the data (a player's earlier teams). Such a team
+   * belongs to a club in the data when renames link them; otherwise it goes by its current page.
+   * These names never name a club in the data.
+   *
+   * @param teams the team pages in the data
+   * @param organizations what {@link #resolve} gave for them
+   * @param others team name to its current page
+   * @return each of the other names to its organization
+   */
+  static Map<String, String> others(
+      List<Team> teams,
+      Map<String, String> organizations,
+      List<Map<String, String>> renames,
+      Map<String, String> others) {
+    Map<String, String> parent = linked(teams, renames);
+    Map<String, String> byClub = new HashMap<>();
+    for (Team team : teams) {
+      byClub.putIfAbsent(find(parent, team.name()), organizations.get(team.name()));
+    }
+    Map<String, String> result = new HashMap<>();
+    others.forEach((name, page) -> {
+      String club = byClub.get(find(parent, name));
+      if (club == null) {
+        club = byClub.get(find(parent, page));
+      }
+      result.put(name, club == null ? page : club);
+    });
+    return result;
+  }
+
+  /**
    * @param teams the team pages in the data
    * @param renames TeamRenames rows (OriginalName, NewName, Verb)
    * @param overrides team name to organization, applied last
@@ -49,20 +80,7 @@ final class Organizations {
       List<Team> teams,
       List<Map<String, String>> renames,
       List<TransformProperties.Organization> overrides) {
-    Map<String, String> parent = new HashMap<>();
-    for (Team team : teams) {
-      union(parent, team.name(), team.page());
-    }
-    for (Map<String, String> rename : renames) {
-      String verb = lower(rename.get("Verb")).strip();
-      if (SAME_CLUB.contains(verb)) {
-        union(parent, rename.get("OriginalName"), rename.get("NewName"));
-      } else if (!OTHER_CLUB.contains(verb)) {
-        throw new IllegalStateException(
-            "TeamRenames verb '%s' (%s -> %s) is not classified: add it to Organizations"
-                .formatted(rename.get("Verb"), rename.get("OriginalName"), rename.get("NewName")));
-      }
-    }
+    Map<String, String> parent = linked(teams, renames);
 
     Map<String, Team> newestByClub = new HashMap<>();
     Comparator<Team> newest =
@@ -90,6 +108,25 @@ final class Organizations {
       organization.put(name, override.organization());
     }
     return organization;
+  }
+
+  /** Names that are one club: each team with its page, and every rename or rebrand. */
+  private static Map<String, String> linked(List<Team> teams, List<Map<String, String>> renames) {
+    Map<String, String> parent = new HashMap<>();
+    for (Team team : teams) {
+      union(parent, team.name(), team.page());
+    }
+    for (Map<String, String> rename : renames) {
+      String verb = lower(rename.get("Verb")).strip();
+      if (SAME_CLUB.contains(verb)) {
+        union(parent, rename.get("OriginalName"), rename.get("NewName"));
+      } else if (!OTHER_CLUB.contains(verb)) {
+        throw new IllegalStateException(
+            "TeamRenames verb '%s' (%s -> %s) is not classified: add it to Organizations"
+                .formatted(rename.get("Verb"), rename.get("OriginalName"), rename.get("NewName")));
+      }
+    }
+    return parent;
   }
 
   private static void union(Map<String, String> parent, String a, String b) {

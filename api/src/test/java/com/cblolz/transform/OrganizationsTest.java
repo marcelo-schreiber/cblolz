@@ -51,6 +51,28 @@ class OrganizationsTest {
   }
 
   @Test
+  void teamsOutsideTheDataJoinAClubOrGoByTheirCurrentPage() {
+    List<Organizations.Team> teams =
+        List.of(new Organizations.Team("Vivo Keyd Stars", "Vivo Keyd Stars", SPLIT_3));
+    List<Map<String, String>> renames =
+        List.of(
+            rename("Keyd Stars", "Vivo Keyd Stars", "rename"),
+            rename("Old Team", "New Team", "rename"));
+    Map<String, String> organizations = Organizations.resolve(teams, renames, List.of());
+
+    assertThat(
+            Organizations.others(
+                teams,
+                organizations,
+                renames,
+                Map.of("Keyd Stars", "Vivo Keyd", "Old Team", "New Team", "CNB", "CNB")))
+        .containsOnly(
+            Map.entry("Keyd Stars", "Vivo Keyd Stars"),
+            Map.entry("Old Team", "New Team"),
+            Map.entry("CNB", "CNB"));
+  }
+
+  @Test
   void anAcquisitionIsAnotherClub() {
     List<Organizations.Team> teams =
         List.of(

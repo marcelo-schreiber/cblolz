@@ -88,7 +88,7 @@ class SafeQueryExecutorIT {
     QueryResult result = executor.run("SELECT count(*) AS n FROM games");
 
     assertThat(((Number) result.rows().get(0).get(0)).longValue()).isOne();
-    assertThat(executor.schema().tables()).hasSize(16);
+    assertThat(executor.schema().tables()).hasSize(19);
     long pid = executor.worker().pid().orElseThrow();
     assertThat(pid).isNotEqualTo(ProcessHandle.current().pid());
     // RLIMIT_DATA = worker.memory-limit (320 MB); thread stacks of 256 KB.

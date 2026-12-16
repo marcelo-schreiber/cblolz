@@ -79,6 +79,7 @@ class RawIngestorTest {
           .containsEntry("teams", 2)
           .containsEntry("players", 2)
           .containsEntry("team_renames", 2)
+          .containsKeys("tournament_results", "awards", "tenures", "team_redirects")
           .containsEntry("postgame_metadata", 2);
       assertThat(report.games()).isEqualTo(1);
       assertThat(report.timelines()).isEqualTo(1);
@@ -98,6 +99,9 @@ class RawIngestorTest {
       // Teams and players are looked up from what the scoreboards mention.
       assertThat(whereOf(wiki, "Teams=T")).contains("'LOUD'", "'paiN Gaming'");
       assertThat(whereOf(wiki, "PlayerRedirects=PR, Players=P")).contains("'Robo'", "'Wizer'");
+
+      // Stints are looked up by player page, whatever name they played under.
+      assertThat(whereOf(wiki, "PlayerRedirects=PR, Tenures=T")).contains("PR.OverviewPage IN (");
 
       // Renames are followed through names outside the data until no new name shows up.
       List<String> renameQueries =
@@ -242,7 +246,9 @@ class RawIngestorTest {
                   + "{\"GameId\":\"g2\",\"Team1\":\"paiN Gaming\",\"Team2\":\"LOUD\"}";
           case "ScoreboardPlayers=SP" -> "{\"Link\":\"Robo\"},{\"Link\":\"Wizer\"}";
           case "Teams=T" -> "{\"OverviewPage\":\"LOUD\"},{\"OverviewPage\":\"paiN Gaming\"}";
-          case "PlayerRedirects=PR, Players=P" -> "{\"AllName\":\"Robo\"},{\"AllName\":\"Wizer\"}";
+          case "PlayerRedirects=PR, Players=P" ->
+              "{\"AllName\":\"Robo\",\"OverviewPage\":\"Robo\"},"
+                  + "{\"AllName\":\"Wizer\",\"OverviewPage\":\"Wizer\"}";
           case "TeamRenames=TR" ->
               "{\"OriginalName\":\"Old LOUD\",\"NewName\":\"LOUD\",\"Verb\":\"rename\"}"
                   + (request.param("where").contains("'Old LOUD'")

@@ -330,7 +330,7 @@ class QueryEngineTest {
     assertThat(schema.tables())
         .extracting(DatabaseSchema.Table::name)
         .contains("teams", "players", "games", "player_frames", "item_purchases", "team_frames")
-        .hasSize(16);
+        .hasSize(19);
     DatabaseSchema.Table games =
         schema.tables().stream().filter(t -> t.name().equals("games")).findFirst().orElseThrow();
     assertThat(games.comment()).isNotBlank();

@@ -1,0 +1,882 @@
+[
+ {
+  "Page": "CarioK",
+  "Team": "Wild Wolves",
+  "DateJoin": "2017-02-01",
+  "DateLeave": "2017-03-13",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "CarioK",
+  "Team": "FREEDOM (Brazilian Team)",
+  "DateJoin": "2017-03-13",
+  "DateLeave": "2017-05-01",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "CarioK",
+  "Team": "Ilha da Macacada Gaming",
+  "DateJoin": "2017-05-22",
+  "DateLeave": "2017-06-13",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "CarioK",
+  "Team": "Ilha da Macacada Gaming",
+  "DateJoin": "2017-06-13",
+  "DateLeave": "2018-12-12",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "CarioK",
+  "Team": "Team oNe eSports",
+  "DateJoin": "2017-11-04",
+  "DateLeave": "2017-12-17",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "CarioK",
+  "Team": "Havan Liberty Gaming",
+  "DateJoin": "2018-12-21",
+  "DateLeave": "2020-05-27",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "CarioK",
+  "Team": "paiN Gaming",
+  "DateJoin": "2020-05-27",
+  "DateLeave": "2026-03-24",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "CarioK",
+  "Team": "paiN Gaming",
+  "DateJoin": "2026-03-24",
+  "DateLeave": "2026-04-10",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "CarioK",
+  "Team": "paiN Gaming Academy",
+  "DateJoin": "2026-03-25",
+  "DateLeave": "2026-04-01",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "CarioK",
+  "Team": "paiN Gaming",
+  "DateJoin": "2026-04-10",
+  "DateLeave": "2026-11-20",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "DyNquedo",
+  "Team": "Icosaedro TRUNCADO",
+  "DateJoin": "2016-04-01",
+  "DateLeave": "2016-06-23",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "DyNquedo",
+  "Team": "Remo Brave e-Sports",
+  "DateJoin": "2016-05-01",
+  "DateLeave": "2016-07-17",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "DyNquedo",
+  "Team": "Power Team Sports",
+  "DateJoin": "2016-06-23",
+  "DateLeave": "2016-08-01",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "DyNquedo",
+  "Team": "Team Genesis",
+  "DateJoin": "2016-08-23",
+  "DateLeave": "2016-09-26",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "DyNquedo",
+  "Team": "Operation Kino e-Sports",
+  "DateJoin": "2016-11-01",
+  "DateLeave": "2017-10-11",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "DyNquedo",
+  "Team": "KaBuM! Esports",
+  "DateJoin": "2017-10-25",
+  "DateLeave": "2019-11-18",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "DyNquedo",
+  "Team": "Havan Liberty Gaming",
+  "DateJoin": "2019-12-04",
+  "DateLeave": "2020-05-22",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "DyNquedo",
+  "Team": "Prodigy Esports",
+  "DateJoin": "2020-05-22",
+  "DateLeave": "2020-12-17",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "DyNquedo",
+  "Team": "LOUD",
+  "DateJoin": "2020-12-17",
+  "DateLeave": "2021-12-13",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "DyNquedo",
+  "Team": "paiN Gaming",
+  "DateJoin": "2021-12-15",
+  "DateLeave": "2025-02-26",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "DyNquedo",
+  "Team": "paiN Gaming",
+  "DateJoin": "2025-02-26",
+  "DateLeave": "",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": ""
+ },
+ {
+  "Page": "Kuri",
+  "Team": "I Gaming Star",
+  "DateJoin": "2017-11-19",
+  "DateLeave": "2018-01-12",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Kuri",
+  "Team": "ES Sharks",
+  "DateJoin": "2018-01-17",
+  "DateLeave": "2018-12-13",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Kuri",
+  "Team": "SK Telecom T1",
+  "DateJoin": "2018-12-28",
+  "DateLeave": "2019-11-26",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Kuri",
+  "Team": "SK Telecom T1",
+  "DateJoin": "2019-11-26",
+  "DateLeave": "2019-12-08",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Kuri",
+  "Team": "T1",
+  "DateJoin": "2019-12-08",
+  "DateLeave": "2020-11-17",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Kuri",
+  "Team": "Flamengo Esports",
+  "DateJoin": "2022-02-14",
+  "DateLeave": "2022-05-23",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Kuri",
+  "Team": "Flamengo Los Grandes",
+  "DateJoin": "2022-05-23",
+  "DateLeave": "2022-07-08",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Kuri",
+  "Team": "RED Canids",
+  "DateJoin": "2022-12-14",
+  "DateLeave": "2023-02-21",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Kuri",
+  "Team": "paiN Gaming",
+  "DateJoin": "2023-12-19",
+  "DateLeave": "2026-07-17",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Robo",
+  "Team": "MAD Gaming",
+  "DateJoin": "2014-11-14",
+  "DateLeave": "2014-12-01",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Robo",
+  "Team": "INTZ Red",
+  "DateJoin": "2015-02-07",
+  "DateLeave": "2015-05-13",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Robo",
+  "Team": "INTZ Red",
+  "DateJoin": "2015-05-13",
+  "DateLeave": "2015-06-18",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Robo",
+  "Team": "JAYOB e-Sports",
+  "DateJoin": "2015-06-04",
+  "DateLeave": "2015-06-18",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Robo",
+  "Team": "INTZ Red",
+  "DateJoin": "2015-06-18",
+  "DateLeave": "2015-11-06",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Robo",
+  "Team": "Keyd Stars",
+  "DateJoin": "2015-11-11",
+  "DateLeave": "2015-11-16",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Robo",
+  "Team": "Keyd Stars",
+  "DateJoin": "2015-12-04",
+  "DateLeave": "2016-11-20",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Robo",
+  "Team": "RED Canids",
+  "DateJoin": "2016-11-30",
+  "DateLeave": "2017-11-28",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Robo",
+  "Team": "CNB e-Sports Club",
+  "DateJoin": "2017-12-12",
+  "DateLeave": "2018-11-02",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Robo",
+  "Team": "Flamengo Esports",
+  "DateJoin": "2018-11-21",
+  "DateLeave": "2019-11-20",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Robo",
+  "Team": "Vivo Keyd",
+  "DateJoin": "2019-12-05",
+  "DateLeave": "2020-05-22",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Robo",
+  "Team": "paiN Gaming",
+  "DateJoin": "2020-05-26",
+  "DateLeave": "2021-11-15",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Robo",
+  "Team": "LOUD",
+  "DateJoin": "2021-12-15",
+  "DateLeave": "2025-11-29",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Robo",
+  "Team": "paiN Gaming",
+  "DateJoin": "2025-12-20",
+  "DateLeave": "2026-04-30",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Robo",
+  "Team": "paiN Gaming",
+  "DateJoin": "2026-04-30",
+  "DateLeave": "2026-07-22",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Route",
+  "Team": "Virtuoso Gaming",
+  "DateJoin": "2016-05-25",
+  "DateLeave": "2016-07-21",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Route",
+  "Team": "APK Prince",
+  "DateJoin": "2017-04-03",
+  "DateLeave": "2017-11-19",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Route",
+  "Team": "APK Prince",
+  "DateJoin": "2017-11-19",
+  "DateLeave": "2018-04-30",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Route",
+  "Team": "Dark Passage",
+  "DateJoin": "2018-05-21",
+  "DateLeave": "2018-07-09",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Route",
+  "Team": "Galakticos",
+  "DateJoin": "2018-08-04",
+  "DateLeave": "2018-09-05",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Route",
+  "Team": "Jin Air Green Wings",
+  "DateJoin": "2018-11-26",
+  "DateLeave": "2019-11-18",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Route",
+  "Team": "SANDBOX Gaming",
+  "DateJoin": "2019-11-18",
+  "DateLeave": "2020-12-14",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Route",
+  "Team": "Liiv SANDBOX",
+  "DateJoin": "2020-12-14",
+  "DateLeave": "2021-02-17",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Route",
+  "Team": "Liiv SANDBOX",
+  "DateJoin": "2021-02-17",
+  "DateLeave": "2021-04-18",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Route",
+  "Team": "LOUD",
+  "DateJoin": "2022-12-14",
+  "DateLeave": "2025-11-27",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Tinowns",
+  "Team": "Nex Impetus",
+  "DateJoin": "2013-07-01",
+  "DateLeave": "2013-08-11",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Tinowns",
+  "Team": "KaBuM! Esports",
+  "DateJoin": "2013-09-01",
+  "DateLeave": "2014-12-23",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Tinowns",
+  "Team": "KaBuM! Orange",
+  "DateJoin": "2014-12-23",
+  "DateLeave": "2015-12-03",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Tinowns",
+  "Team": "KaBuM! Esports",
+  "DateJoin": "2015-12-03",
+  "DateLeave": "2016-04-20",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Tinowns",
+  "Team": "CNB e-Sports Club",
+  "DateJoin": "2016-04-20",
+  "DateLeave": "2017-10-16",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Tinowns",
+  "Team": "paiN Gaming",
+  "DateJoin": "2017-10-20",
+  "DateLeave": "2021-12-03",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Tinowns",
+  "Team": "LOUD",
+  "DateJoin": "2021-12-15",
+  "DateLeave": "2025-06-14",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Tinowns",
+  "Team": "paiN Gaming",
+  "DateJoin": "2025-12-20",
+  "DateLeave": "2026-03-26",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Tinowns",
+  "Team": "paiN Gaming",
+  "DateJoin": "2026-03-26",
+  "DateLeave": "2026-06-16",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "TitaN",
+  "Team": "Okilling e-Sports Club",
+  "DateJoin": "2016-06-05",
+  "DateLeave": "2016-08-25",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "TitaN",
+  "Team": "KaBuM! IDM Gaming",
+  "DateJoin": "2016-12-06",
+  "DateLeave": "2017-01-06",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "TitaN",
+  "Team": "Maze (Brazilian Team)",
+  "DateJoin": "2017-02-19",
+  "DateLeave": "2017-03-03",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "TitaN",
+  "Team": "KaBuM! Esports",
+  "DateJoin": "2017-03-03",
+  "DateLeave": "2017-05-24",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "TitaN",
+  "Team": "KaBuM! Esports",
+  "DateJoin": "2017-05-24",
+  "DateLeave": "2019-05-17",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "TitaN",
+  "Team": "RED Canids",
+  "DateJoin": "2019-05-17",
+  "DateLeave": "2023-11-14",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "TitaN",
+  "Team": "paiN Gaming",
+  "DateJoin": "2023-12-19",
+  "DateLeave": "2026-01-12",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "TitaN",
+  "Team": "paiN Gaming",
+  "DateJoin": "2026-01-12",
+  "DateLeave": "2026-03-10",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Winsome",
+  "Team": "HuyaTV",
+  "DateJoin": "2020-10-07",
+  "DateLeave": "2020-10-18",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Winsome",
+  "Team": "Shadow Corp",
+  "DateJoin": "2021-05-13",
+  "DateLeave": "2021-07-15",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Winsome",
+  "Team": "Shadow Battlica",
+  "DateJoin": "2021-07-15",
+  "DateLeave": "2021-11-20",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Winsome",
+  "Team": "Cloud9",
+  "DateJoin": "2021-11-20",
+  "DateLeave": "2022-05-02",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Winsome",
+  "Team": "Cloud9 Academy",
+  "DateJoin": "2021-11-24",
+  "DateLeave": "2022-05-02",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Winsome",
+  "Team": "Unicorns of Love Sexy Edition",
+  "DateJoin": "2022-05-23",
+  "DateLeave": "2022-12-05",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Winsome",
+  "Team": "FlyQuest Academy",
+  "DateJoin": "2022-12-20",
+  "DateLeave": "2023-01-11",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Winsome",
+  "Team": "FlyQuest Challengers",
+  "DateJoin": "2023-01-11",
+  "DateLeave": "2023-04-07",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Winsome",
+  "Team": "FlyQuest",
+  "DateJoin": "2023-01-17",
+  "DateLeave": "2023-02-22",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Winsome",
+  "Team": "FlyQuest",
+  "DateJoin": "2023-04-07",
+  "DateLeave": "2023-05-19",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Winsome",
+  "Team": "FlyQuest Challengers",
+  "DateJoin": "2023-05-19",
+  "DateLeave": "2023-11-21",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Winsome",
+  "Team": "Winthrop University",
+  "DateJoin": "2024-06-04",
+  "DateLeave": "2024-06-09",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Winsome",
+  "Team": "Fear x Starforge",
+  "DateJoin": "2024-06-09",
+  "DateLeave": "2024-10-02",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Winsome",
+  "Team": "LOUD",
+  "DateJoin": "2024-12-23",
+  "DateLeave": "2025-03-17",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Winsome",
+  "Team": "Estral Esports",
+  "DateJoin": "2025-07-11",
+  "DateLeave": "2026-02-12",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Wiz",
+  "Team": "Team BattleComics",
+  "DateJoin": "2017-02-11",
+  "DateLeave": "2017-05-28",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Wiz",
+  "Team": "Kongdoo Monster",
+  "DateJoin": "2017-11-19",
+  "DateLeave": "2018-11-04",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Wiz",
+  "Team": "VSG (Korean Team)",
+  "DateJoin": "2018-12-11",
+  "DateLeave": "2019-01-14",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Wiz",
+  "Team": "Fenerbahçe Esports",
+  "DateJoin": "2019-05-17",
+  "DateLeave": "2019-07-29",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Wiz",
+  "Team": "KaBuM! Esports",
+  "DateJoin": "2019-12-10",
+  "DateLeave": "2020-05-27",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Wiz",
+  "Team": "paiN Gaming",
+  "DateJoin": "2020-05-27",
+  "DateLeave": "2020-10-13",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Wiz",
+  "Team": "Undead Gaming",
+  "DateJoin": "2021-01-15",
+  "DateLeave": "2021-12-09",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Wiz",
+  "Team": "KaBuM! Esports",
+  "DateJoin": "2021-12-09",
+  "DateLeave": "2022-11-30",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Wiz",
+  "Team": "FURIA",
+  "DateJoin": "2024-05-17",
+  "DateLeave": "2024-09-26",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Wiz",
+  "Team": "LOUD",
+  "DateJoin": "2024-12-23",
+  "DateLeave": "2025-03-17",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Wiz",
+  "Team": "KaBuM! Ilha das Lendas",
+  "DateJoin": "2025-04-22",
+  "DateLeave": "2025-11-11",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Wiz",
+  "Team": "L Guide Gaming",
+  "DateJoin": "2026-10-31",
+  "DateLeave": "",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": ""
+ },
+ {
+  "Page": "Wizer",
+  "Team": "Team BattleComics",
+  "DateJoin": "2018-11-24",
+  "DateLeave": "2018-12-18",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Wizer",
+  "Team": "SANDBOX Gaming",
+  "DateJoin": "2018-12-18",
+  "DateLeave": "2019-01-10",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Wizer",
+  "Team": "SANDBOX Gaming",
+  "DateJoin": "2019-01-10",
+  "DateLeave": "2019-05-22",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Wizer",
+  "Team": "KaBuM! Esports",
+  "DateJoin": "2019-05-22",
+  "DateLeave": "2019-09-20",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Wizer",
+  "Team": "SANDBOX Gaming",
+  "DateJoin": "2019-05-22",
+  "DateLeave": "2019-09-20",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Wizer",
+  "Team": "SANDBOX Gaming",
+  "DateJoin": "2019-09-20",
+  "DateLeave": "2019-11-21",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Wizer",
+  "Team": "Brion Blade",
+  "DateJoin": "2019-11-21",
+  "DateLeave": "2020-06-15",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Wizer",
+  "Team": "hyFresh Blade",
+  "DateJoin": "2020-06-15",
+  "DateLeave": "2020-11-02",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Wizer",
+  "Team": "KaBuM! Esports",
+  "DateJoin": "2020-12-11",
+  "DateLeave": "2021-12-09",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Wizer",
+  "Team": "paiN Gaming",
+  "DateJoin": "2021-12-15",
+  "DateLeave": "2025-12-01",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ },
+ {
+  "Page": "Wizer",
+  "Team": "Vivo Keyd Stars",
+  "DateJoin": "2026-03-23",
+  "DateLeave": "2026-05-27",
+  "DateJoin__precision": "1",
+  "DateLeave__precision": "1"
+ }
+]

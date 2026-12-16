@@ -110,14 +110,29 @@ public final class RawIngestor {
     for (Map<String, String> player : cargo.get("scoreboard_players")) {
       Optional.ofNullable(player.get("Link")).ifPresent(playerLinks::add);
     }
-    cargo.put(
-        "team_redirects", fetchInChunks("team_redirects", teamPages, IngestQueries::teamRedirects));
-    for (Map<String, String> redirect : cargo.get("team_redirects")) {
-      Optional.ofNullable(redirect.get("Page")).ifPresent(teamPages::add);
-    }
-    cargo.put("teams", fetchInChunks("teams", teamPages, IngestQueries::teams));
     cargo.put("players", fetchInChunks("players", playerLinks, IngestQueries::players));
-    cargo.put("team_renames", fetchTeamRenames(teamPages, cargo.get("teams")));
+    TreeSet<String> playerPages = names(cargo.get("players"), "OverviewPage");
+    cargo.put("tenures", fetchInChunks("tenures", playerPages, IngestQueries::tenures));
+
+    // Results, awards and tenures may name a team as no scoreboard does: they need redirects too.
+    TreeSet<String> namedTeams = new TreeSet<>(teamPages);
+    for (String table : List.of("tournament_results", "awards", "tenures")) {
+      namedTeams.addAll(names(cargo.get(table), "Team"));
+    }
+    cargo.put(
+        "team_redirects",
+        fetchInChunks("team_redirects", namedTeams, IngestQueries::teamRedirects));
+    // Only the teams that played need an infobox.
+    TreeSet<String> pageNames = new TreeSet<>();
+    for (Map<String, String> redirect : cargo.get("team_redirects")) {
+      Optional.ofNullable(redirect.get("Page")).ifPresent(namedTeams::add);
+      if (teamPages.stream().anyMatch(team -> team.equalsIgnoreCase(redirect.get("AllName")))) {
+        Optional.ofNullable(redirect.get("Page")).ifPresent(pageNames::add);
+      }
+    }
+    teamPages.addAll(pageNames);
+    cargo.put("teams", fetchInChunks("teams", teamPages, IngestQueries::teams));
+    cargo.put("team_renames", fetchTeamRenames(namedTeams, cargo.get("teams")));
 
     List<String> missing = new ArrayList<>();
     TreeSet<String> gameVersions = new TreeSet<>();
@@ -238,6 +253,14 @@ public final class RawIngestor {
     }
     writeText(properties.outputDir().resolve("cargo").resolve("team_renames.json"), pretty(rows));
     return rows;
+  }
+
+  private static TreeSet<String> names(List<Map<String, String>> rows, String field) {
+    TreeSet<String> names = new TreeSet<>();
+    for (Map<String, String> row : rows) {
+      Optional.ofNullable(row.get(field)).filter(v -> !v.isBlank()).ifPresent(names::add);
+    }
+    return names;
   }
 
   private interface ContentHook {

@@ -32,7 +32,19 @@ dump("cargo/teams.json", [r for r in load("teams") if r["OverviewPage"].lower() 
 team_names = teams | {r["Name"].lower() for r in load("teams") if r["OverviewPage"].lower() in teams}
 dump("cargo/team_renames.json", [r for r in load("team_renames")
                                  if {r["OriginalName"].lower(), r["NewName"].lower()} & team_names])
-dump("cargo/players.json", [r for r in load("players") if r["AllName"].lower() in links])
+players = [r for r in load("players") if r["AllName"].lower() in links]
+dump("cargo/players.json", players)
+pages = {r["OverviewPage"].lower() for r in players}
+results = [r for r in load("tournament_results")
+           if r["OverviewPage"] == page and r["Team"].lower() in teams]
+awards = [r for r in load("awards") if r["OverviewPage"] == page]
+tenures = [r for r in load("tenures") if r["Page"].lower() in pages]
+dump("cargo/tournament_results.json", results)
+dump("cargo/awards.json", awards)
+dump("cargo/tenures.json", tenures)
+named = teams | {r["Team"].lower() for r in results + awards + tenures if r.get("Team")}
+dump("cargo/team_redirects.json",
+     [r for r in load("team_redirects") if r["AllName"].lower() in named])
 for kind in ["games", "timelines"]:
     os.makedirs(f"{DST}/{kind}", exist_ok=True)
     shutil.copy(f"{SRC}/{kind}/{GAME}.json.gz", f"{DST}/{kind}/{GAME}.json.gz")

@@ -66,6 +66,34 @@ class TransformerTest {
   }
 
   @Test
+  void placingsAndPlayersTeamsComeFromTheSnapshot() throws Exception {
+    Path db = dir.resolve("cblolz.duckdb");
+    transform(FIXTURE, db);
+
+    // A group stage without playoffs: places, but no champion.
+    assertThat(
+            query(
+                db,
+                "SELECT t.name, r.place, r.phase, r.champion FROM tournament_results r"
+                    + " JOIN teams t ON t.id = r.team_id ORDER BY r.place"))
+        .containsExactly(
+            List.of("LOUD", "3", "regular_season", "false"),
+            List.of("paiN Gaming", "4", "regular_season", "false"));
+    assertThat(
+            query(
+                db,
+                "SELECT count(DISTINCT player_id), count(*) FILTER (left_on IS NULL) > 0,"
+                    + " count(*) FILTER (organization IS NULL) FROM player_teams"))
+        .containsExactly(List.of("10", "true", "0"));
+    assertThat(
+            query(
+                db,
+                "SELECT organization FROM player_teams pt JOIN players p ON p.id = pt.player_id"
+                    + " WHERE p.nickname = 'Robo' AND joined_on = DATE '2021-12-15'"))
+        .containsExactly(List.of("LOUD"));
+  }
+
+  @Test
   void firstBloodRolesChampionsAndPlayersComeOutRight() throws Exception {
     Path db = dir.resolve("cblolz.duckdb");
     transform(FIXTURE, db);

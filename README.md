@@ -15,7 +15,7 @@ An LLM turns the question into SQL; the app validates it and runs it on a read-o
 - Qual a taxa de vitória de quem tinha 5 mil de ouro de vantagem aos 15 minutos em 2026?
 - Quem mais morreu antes dos 10 minutos em 2024?
 
-**Data today:** 1,269 games: CBLOL 2022–2024, LTA South 2025 (that year's CBLOL), CBLOL 2026 (Cup, splits and playoffs) and the promotion series for 2026 and 2027. **Next:** every CBLOL from 2016 on, plus titles, standings and awards ([roadmap](CLAUDE.md#roadmap)).
+**Data today:** 1,269 games: CBLOL 2022–2024, LTA South 2025 (that year's CBLOL), CBLOL 2026 (Cup, splits and playoffs) and the promotion series for 2026 and 2027, with titles and final placings, individual awards (some tournaments only) and each player's team history. **Next:** every CBLOL from 2016 on ([roadmap](CLAUDE.md#roadmap)).
 
 | Per game | What's stored |
 | --- | --- |
@@ -76,7 +76,7 @@ flowchart LR
 
 ## By the numbers
 
-**Accuracy today:** 93.5% with the default model (46 questions × 2 runs: 92.5% on the `test` split, 94.2% on `dev`, which the prompt is tuned on), about US$ 0.0002 per question.
+**Accuracy today:** 91% with the default model (34 questions × 3 runs: 90% on the `test` split, 92% on `dev`, which the prompt is tuned on), about US$ 0.0001 per question.
 
 **Model choice** (an earlier comparison: 25 questions × 2 runs on the 2025 data alone, thinking off):
 
@@ -111,7 +111,7 @@ Needs Java 25 and Node 26 (`mise install` in `api/` and `web/`) and pnpm (`mise 
 
 ```bash
 # 1. API (from api/)
-scripts/fetch-data.sh data-cblol-v2           # raw match data from the Release
+scripts/fetch-data.sh data-cblol-v3           # raw match data from the Release
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=transform   # build the database (~20 s)
 echo 'LLM_API_KEY=your-key' > .env
 ./mvnw spring-boot:run                         # http://localhost:8080
