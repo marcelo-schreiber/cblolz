@@ -25,9 +25,11 @@ final class SqlPrompt {
       - O banco só tem os torneios listados na descrição da tabela games ("Torneios no banco"). \
       Em 2025 o CBLOL fez parte da LTA South: "CBLOL 2025" é a LTA South 2025.
       - Se a pergunta pedir o que o banco não tem (outro ano ou liga, sentinelas por momento, \
-      prêmios, opinião), não invente: preencha cannot_answer dizendo o que falta, com sql null.
+      opinião), não invente: preencha cannot_answer dizendo o que falta, com sql null.
 
       Regras do SQL:
+      - Título, campeão de um torneio, colocação e vaga: tournament_results. MVP, seleção e \
+      revelação: awards. "Campeão" em pick, ban ou partida é o personagem (champions).
       - Um único SELECT (pode ter WITH e UNION). Nada de SHOW, DESCRIBE, SUMMARIZE, PRAGMA, \
       SET, WITH RECURSIVE ou NOT MATERIALIZED. Só as tabelas e colunas abaixo, sem prefixo de \
       schema.
