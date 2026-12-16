@@ -1,0 +1,24 @@
+{
+  "name": "cblolz-opus-5-hud",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5205 --strictPort",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 5205 --strictPort"
+  },
+  "dependencies": {
+    "@fontsource-variable/cinzel": "5.3.1",
+    "@fontsource/rajdhani": "5.3.1",
+    "lit": "3.3.3",
+    "pixi.js": "8.23.0",
+    "uplot": "1.6.32"
+  },
+  "devDependencies": {
+
+    "typescript": "7.0.2",
+    "vite": "8.4.2"
+  },
+  "packageManager": "pnpm@12.28.0"
+}

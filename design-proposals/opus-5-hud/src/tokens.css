@@ -1,0 +1,39 @@
+/* O5 · Hextech HUD tokens. Dark only: the look is the game client's. Shadow roots inherit these. */
+:root {
+  --void: #010a13;
+  --deep: #091428;
+  --panel: #0a1428cc;
+  --panel-solid: #0a1428;
+  --line: #1e2328;
+  --line-2: #3c3c41;
+  --gold-1: #f0e6d2;
+  --gold-2: #c8aa6e;
+  --gold-3: #c89b3c;
+  --gold-4: #785a28;
+  --gold-5: #463714;
+  --hex: #0ac8b9;
+  --hex-2: #0397ab;
+  --hex-glow: #0ac8b966;
+  --ink: #f0e6d2;
+  --ink-2: #a09b8c;
+  --ink-3: #5b5a56;
+  --blue: #3aa0ff;
+  --red: #ff4655;
+  --ok: #0acf83;
+  --warn: #f0b232;
+  --bad: #ff4655;
+  --display: 'Cinzel Variable', 'Times New Roman', serif;
+  --ui: 'Rajdhani', system-ui, sans-serif;
+  color-scheme: dark;
+}
+html,
+body {
+  margin: 0;
+  background:
+    radial-gradient(1200px 600px at 70% -10%, #0a3a5a55, transparent 60%),
+    radial-gradient(900px 500px at -10% 110%, #463714aa, transparent 60%),
+    var(--void);
+  color: var(--ink);
+  font: 500 16px/1.45 var(--ui);
+  min-height: 100vh;
+}

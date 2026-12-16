@@ -1,0 +1,968 @@
+import '@fontsource-variable/cinzel';
+import '@fontsource/rajdhani/500.css';
+import '@fontsource/rajdhani/600.css';
+import '@fontsource/rajdhani/700.css';
+import './tokens.css';
+import { LitElement, css, html, nothing } from 'lit';
+import { answerById, answers, game } from './core/fixtures';
+import { resolveChart } from './core/chart';
+import { cell, columnLabel } from './core/format';
+import {
+  ask,
+  demoStates,
+  examples,
+  faq,
+  immediateOutcome,
+  initialDemoState,
+  initialStatus,
+  params,
+  placeholder,
+  riotNotice,
+  statusLabel,
+  type ApiError,
+  type DemoState,
+  type ServerStatus,
+} from './core/mock';
+import type { AnswerFixture } from './core/types';
+import './charts';
+import './replay';
+import type { CzReplay } from './replay';
+
+type View = { kind: 'home' } | { kind: 'answer'; fx: AnswerFixture } | { kind: 'replay'; m: number } | { kind: 'loading'; q: string; asleep: boolean } | { kind: 'error'; err: ApiError };
+type Tab = 'chart' | 'data';
+
+const TYPE: Record<string, string> = { bar: 'Barras', pie: 'Rosca', scatter: 'Dispersão', line: 'Linha', map: 'Mapa' };
+const GLYPH: Record<string, string> = { bar: '▮▮▮', pie: '◔', scatter: '⁘', line: '⟋', map: '⌖' };
+
+class CzApp extends LitElement {
+  static override properties = {
+    view: { state: true },
+    status: { state: true },
+    tab: { state: true },
+    question: { state: true },
+    cooldown: { state: true },
+    elapsed: { state: true },
+    menu: { state: true },
+  };
+  declare view: View;
+  declare status: ServerStatus;
+  declare tab: Tab;
+  declare question: string;
+  declare cooldown: number;
+  declare elapsed: number;
+  declare menu: boolean;
+  private demo: DemoState | null = initialDemoState();
+  private abort: AbortController | null = null;
+  private timers: number[] = [];
+
+  static override styles = css`
+    :host {
+      display: grid;
+      grid-template-columns: 84px 1fr;
+      grid-template-rows: auto 1fr;
+      min-height: 100vh;
+    }
+    @media (max-width: 760px) {
+      :host {
+        grid-template-columns: 1fr;
+        padding-bottom: 64px;
+      }
+    }
+    a {
+      color: var(--hex);
+    }
+    :focus-visible {
+      outline: 2px solid var(--hex);
+      outline-offset: 2px;
+    }
+    .sr {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    /* ---------- rail ---------- */
+    nav.rail {
+      grid-row: 1 / 3;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      padding: 14px 0;
+      background: linear-gradient(180deg, #010a13, #091428);
+      border-right: 1px solid var(--gold-5);
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      box-sizing: border-box;
+    }
+    @media (max-width: 760px) {
+      nav.rail {
+        position: fixed;
+        bottom: 0;
+        top: auto;
+        left: 0;
+        right: 0;
+        height: 64px;
+        flex-direction: row;
+        justify-content: space-around;
+        padding: 0;
+        border-right: 0;
+        border-top: 1px solid var(--gold-4);
+        z-index: 10;
+      }
+      .rail .logo {
+        display: none;
+      }
+    }
+    .logo {
+      width: 38px;
+      height: 38px;
+      margin: 12px 0 22px;
+      border: 2px solid var(--gold-3);
+      transform: rotate(45deg);
+      display: grid;
+      place-items: center;
+      box-shadow: 0 0 18px var(--gold-5);
+    }
+    .logo span {
+      transform: rotate(-45deg);
+      font: 700 18px var(--display);
+      color: var(--gold-2);
+    }
+    .rail a {
+      display: grid;
+      place-items: center;
+      gap: 2px;
+      width: 72px;
+      padding: 10px 0;
+      text-decoration: none;
+      color: var(--ink-2);
+      font: 700 11px/1 var(--ui);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      border-left: 2px solid transparent;
+    }
+    .rail a.logo {
+      width: 38px;
+      padding: 0;
+      border-left: 0;
+    }
+    .queue form {
+      width: min(640px, 100%);
+    }
+    .rail a .ic {
+      font-size: 20px;
+      color: var(--gold-3);
+    }
+    .rail a[aria-current] {
+      color: var(--gold-1);
+      border-left-color: var(--hex);
+      background: linear-gradient(90deg, #0ac8b922, transparent);
+    }
+    @media (max-width: 760px) {
+      .rail a[aria-current] {
+        border-left-color: transparent;
+        border-top: 2px solid var(--hex);
+      }
+    }
+    /* ---------- top bar ---------- */
+    header.top {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 10px 24px;
+      border-bottom: 1px solid var(--gold-5);
+      background: #010a13cc;
+      position: sticky;
+      top: 0;
+      z-index: 5;
+      backdrop-filter: blur(6px);
+    }
+    .crumb {
+      font: 700 13px var(--ui);
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--gold-2);
+    }
+    .status {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font: 700 13px var(--ui);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink-2);
+    }
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--ink-3);
+    }
+    .status[data-s='ready'] .dot {
+      background: var(--ok);
+      box-shadow: 0 0 8px var(--ok);
+    }
+    .status[data-s='waking'] .dot,
+    .status[data-s='checking'] .dot {
+      background: var(--warn);
+      animation: pulse 1s infinite;
+    }
+    .status[data-s='offline'] .dot,
+    .status[data-s='unavailable'] .dot {
+      background: var(--bad);
+    }
+    @keyframes pulse {
+      50% {
+        opacity: 0.3;
+      }
+    }
+    .menu-btn {
+      background: none;
+      border: 1px solid var(--line-2);
+      color: var(--ink-3);
+      font: 600 12px var(--ui);
+      padding: 4px 8px;
+      cursor: pointer;
+    }
+    .menu {
+      position: absolute;
+      right: 24px;
+      top: 48px;
+      background: var(--panel-solid);
+      border: 1px solid var(--gold-3);
+      padding: 10px;
+      display: grid;
+      gap: 6px;
+      width: 260px;
+      z-index: 20;
+    }
+    .menu p {
+      margin: 6px 0 0;
+      font: 700 11px var(--ui);
+      letter-spacing: 0.12em;
+      color: var(--ink-3);
+      text-transform: uppercase;
+    }
+    .menu div {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .menu button {
+      font: 600 12px var(--ui);
+      color: var(--ink);
+      background: #1e2328;
+      border: 1px solid var(--line-2);
+      padding: 3px 7px;
+      cursor: pointer;
+    }
+    main {
+      padding: 24px clamp(16px, 3vw, 40px) 48px;
+      min-width: 0;
+    }
+    /* ---------- shared HUD pieces ---------- */
+    .frame {
+      position: relative;
+      background: var(--panel);
+      border: 1px solid var(--gold-4);
+      padding: 18px 20px;
+      box-shadow: inset 0 0 40px #0397ab14;
+    }
+    .frame::before,
+    .frame::after {
+      content: '';
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      border: 2px solid var(--gold-2);
+    }
+    .frame::before {
+      top: -2px;
+      left: -2px;
+      border-right: 0;
+      border-bottom: 0;
+    }
+    .frame::after {
+      bottom: -2px;
+      right: -2px;
+      border-left: 0;
+      border-top: 0;
+    }
+    .label {
+      margin: 0 0 12px;
+      font: 700 13px var(--ui);
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--gold-2);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .label::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: linear-gradient(90deg, var(--gold-4), transparent);
+    }
+    .btn-hex {
+      font: 700 18px/1 var(--ui);
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--gold-1);
+      background: linear-gradient(180deg, #1e3a4a, #0a1428);
+      border: 2px solid var(--hex);
+      padding: 14px 34px;
+      cursor: pointer;
+      box-shadow:
+        0 0 20px #0ac8b955,
+        inset 0 0 14px #0ac8b944;
+      clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 12px 100%, 0 50%);
+    }
+    .btn-hex:hover {
+      color: #fff;
+      box-shadow:
+        0 0 30px #0ac8b9aa,
+        inset 0 0 18px #0ac8b977;
+    }
+    .btn-hex:disabled {
+      border-color: var(--ink-3);
+      color: var(--ink-3);
+      box-shadow: none;
+      cursor: not-allowed;
+    }
+    /* ---------- home ---------- */
+    .home {
+      display: grid;
+      gap: 22px;
+      grid-template-columns: 1fr;
+    }
+    @media (min-width: 1100px) {
+      .home {
+        grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);
+      }
+      .hero {
+        grid-row: span 2;
+      }
+    }
+    h1 {
+      margin: 0;
+      font: 700 clamp(56px, 9vw, 120px) / 0.95 var(--display);
+      letter-spacing: 0.04em;
+      background: linear-gradient(180deg, #f0e6d2 10%, #c8aa6e 60%, #785a28);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      filter: drop-shadow(0 0 18px #c8aa6e33);
+    }
+    .sub {
+      margin: 10px 0 26px;
+      font: 600 20px/1.3 var(--ui);
+      color: var(--ink-2);
+    }
+    form {
+      display: grid;
+      gap: 14px;
+    }
+    textarea {
+      width: 100%;
+      box-sizing: border-box;
+      min-height: 84px;
+      resize: vertical;
+      background: #010a13;
+      color: var(--ink);
+      border: 1px solid var(--gold-4);
+      padding: 12px 14px;
+      font: 600 20px/1.35 var(--ui);
+    }
+    textarea:focus {
+      outline: none;
+      border-color: var(--hex);
+      box-shadow: 0 0 14px var(--hex-glow);
+    }
+    textarea.compact {
+      min-height: 46px;
+      font-size: 17px;
+    }
+    textarea::placeholder {
+      color: var(--ink-3);
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .count {
+      font: 600 13px var(--ui);
+      color: var(--ink-3);
+    }
+    .missions {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 12px;
+      margin-top: 24px;
+      padding: 0;
+      list-style: none;
+    }
+    .mission {
+      display: grid;
+      gap: 8px;
+      padding: 14px;
+      text-decoration: none;
+      color: var(--ink);
+      background: linear-gradient(160deg, #0a1428, #010a13);
+      border: 1px solid var(--line-2);
+      height: 100%;
+      box-sizing: border-box;
+    }
+    .mission:hover {
+      border-color: var(--gold-3);
+      box-shadow: 0 0 16px var(--gold-5);
+    }
+    .mission .g {
+      font-size: 22px;
+      color: var(--hex);
+    }
+    .mission b {
+      font: 700 17px/1.2 var(--ui);
+    }
+    .mission small {
+      font: 700 11px var(--ui);
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--gold-3);
+    }
+    details {
+      border-bottom: 1px solid var(--line-2);
+      padding: 10px 0;
+    }
+    summary {
+      cursor: pointer;
+      font: 700 17px var(--ui);
+      color: var(--gold-1);
+    }
+    details p {
+      margin: 8px 0 0;
+      color: var(--ink-2);
+    }
+    .spectate {
+      display: grid;
+      gap: 6px;
+      text-decoration: none;
+      color: var(--ink);
+    }
+    .spectate b {
+      font: 700 24px/1.1 var(--display);
+      color: var(--gold-1);
+    }
+    footer {
+      grid-column: 2;
+      padding: 18px clamp(16px, 3vw, 40px) 30px;
+      border-top: 1px solid var(--gold-5);
+      font-size: 13px;
+      color: var(--ink-3);
+    }
+    @media (max-width: 760px) {
+      footer {
+        grid-column: 1;
+      }
+    }
+    footer .legal {
+      font-size: 11px;
+      max-width: 90ch;
+    }
+    /* ---------- answer ---------- */
+    .answer {
+      display: grid;
+      gap: 18px;
+      grid-template-columns: 1fr;
+    }
+    @media (min-width: 1100px) {
+      .answer {
+        grid-template-columns: 340px minmax(0, 1fr);
+      }
+    }
+    .history {
+      display: grid;
+      gap: 6px;
+      align-content: start;
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+    .history a {
+      display: grid;
+      grid-template-columns: 34px 1fr;
+      gap: 10px;
+      align-items: center;
+      padding: 10px;
+      text-decoration: none;
+      color: var(--ink-2);
+      background: #010a13aa;
+      border: 1px solid var(--line-2);
+      border-left: 3px solid var(--line-2);
+      font: 600 14px/1.25 var(--ui);
+    }
+    .history a[aria-current] {
+      color: var(--gold-1);
+      border-left-color: var(--hex);
+      background: linear-gradient(90deg, #0ac8b922, #010a13aa);
+    }
+    .history .g {
+      font-size: 18px;
+      color: var(--gold-3);
+      text-align: center;
+    }
+    @media (max-width: 1099px) {
+      .history {
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(200px, 1fr);
+        overflow-x: auto;
+      }
+    }
+    .q {
+      margin: 0;
+      font: 600 15px var(--ui);
+      color: var(--ink-3);
+      letter-spacing: 0.04em;
+    }
+    .a {
+      margin: 6px 0 0;
+      font: 700 clamp(22px, 2.6vw, 30px) / 1.2 var(--ui);
+      color: var(--gold-1);
+    }
+    .items {
+      list-style: none;
+      margin: 16px 0 0;
+      padding: 0;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      gap: 6px;
+    }
+    .items li {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 10px;
+      background: #010a13;
+      border: 1px solid var(--line-2);
+    }
+    .items li:first-child {
+      border-color: var(--gold-3);
+      box-shadow: 0 0 10px var(--gold-5);
+    }
+    .items b {
+      color: var(--hex);
+      font-variant-numeric: tabular-nums;
+    }
+    .notes {
+      margin: 14px 0 0;
+      padding: 0;
+      list-style: none;
+      display: grid;
+      gap: 4px;
+      font-size: 14px;
+      color: var(--ink-2);
+    }
+    .notes li::before {
+      content: '◆ ';
+      color: var(--gold-3);
+    }
+    .tabs {
+      display: flex;
+      gap: 0;
+      border-bottom: 1px solid var(--gold-4);
+      margin: 18px 0 14px;
+    }
+    .tabs button {
+      font: 700 14px var(--ui);
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--ink-2);
+      background: none;
+      border: 0;
+      border-bottom: 2px solid transparent;
+      padding: 10px 16px;
+      cursor: pointer;
+    }
+    .tabs button[aria-selected='true'] {
+      color: var(--gold-1);
+      border-bottom-color: var(--hex);
+      text-shadow: 0 0 10px var(--hex-glow);
+    }
+    .tabs button:disabled {
+      color: var(--ink-3);
+      cursor: default;
+    }
+    .cta {
+      display: inline-block;
+      margin-top: 14px;
+    }
+    .nochart {
+      color: var(--ink-2);
+      font: 600 18px var(--ui);
+      padding: 30px 0;
+    }
+    .tbl-wrap {
+      overflow: auto;
+      max-height: 460px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font: 600 15px var(--ui);
+      font-variant-numeric: tabular-nums;
+    }
+    th {
+      text-align: left;
+      position: sticky;
+      top: 0;
+      background: var(--panel-solid);
+      color: var(--gold-2);
+      font-size: 12px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--gold-4);
+    }
+    td {
+      padding: 6px 10px;
+      border-bottom: 1px solid var(--line);
+      white-space: nowrap;
+    }
+    td.n,
+    th.n {
+      text-align: right;
+    }
+    tr:hover td {
+      background: #0ac8b911;
+    }
+    /* ---------- states ---------- */
+    .queue {
+      display: grid;
+      place-items: center;
+      gap: 14px;
+      padding: 50px 20px;
+      text-align: center;
+    }
+    .ring {
+      width: 120px;
+      height: 120px;
+      border-radius: 50%;
+      border: 3px solid var(--gold-5);
+      border-top-color: var(--hex);
+      border-right-color: var(--gold-2);
+      animation: spin 1.2s linear infinite;
+      box-shadow: 0 0 30px var(--hex-glow);
+    }
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .ring,
+      .status .dot {
+        animation: none;
+      }
+    }
+    .queue h2 {
+      margin: 0;
+      font: 700 28px var(--display);
+      color: var(--gold-1);
+    }
+    .timer {
+      font: 700 40px/1 var(--ui);
+      color: var(--hex);
+      text-shadow: 0 0 12px var(--hex-glow);
+      font-variant-numeric: tabular-nums;
+    }
+    .queue p {
+      margin: 0;
+      color: var(--ink-2);
+      max-width: 46ch;
+    }
+    .ghost {
+      font: 700 13px var(--ui);
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--ink-2);
+      background: none;
+      border: 1px solid var(--line-2);
+      padding: 8px 18px;
+      cursor: pointer;
+    }
+    .err h2 {
+      color: var(--bad);
+    }
+    .err.rate h2 {
+      color: var(--warn);
+    }
+    .err .timer {
+      color: var(--warn);
+    }
+  `;
+
+  constructor() {
+    super();
+    this.status = initialStatus();
+    this.tab = 'chart';
+    this.question = '';
+    this.cooldown = 0;
+    this.elapsed = 0;
+    this.menu = false;
+    this.view = this.fromUrl();
+    window.addEventListener('popstate', () => (this.view = this.fromUrl()));
+    document.addEventListener('keydown', (e) => this.onKey(e));
+    if (this.demo && this.view.kind === 'home') {
+      const now = immediateOutcome(this.demo, placeholder);
+      this.question = placeholder;
+      if (!now) void this.submit(placeholder);
+      else this.view = now.kind === 'error' ? this.errorView(now.error) : { kind: 'answer', fx: now.fixture };
+    }
+  }
+
+  private fromUrl(): View {
+    const p = params();
+    if (p.get('view') === 'replay') return { kind: 'replay', m: Number(p.get('m') ?? 24) };
+    const fx = answerById(p.get('a'));
+    if (fx) {
+      this.question = fx.question;
+      this.tab = p.get('tab') === 'data' ? 'data' : 'chart';
+      return { kind: 'answer', fx };
+    }
+    return { kind: 'home' };
+  }
+
+  private go(url: string, e?: Event): void {
+    e?.preventDefault();
+    history.pushState(null, '', url);
+    this.view = this.fromUrl();
+    window.scrollTo({ top: 0 });
+  }
+
+  private onKey(e: KeyboardEvent): void {
+    const path = e.composedPath()[0] as HTMLElement;
+    if (path?.closest?.('textarea, input')) return;
+    if (this.view.kind === 'replay') {
+      const r = this.renderRoot.querySelector<CzReplay>('cz-replay');
+      if (r?.key(e)) e.preventDefault();
+    }
+    if (e.shiftKey && e.key === 'D') this.menu = !this.menu;
+  }
+
+  private errorView(err: ApiError): View {
+    if (err.retryAfter) {
+      this.cooldown = err.retryAfter;
+      const id = window.setInterval(() => {
+        this.cooldown = Math.max(0, this.cooldown - 1);
+        if (this.cooldown === 0) window.clearInterval(id);
+      }, 1000);
+    }
+    return { kind: 'error', err };
+  }
+
+  private async submit(q: string, fx?: AnswerFixture): Promise<void> {
+    if (this.cooldown > 0) return;
+    this.abort?.abort();
+    this.abort = new AbortController();
+    const asleep = this.demo === 'asleep';
+    if (asleep) this.status = 'waking';
+    this.question = q;
+    this.elapsed = 0;
+    this.timers.forEach((t) => window.clearInterval(t));
+    const start = performance.now();
+    this.timers = [window.setInterval(() => (this.elapsed = Math.floor((performance.now() - start) / 1000)), 1000)];
+    this.view = { kind: 'loading', q, asleep };
+    try {
+      const out = await ask(q, this.demo, fx ? 900 : 1600, this.abort.signal);
+      if (asleep) this.status = 'ready';
+      this.timers.forEach((t) => window.clearInterval(t));
+      if (out.kind === 'error') this.view = this.errorView(out.error);
+      else {
+        if (answers.includes(out.fixture)) history.pushState(null, '', `?a=${out.fixture.id}`);
+        this.tab = 'chart';
+        this.view = { kind: 'answer', fx: out.fixture };
+      }
+    } catch {
+      /* aborted */
+    }
+  }
+
+  private onSubmit = (e: Event) => {
+    e.preventDefault();
+    const q = this.question.trim();
+    if (q) void this.submit(q);
+  };
+
+  private onAreaKey = (e: KeyboardEvent) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      (e.target as HTMLTextAreaElement).form?.requestSubmit();
+    }
+  };
+
+  private pickDemo(d: DemoState | null): void {
+    this.demo = d;
+    this.menu = false;
+    history.pushState(null, '', d ? `?state=${d}` : '?');
+    if (d) void this.submit(placeholder);
+    else this.view = { kind: 'home' };
+  }
+
+  private askForm(compact = false) {
+    return html`<form @submit=${this.onSubmit} novalidate>
+      <label class="sr" for="q">Pergunta</label>
+      <textarea id="q" class=${compact ? 'compact' : ''} rows=${compact ? 1 : 3} maxlength="500" placeholder=${placeholder} .value=${this.question} @input=${(e: Event) => (this.question = (e.target as HTMLTextAreaElement).value)} @keydown=${this.onAreaKey}></textarea>
+      <div class="row">
+        <span class="count">${this.question.length}/500</span>
+        <button class="btn-hex" type="submit" ?disabled=${this.cooldown > 0}>${this.cooldown > 0 ? `Aguarde ${this.cooldown} s` : 'Perguntar'}</button>
+      </div>
+    </form>`;
+  }
+
+  private home() {
+    return html`<div class="home">
+      <section class="frame hero">
+        <h1>cblolz</h1>
+        <p class="sub">Pergunte sobre o CBLOL de 2022 a 2026: splits, playoffs e promoções.</p>
+        ${this.askForm()}
+        <ul class="missions" aria-label="Exemplos">
+          ${examples.map((ex) => {
+            const fx = answerById(ex.id)!;
+            return html`<li>
+              <a class="mission" href="?a=${ex.id}" @click=${(e: Event) => (e.preventDefault(), void this.submit(fx.question, fx))}>
+                <span class="g" aria-hidden="true">${GLYPH[fx.chartHint?.type ?? ''] ?? '¶'}</span>
+                <b>${ex.short}</b>
+                <small>${TYPE[fx.chartHint?.type ?? ''] ?? 'Texto'}</small>
+              </a>
+            </li>`;
+          })}
+        </ul>
+      </section>
+      <section class="frame">
+        <p class="label">Assistir</p>
+        <a class="spectate" href="?view=replay" @click=${(e: Event) => this.go('?view=replay', e)}>
+          <b>${game.blue_team} × ${game.red_team}</b>
+          <span>Final do Split 2 de 2026, jogo 5 · modo espectador</span>
+        </a>
+      </section>
+      <section class="frame" aria-labelledby="faq-t">
+        <p class="label" id="faq-t">Perguntas frequentes</p>
+        ${faq.map((f) => html`<details><summary>${f.q}</summary><p>${f.a}</p></details>`)}
+      </section>
+    </div>`;
+  }
+
+  private answer(fx: AnswerFixture) {
+    const r = fx.response;
+    const rc = resolveChart(fx.chartHint, r);
+    const tab: Tab = rc ? this.tab : 'data';
+    return html`<div class="answer">
+      <ol class="history" aria-label="Respostas">
+        ${answers.map(
+          (a) => html`<li>
+            <a href="?a=${a.id}" aria-current=${a.id === fx.id ? 'page' : nothing} @click=${(e: Event) => this.go(`?a=${a.id}`, e)}>
+              <span class="g" aria-hidden="true">${GLYPH[a.chartHint?.type ?? ''] ?? '¶'}</span><span>${a.question}</span>
+            </a>
+          </li>`,
+        )}
+      </ol>
+      <section class="frame">
+        ${this.askForm(true)}
+        <p class="label">Resposta</p>
+        <p class="q">${fx.question}</p>
+        <p class="a">${r.answer}</p>
+        ${fx.id === 'text' ? html`<a class="cta btn-hex" href="?view=replay" @click=${(e: Event) => this.go('?view=replay', e)}>Assistir ao jogo 5</a>` : nothing}
+        ${r.items.length ? html`<ul class="items">${r.items.map((it) => html`<li><span>${it.label}</span><b>${it.value}</b></li>`)}</ul>` : nothing}
+        ${r.assumptions.length + r.notes.length ? html`<ul class="notes">${[...r.assumptions, ...r.notes].map((n) => html`<li>${n}</li>`)}</ul>` : nothing}
+        <div class="tabs" role="tablist">
+          <button role="tab" aria-selected=${String(tab === 'chart')} ?disabled=${!rc} @click=${() => (this.tab = 'chart')}>Gráfico${rc ? ` · ${TYPE[rc.type]}` : ': nenhum'}</button>
+          <button role="tab" aria-selected=${String(tab === 'data')} @click=${() => (this.tab = 'data')}>Dados · ${r.data.rows.length}</button>
+        </div>
+        <div role="tabpanel">
+          ${tab === 'chart' && rc
+            ? html`<cz-chart .chart=${rc}></cz-chart>`
+            : r.data.rows.length
+              ? html`<div class="tbl-wrap" tabindex="0">
+                  <table>
+                    <thead><tr>${r.data.columns.map((c, i) => html`<th class=${typeof r.data.rows[0]?.[i] === 'number' ? 'n' : ''} scope="col">${columnLabel(c)}</th>`)}</tr></thead>
+                    <tbody>${r.data.rows.map((row) => html`<tr>${row.map((v) => html`<td class=${typeof v === 'number' ? 'n' : ''}>${cell(v)}</td>`)}</tr>`)}</tbody>
+                  </table>
+                </div>`
+              : html`<p class="nochart">Nenhuma linha: a consulta rodou, mas nada bateu.</p>`}
+          ${!rc && r.data.rows.length ? html`<p class="count">Sem gráfico: a resposta cabe numa frase.</p>` : nothing}
+        </div>
+      </section>
+    </div>`;
+  }
+
+  private loading(q: string, asleep: boolean) {
+    const mm = `${Math.floor(this.elapsed / 60)}:${String(this.elapsed % 60).padStart(2, '0')}`;
+    return html`<section class="frame queue" role="status">
+      <div class="ring" aria-hidden="true"></div>
+      <h2>${asleep ? 'Acordando o servidor' : 'Procurando a resposta'}</h2>
+      <div class="timer">${mm}</div>
+      <p>${asleep ? 'Tempo estimado 0:40 (até 2:00). O servidor gratuito dorme quando ninguém usa.' : `“${q}”`}</p>
+      <button class="ghost" @click=${() => (this.abort?.abort(), this.go('?'))}>Sair da fila</button>
+    </section>`;
+  }
+
+  private error(err: ApiError) {
+    const rate = err.error === 'RATE_LIMITED';
+    return html`<section class="frame queue err ${rate ? 'rate' : ''}" role="alert">
+      <h2>${rate ? 'Fila bloqueada' : err.error === 'NO_VALID_SQL' ? 'Pergunta não entendida' : 'Servidor indisponível'}</h2>
+      ${rate ? html`<div class="timer">${this.cooldown > 0 ? `0:${String(this.cooldown).padStart(2, '0')}` : 'Liberada'}</div>` : nothing}
+      <p>${err.message}</p>
+      <p class="count">${err.error}</p>
+      ${this.askForm(true)}
+    </section>`;
+  }
+
+  override render() {
+    const v = this.view;
+    const cur = v.kind === 'replay' ? 'replay' : v.kind === 'home' ? 'home' : 'answer';
+    const crumb = v.kind === 'replay' ? `Espectador · ${game.tournament} · final, jogo 5` : v.kind === 'answer' ? 'Respostas' : v.kind === 'loading' ? 'Na fila' : v.kind === 'error' ? 'Aviso' : 'Início';
+    return html`
+      <nav class="rail" aria-label="Principal">
+        <a class="logo" href="?" @click=${(e: Event) => this.go('?', e)} aria-label="cblolz, início"><span>c</span></a>
+        <a href="?" aria-current=${cur === 'home' ? 'page' : nothing} @click=${(e: Event) => this.go('?', e)}><span class="ic" aria-hidden="true">⌂</span>Início</a>
+        <a href="?a=bar" aria-current=${cur === 'answer' ? 'page' : nothing} @click=${(e: Event) => this.go('?a=bar', e)}><span class="ic" aria-hidden="true">◈</span>Respostas</a>
+        <a href="?view=replay" aria-current=${cur === 'replay' ? 'page' : nothing} @click=${(e: Event) => this.go('?view=replay', e)}><span class="ic" aria-hidden="true">◉</span>Replay</a>
+      </nav>
+      <header class="top">
+        <span class="crumb">${crumb}</span>
+        <span class="status" data-s=${this.status} role="status"><span class="dot" aria-hidden="true"></span>${statusLabel[this.status]}</span>
+        <button class="menu-btn" aria-expanded=${String(this.menu)} @click=${() => (this.menu = !this.menu)}>Estados</button>
+        ${this.menu
+          ? html`<div class="menu">
+              <p>Pergunta</p>
+              <div>${demoStates.map((d) => html`<button @click=${() => this.pickDemo(d.id)}>${d.label}</button>`)}<button @click=${() => this.pickDemo(null)}>Normal</button></div>
+              <p>Servidor</p>
+              <div>${(Object.keys(statusLabel) as ServerStatus[]).map((s) => html`<button @click=${() => (this.status = s)}>${statusLabel[s]}</button>`)}</div>
+            </div>`
+          : nothing}
+      </header>
+      <main>
+        ${v.kind === 'home'
+          ? this.home()
+          : v.kind === 'answer'
+            ? this.answer(v.fx)
+            : v.kind === 'replay'
+              ? html`<cz-replay .t=${v.m * 60}></cz-replay>`
+              : v.kind === 'loading'
+                ? this.loading(v.q, v.asleep)
+                : this.error(v.err)}
+      </main>
+      <footer>
+        <p>Dados do <a href="https://lol.fandom.com" rel="noopener">Leaguepedia</a>, sob <a href="https://creativecommons.org/licenses/by-sa/3.0/deed.pt-br" rel="noopener license">CC BY-SA 3.0</a>.</p>
+        <p class="legal" lang="en">${riotNotice}</p>
+      </footer>
+    `;
+  }
+}
+customElements.define('cz-app', CzApp);

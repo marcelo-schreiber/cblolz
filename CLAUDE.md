@@ -201,3 +201,15 @@ Done: 0–13 (pipeline, safe SQL, analyst, API, evals, Docker, Render, front end
     - 14.7 Evals for every period (renames, bo2 draws, Cup vs split, LØS), checked on gol.gg.
     - 14.8 New ingest, Release and deploy at each stage of the championship.
     - Later: Brazilians at Worlds/MSI. Not now: games without Riot JSON.
+15. UI/UX redesign (before 16, so charts are drawn once, in the new look)
+    - Direction (user decision, 2026-12-16): the in-game client HUD prototype `design-proposals/opus-5-hud` (Lit, uPlot, PixiJS), chosen among 10.
+    - New `web/DESIGN.md` and tokens: a result laid out as answer text + table + chart slot from the start; team colors (blue/red side), a chart palette and objective icons (dragons, grubs, herald, baron, towers, inhibitors, atakhan) as tokens, readable in light and dark.
+    - Mobile first; loading, empty and error states; keyboard and screen-reader access. Same rules as today: minimum copy, SEO, CSP (no inline style), API text only via `textContent`.
+    - Assets (champion/item icons, minimap) self-hosted from Data Dragon, not hot-linked (CSP `img-src`, Riot's fan-project notice); measure the page weight.
+16. Charts in answers
+    - 16.1 Contract: the answer call may add `chart: {type, x, y, series}` naming **columns of the result rows**, never values (the LLM is not a free-text channel: the browser draws only what the SQL returned; unknown type or column → no chart). Types: bar (incl. grouped/stacked), line, pie/donut, scatter. Measure the extra output tokens and the per-question worst case; evals check the chart type where it matters.
+    - 16.2 Game timeline (first image): per-minute team gold difference (`team_frames`) with objective, kill and structure markers above/below by side (`game_events`).
+    - 16.3 Map: Summoner's Rift minimap with positions from `player_frames`/`game_events`; kill/death heatmaps across games as a variant (rows already carry x, y).
+    - 16.4 Game replay (third image): map + kill feed + gold graph, synced to a minute slider with play/pause. Does not fit 50 rows (10 players × ~35 frames), so it is a fixed, non-LLM endpoint (e.g. `GET /api/games/{id}/replay`, fixed SQL, cached, no budget) opened from any answer whose rows identify a game; same worker limits and rate limits.
+    - Rendering: hand-drawn SVG/canvas, or one small pinned library if it pays for itself (decide in 16.1, check size and CSP). Each chart has a text/table fallback.
+    - Later: draft view (picks/bans order), radar for player comparison, item build timeline per player.

@@ -1,0 +1,387 @@
+// uPlot answer charts inside Lit (uPlot's CSS is adopted into the shadow root). uPlot has no pie,
+// so the donut is drawn by hand on a canvas; the map type goes to PixiRift.
+import { LitElement, css, html, unsafeCSS, type PropertyValues } from 'lit';
+import uPlot from 'uplot';
+import uplotCss from 'uplot/dist/uPlot.min.css?inline';
+import { asNumber, asText, type ResolvedChart } from './core/chart';
+import type { Cell } from './core/types';
+import { columnLabel, compact, num } from './core/format';
+import { PixiRift } from './rift';
+
+export const SERIES = ['#0ac8b9', '#c8aa6e', '#3aa0ff', '#ff4655', '#b48cff', '#0acf83', '#f0e6d2'];
+const AXIS = { stroke: '#a09b8c', grid: { stroke: '#1e2328', width: 1 }, ticks: { stroke: '#3c3c41', width: 1 }, font: '13px Rajdhani, sans-serif' };
+
+export class CzChart extends LitElement {
+  static override properties = { chart: { attribute: false }, readout: { state: true } };
+  declare chart: ResolvedChart | null;
+  /** The picked row in words: hover, tap and the arrow keys all write here, so no value needs a mouse. */
+  declare readout: string;
+  private pick: number | null = null;
+  /** Rows in the order of the plotted data (scatter sorts by x). */
+  private order: Cell[][] = [];
+  private plot: uPlot | null = null;
+  private rift: PixiRift | null = null;
+  private ro: ResizeObserver | null = null;
+
+  static override styles = [
+    unsafeCSS(uplotCss),
+    css`
+      :host {
+        display: block;
+        color: var(--ink);
+      }
+      .box {
+        width: 100%;
+        min-height: 320px;
+      }
+      .map {
+        width: 100%;
+        max-width: 560px;
+        aspect-ratio: 1;
+        margin: 0 auto;
+        border: 1px solid var(--gold-4);
+        box-shadow: 0 0 24px var(--hex-glow);
+      }
+      .donut {
+        display: grid;
+        grid-template-columns: minmax(180px, 280px) 1fr;
+        gap: 24px;
+        align-items: center;
+      }
+      @media (max-width: 560px) {
+        .donut {
+          grid-template-columns: 1fr;
+        }
+      }
+      canvas.pie {
+        width: 100%;
+        aspect-ratio: 1;
+      }
+      ul {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: grid;
+        gap: 6px;
+      }
+      li {
+        display: grid;
+        grid-template-columns: 12px 1fr auto;
+        gap: 10px;
+        align-items: center;
+        font-size: 16px;
+      }
+      li b {
+        font-variant-numeric: tabular-nums;
+        color: var(--gold-1);
+      }
+      .sw {
+        width: 12px;
+        height: 12px;
+        transform: rotate(45deg);
+      }
+      ${unsafeCSS(SERIES.map((c, i) => `.s${i}{background:${c}}`).join(''))}
+      .box:focus-visible,
+      .map:focus-visible {
+        outline: 2px solid var(--hex);
+        outline-offset: 3px;
+      }
+      .map {
+        cursor: pointer;
+      }
+      .readout {
+        min-height: 1.45em;
+        margin: 10px 0 0;
+        padding: 6px 10px;
+        font: 600 15px/1.45 var(--ui);
+        color: var(--gold-1);
+        background: #010a13aa;
+        border-left: 3px solid var(--hex);
+        font-variant-numeric: tabular-nums;
+      }
+      .readout.hint {
+        color: var(--ink-2);
+        border-left-color: var(--line-2);
+      }
+      .u-legend {
+        font: 600 14px var(--ui);
+        color: var(--ink-2);
+      }
+      .u-legend .u-marker {
+        border-radius: 0;
+      }
+    `,
+  ];
+
+  constructor() {
+    super();
+    this.chart = null;
+    this.readout = '';
+  }
+
+  protected override willUpdate(changed: PropertyValues): void {
+    if (changed.has('chart')) {
+      this.pick = null;
+      this.readout = '';
+    }
+  }
+
+  private hint(): string {
+    return this.chart?.type === 'map' ? 'Toque num ponto ou use ← → para ver cada um.' : 'Passe o mouse, toque ou use ← → para ver cada valor.';
+  }
+
+  private readoutLine() {
+    return html`<p class="readout ${this.readout ? '' : 'hint'}" aria-live="polite">${this.readout || this.hint()}</p>`;
+  }
+
+  /** One row as text: its name, then the plotted columns (the map shows every column but x and y). */
+  private describe(row: Cell[]): string {
+    const c = this.chart!;
+    const val = (i: number): string => {
+      const v = row[i]!;
+      return typeof v === 'number' ? num(v) : asText(v);
+    };
+    if (c.type === 'map') {
+      return c.columns
+        .flatMap((col, i) => (i === c.x || i === c.y[0] ? [] : [`${columnLabel(col)}: ${val(i)}`]))
+        .join(' · ');
+    }
+    let lead = c.type === 'line' ? `${columnLabel(c.columns[c.x]!)} ${val(c.x)}` : val(c.label ?? c.x);
+    if (c.series !== null) lead += ` (${val(c.series)})`;
+    const parts = [lead];
+    if (c.type === 'scatter') parts.push(`${columnLabel(c.columns[c.x]!)}: ${val(c.x)}`);
+    for (const i of c.y) parts.push(`${columnLabel(c.columns[i]!)}: ${val(i)}`);
+    return parts.join(' · ');
+  }
+
+  private show(i: number): void {
+    const row = this.order[i];
+    if (!row) return;
+    this.pick = i;
+    this.readout = this.describe(row);
+  }
+
+  /** Moves the pick to row i and puts the chart's cursor (or the map's highlight) on it. */
+  private goTo(i: number): void {
+    this.show(i);
+    if (this.chart?.type === 'map') {
+      this.rift?.select(i);
+      return;
+    }
+    const u = this.plot;
+    if (!u) return;
+    const x = u.data[0][i]!;
+    let y: number | null | undefined = null;
+    for (let s = 1; s < u.data.length && y == null; s++) y = u.data[s]![i];
+    if (y == null) return;
+    u.setCursor({ left: u.valToPos(x, 'x'), top: u.valToPos(y, 'y') });
+  }
+
+  private onKey = (e: KeyboardEvent) => {
+    const n = this.order.length;
+    if (n === 0) return;
+    const cur = this.pick;
+    let i: number;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowUp') i = cur === null ? 0 : Math.min(n - 1, cur + 1);
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') i = cur === null ? 0 : Math.max(0, cur - 1);
+    else if (e.key === 'Home') i = 0;
+    else if (e.key === 'End') i = n - 1;
+    else return;
+    e.preventDefault();
+    this.goTo(i);
+  };
+
+  private onMapTap = (e: PointerEvent) => {
+    const host = e.currentTarget as HTMLElement;
+    const r = host.getBoundingClientRect();
+    const i = this.rift?.nearest(e.clientX - r.left, e.clientY - r.top) ?? null;
+    if (i !== null) this.goTo(i);
+  };
+
+  override render() {
+    const c = this.chart;
+    if (!c) return html``;
+    if (c.type === 'map')
+      return html`<div class="map" tabindex="0" aria-label="Mapa com os pontos do resultado; use as setas para percorrer" @keydown=${this.onKey} @pointerdown=${this.onMapTap}></div>
+        ${this.readoutLine()}`;
+    if (c.type === 'pie') {
+      const yi = c.y[0]!;
+      const total = c.rows.reduce((a, r) => a + asNumber(r[yi]!), 0);
+      return html`<div class="donut">
+        <canvas class="pie" role="img" aria-label="Rosca: ${columnLabel(c.columns[yi]!)} por ${columnLabel(c.columns[c.x]!)}"></canvas>
+        <ul>
+          ${c.rows.map(
+            (r, i) =>
+              html`<li><span class="sw s${i % SERIES.length}"></span><span>${asText(r[c.x]!)}</span><b>${num(asNumber(r[yi]!))} · ${Math.round((asNumber(r[yi]!) / total) * 100)}%</b></li>`,
+          )}
+        </ul>
+      </div>`;
+    }
+    return html`<div class="box" tabindex="0" role="img" aria-label="Gráfico; use as setas para percorrer os valores" @keydown=${this.onKey}></div>
+      ${this.readoutLine()}`;
+  }
+
+  protected override updated(changed: PropertyValues): void {
+    // Only a new chart rebuilds; a new readout must not tear the plot down.
+    if (!changed.has('chart')) return;
+    this.teardown();
+    const c = this.chart;
+    if (!c) return;
+    this.order = c.type === 'scatter' ? [...c.rows].sort((a, b) => asNumber(a[c.x]!) - asNumber(b[c.x]!)) : c.rows;
+    if (c.type === 'map') {
+      const host = this.renderRoot.querySelector<HTMLElement>('.map')!;
+      this.rift = new PixiRift(host);
+      const yi = c.y[0]!;
+      void this.rift.ready.then(() => this.rift?.points(c.rows.map((r) => ({ x: asNumber(r[c.x]!), y: asNumber(r[yi]!) }))));
+      return;
+    }
+    if (c.type === 'pie') {
+      this.donut(this.renderRoot.querySelector<HTMLCanvasElement>('canvas')!, c);
+      return;
+    }
+    const box = this.renderRoot.querySelector<HTMLElement>('.box')!;
+    const w = Math.max(300, box.clientWidth);
+    this.plot = new uPlot(this.opts(c, w), this.data(c), box);
+    // A tap moves the cursor too (touch screens have no hover).
+    const over = this.plot.over;
+    over.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'mouse') this.plot?.setCursor({ left: e.offsetX, top: e.offsetY });
+    });
+    this.ro = new ResizeObserver(() => this.plot?.setSize({ width: Math.max(300, box.clientWidth), height: 340 }));
+    this.ro.observe(box);
+  }
+
+  private data(c: ResolvedChart): uPlot.AlignedData {
+    const yi = c.y[0]!;
+    if (c.type === 'bar') return [c.rows.map((_, i) => i), c.rows.map((r) => asNumber(r[yi]!))];
+    if (c.type === 'line') return [c.rows.map((r) => asNumber(r[c.x]!)), ...c.y.map((i) => c.rows.map((r) => asNumber(r[i]!)))];
+    // scatter: one shared, sorted x; each series has its y where it owns the row, null elsewhere
+    const sorted = [...c.rows].sort((a, b) => asNumber(a[c.x]!) - asNumber(b[c.x]!));
+    // same group order as opts(): first appearance in the result rows
+    const groups = c.series === null ? [columnLabel(c.columns[yi]!)] : [...new Set(c.rows.map((r) => asText(r[c.series!]!)))];
+    return [
+      sorted.map((r) => asNumber(r[c.x]!)),
+      ...groups.map((g) => sorted.map((r) => (c.series === null || asText(r[c.series]!) === g ? asNumber(r[yi]!) : null))),
+    ];
+  }
+
+  private opts(c: ResolvedChart, width: number): uPlot.Options {
+    const yi = c.y[0]!;
+    const base = {
+      width,
+      height: 340,
+      cursor: { points: { size: 8 } },
+      // live: false keeps the legend to names; values go to the readout (no "--" while idle).
+      legend: { show: c.type === 'scatter', live: false },
+      hooks: {
+        setCursor: [
+          (u: uPlot) => {
+            const i = u.cursor.idx;
+            if (i != null) this.show(i);
+          },
+        ],
+      },
+    };
+    if (c.type === 'bar') {
+      const labels = c.rows.map((r) => asText(r[c.x]!));
+      return {
+        ...base,
+        // Bars start at zero, always.
+        scales: { x: { time: false, range: [-0.6, labels.length - 0.4] }, y: { range: (_u, _min, max) => [0, max * 1.08] } },
+        axes: [
+          { ...AXIS, values: (_u, splits) => splits.map((i) => labels[i] ?? ''), space: 20, gap: 6, size: 40 } as uPlot.Axis,
+          { ...AXIS, values: (_u, s) => s.map((v) => compact(v)) },
+        ],
+        series: [{}, { label: columnLabel(c.columns[yi]!), stroke: SERIES[0], fill: '#0ac8b955', paths: uPlot.paths.bars!({ size: [0.6, 60] }), points: { show: false }, value: (_u, v) => (v == null ? '' : num(v)) }],
+        hooks: {
+          ...base.hooks,
+          // Every bar carries its value, so the chart reads without hovering.
+          draw: [
+            (u: uPlot) => {
+              const ctx = u.ctx;
+              const dpr = window.devicePixelRatio || 1;
+              ctx.save();
+              ctx.fillStyle = '#f0e6d2';
+              ctx.font = `700 ${Math.round(13 * dpr)}px Rajdhani, sans-serif`;
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'bottom';
+              (u.data[1] as (number | null)[]).forEach((v, i) => {
+                if (v != null) ctx.fillText(num(v), u.valToPos(i, 'x', true), u.valToPos(v, 'y', true) - 4 * dpr);
+              });
+              ctx.restore();
+            },
+          ],
+        },
+      };
+    }
+    if (c.type === 'line') {
+      return {
+        ...base,
+        scales: { x: { time: false } },
+        axes: [{ ...AXIS, label: columnLabel(c.columns[c.x]!), labelFont: '600 13px Rajdhani' }, { ...AXIS, values: (_u, s) => s.map((v) => compact(v)) }],
+        series: [{}, ...c.y.map((i, k) => ({ label: columnLabel(c.columns[i]!), stroke: SERIES[k], width: 2.5, fill: k === 0 ? '#0ac8b922' : undefined, points: { show: false } }))],
+      };
+    }
+    const groups = c.series === null ? [columnLabel(c.columns[yi]!)] : [...new Set(c.rows.map((r) => asText(r[c.series!]!)))];
+    return {
+      ...base,
+      scales: { x: { time: false } },
+      axes: [
+        { ...AXIS, label: columnLabel(c.columns[c.x]!), labelFont: '600 13px Rajdhani', values: (_u, s) => s.map((v) => compact(v)) },
+        { ...AXIS, label: columnLabel(c.columns[yi]!), labelFont: '600 13px Rajdhani', values: (_u, s) => s.map((v) => compact(v)), size: 60 },
+      ],
+      series: [{ label: columnLabel(c.columns[c.x]!) }, ...groups.map((g, k) => ({ label: g, stroke: SERIES[k % SERIES.length], fill: SERIES[k % SERIES.length], paths: () => null, points: { show: true, size: 8, fill: SERIES[k % SERIES.length], stroke: '#010a13' } }))],
+    };
+  }
+
+  private donut(canvas: HTMLCanvasElement, c: ResolvedChart): void {
+    const yi = c.y[0]!;
+    const vals = c.rows.map((r) => asNumber(r[yi]!));
+    const total = vals.reduce((a, b) => a + b, 0);
+    const css = canvas.clientWidth || 260;
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = css * dpr;
+    canvas.height = css * dpr;
+    const g = canvas.getContext('2d')!;
+    g.scale(dpr, dpr);
+    const cx = css / 2;
+    const R = css / 2 - 8;
+    let a = -Math.PI / 2;
+    vals.forEach((v, i) => {
+      const b = a + (v / total) * Math.PI * 2;
+      g.beginPath();
+      g.arc(cx, cx, R, a + 0.01, b - 0.01);
+      g.arc(cx, cx, R * 0.62, b - 0.01, a + 0.01, true);
+      g.closePath();
+      g.fillStyle = SERIES[i % SERIES.length]!;
+      g.shadowColor = SERIES[i % SERIES.length]!;
+      g.shadowBlur = 10;
+      g.fill();
+      a = b;
+    });
+    g.shadowBlur = 0;
+    g.fillStyle = '#f0e6d2';
+    g.font = `700 ${Math.round(css * 0.14)}px Rajdhani, sans-serif`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(num(total), cx, cx - 6);
+    g.font = `600 ${Math.round(css * 0.055)}px Rajdhani, sans-serif`;
+    g.fillStyle = '#a09b8c';
+    g.fillText('TOTAL', cx, cx + css * 0.09);
+  }
+
+  private teardown(): void {
+    this.plot?.destroy();
+    this.plot = null;
+    this.ro?.disconnect();
+    this.ro = null;
+    this.rift?.destroy();
+    this.rift = null;
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.teardown();
+  }
+}
+customElements.define('cz-chart', CzChart);
