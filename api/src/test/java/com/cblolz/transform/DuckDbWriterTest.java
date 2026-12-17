@@ -47,10 +47,10 @@ class DuckDbWriterTest {
       for (Table table : Tables.ALL) {
         writer.check(table);
       }
-      assertThat(Tables.ALL.stream().map(Table::name))
+      assertThat(Tables.ALL.stream().map(Table::qualifiedName))
           .containsExactlyInAnyOrderElementsOf(
               writer.rowCounts().keySet().stream()
-                  .filter(name -> Tables.ALL.stream().anyMatch(t -> t.name().equals(name)))
+                  .filter(name -> Tables.ALL.stream().anyMatch(t -> t.qualifiedName().equals(name)))
                   .toList());
     }
   }

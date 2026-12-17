@@ -4,14 +4,24 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** A table the transformer writes: its name and its columns in the schema's order. */
+/**
+ * A table the transformer writes: its schema, name and columns in the schema's order. Tables in
+ * {@code main} are what the LLM sees and may query; other schemas (such as {@code media}) are for
+ * fixed, non-LLM reads only.
+ */
 final class Table {
 
+  private final String schema;
   private final String name;
   private final List<Column<?>> columns;
   private final Map<Column<?>, Integer> index = new IdentityHashMap<>();
 
   Table(String name, Column<?>... columns) {
+    this("main", name, columns);
+  }
+
+  Table(String schema, String name, Column<?>... columns) {
+    this.schema = schema;
     this.name = name;
     this.columns = List.of(columns);
     for (int i = 0; i < columns.length; i++) {
@@ -21,8 +31,17 @@ final class Table {
     }
   }
 
+  String schema() {
+    return schema;
+  }
+
   String name() {
     return name;
+  }
+
+  /** {@code name} in {@code main}, {@code schema.name} elsewhere. */
+  String qualifiedName() {
+    return "main".equals(schema) ? name : schema + "." + name;
   }
 
   List<Column<?>> columns() {

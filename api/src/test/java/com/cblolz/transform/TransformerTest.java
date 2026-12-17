@@ -66,6 +66,42 @@ class TransformerTest {
   }
 
   @Test
+  void keepsOnlyYouTubeVodLinksAsHttpsOutsideTheMainSchema() throws Exception {
+    Path raw =
+        fixtureWith(
+            "cargo/match_schedule_games.json",
+            "\"RiotPlatformGameId\": \"LOLTMNT01_191597\"",
+            "\"RiotPlatformGameId\": \"LOLTMNT01_191597\", \"Vod\": \"\","
+                + " \"VodGameStart\": \" https://youtu.be/e5-stfxhmFY?t=21340 \","
+                + " \"VodPB\": \"https://evil.example/watch?v=1\","
+                + " \"VodPostgame\": \"http://youtu.be/e5-stfxhmFY?t=23447\"");
+    Path db = dir.resolve("cblolz.duckdb");
+    Transformer.Report report = transform(raw, db);
+
+    assertThat(report.rowCounts()).containsEntry("media.game_vods", 1L);
+    // Trimmed; a foreign host is dropped; plain http becomes https.
+    assertThat(
+            query(
+                db,
+                "SELECT game_id, vod_url, game_start_url, draft_url, postgame_url"
+                    + " FROM media.game_vods"))
+        .containsExactly(
+            List.of(
+                "LOLTMNT01_191597",
+                "null",
+                "https://youtu.be/e5-stfxhmFY?t=21340",
+                "null",
+                "https://youtu.be/e5-stfxhmFY?t=23447"));
+    // The LLM's schema (main) has no link anywhere.
+    assertThat(
+            query(
+                db,
+                "SELECT count(*) FROM duckdb_columns() WHERE schema_name = 'main'"
+                    + " AND column_name LIKE '%url%'"))
+        .containsExactly(List.of("0"));
+  }
+
+  @Test
   void placingsAndPlayersTeamsComeFromTheSnapshot() throws Exception {
     Path db = dir.resolve("cblolz.duckdb");
     transform(FIXTURE, db);

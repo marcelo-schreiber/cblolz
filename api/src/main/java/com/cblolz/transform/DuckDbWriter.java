@@ -73,7 +73,7 @@ final class DuckDbWriter implements AutoCloseable {
     }
     List<Column<?>> columns = table.columns();
     try (DuckDBAppender appender =
-        connection.unwrap(DuckDBConnection.class).createAppender("main", table.name())) {
+        connection.unwrap(DuckDBConnection.class).createAppender(table.schema(), table.name())) {
       for (Row row : rows) {
         if (row.table() != table) {
           throw new IllegalArgumentException(
@@ -95,7 +95,7 @@ final class DuckDbWriter implements AutoCloseable {
 
   /** The table's columns must be the schema's: names, order and types. */
   void check(Table table) {
-    Map<String, String> schema = columnTypes(table.name());
+    Map<String, String> schema = columnTypes(table.schema(), table.name());
     Map<String, String> defined = new LinkedHashMap<>();
     table.columns().forEach(column -> defined.put(column.name(), column.sqlType()));
     if (!List.copyOf(schema.entrySet()).equals(List.copyOf(defined.entrySet()))) {
@@ -109,7 +109,10 @@ final class DuckDbWriter implements AutoCloseable {
   Map<String, Long> rowCounts() {
     Map<String, Long> counts = new LinkedHashMap<>();
     for (String table :
-        queryStrings("SELECT table_name FROM duckdb_tables() WHERE NOT internal ORDER BY 1")) {
+        queryStrings(
+            "SELECT CASE schema_name WHEN 'main' THEN table_name"
+                + " ELSE schema_name || '.' || table_name END"
+                + " FROM duckdb_tables() WHERE NOT internal ORDER BY 1")) {
       counts.put(
           table,
           queryStrings("SELECT count(*) FROM " + table).stream().mapToLong(Long::parseLong).sum());
@@ -162,13 +165,14 @@ final class DuckDbWriter implements AutoCloseable {
     }
   }
 
-  private Map<String, String> columnTypes(String table) {
+  private Map<String, String> columnTypes(String schemaName, String table) {
     Map<String, String> columns = new LinkedHashMap<>();
     try (PreparedStatement query =
         connection.prepareStatement(
             "SELECT column_name, data_type FROM duckdb_columns()"
-                + " WHERE table_name = ? ORDER BY column_index")) {
-      query.setString(1, table);
+                + " WHERE schema_name = ? AND table_name = ? ORDER BY column_index")) {
+      query.setString(1, schemaName);
+      query.setString(2, table);
       try (ResultSet rs = query.executeQuery()) {
         while (rs.next()) {
           columns.put(rs.getString(1), rs.getString(2));
