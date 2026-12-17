@@ -48,6 +48,8 @@ export interface Game {
   blue_team: string;
   red_team: string;
   winner: string;
+  /** YouTube link at the game's start (Leaguepedia MatchScheduleGame.VodGameStart), if there is one. */
+  vod_game_start?: string;
 }
 
 export type Side = 'blue' | 'red';

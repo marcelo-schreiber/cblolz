@@ -58,6 +58,18 @@ function zoneOf(x: number, y: number): string {
   return sum < 14900 ? 'selva azul' : 'selva vermelha';
 }
 
+/** The broadcast at game time t: the VOD's game-start offset plus t (approximate: pauses shift it). */
+function vodAt(url: string, t: number): string {
+  try {
+    const u = new URL(url);
+    const start = Number(u.searchParams.get('t') ?? 0);
+    u.searchParams.set('t', String(Math.max(0, Math.floor(start + t))));
+    return u.toString();
+  } catch {
+    return url;
+  }
+}
+
 /** Skip-to-event icons in SVG: a bare ▶ next to "Assistir" read as a second play button. */
 function skipIcon(dir: 1 | -1) {
   return html`<svg class="skip-ic" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"
@@ -362,6 +374,19 @@ export class CzReplay extends LitElement {
         font: 700 18px/1.2 var(--display);
         color: var(--void);
         background: var(--gold-2);
+      }
+      .vod {
+        font: 700 14px/1 var(--ui);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--gold-1);
+        text-decoration: none;
+        border: 1px solid var(--edge);
+        padding: 9px 12px;
+        white-space: nowrap;
+      }
+      .vod:hover {
+        border-color: var(--gold-3);
       }
       .skip-ic {
         vertical-align: -2px;
@@ -1069,6 +1094,11 @@ export class CzReplay extends LitElement {
             @keydown=${this.onSlideKey}
           />
           <button class="speed" title="Velocidade: ${this.speed}× o tempo real (toque para mudar)" @click=${this.cycleSpeed}><span class="word">Velocidade </span>${this.speed}×</button>
+          ${game.vod_game_start
+            ? html`<a class="vod" href=${vodAt(game.vod_game_start, t)} target="_blank" rel="noopener" title="Abre a transmissão neste momento; pausas no jogo podem deslocar alguns segundos"
+                >YouTube<span class="word"> neste momento</span> <span aria-hidden="true">↗</span><span class="sr"> (abre em nova aba)</span></a
+              >`
+            : nothing}
         </div>
         <p class="sr" aria-live="polite">${this.spoken}</p>
       </div>
