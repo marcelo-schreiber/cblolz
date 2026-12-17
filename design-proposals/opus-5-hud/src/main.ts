@@ -138,7 +138,7 @@ class CzApp extends LitElement {
       align-items: center;
       gap: 4px;
       padding: 14px 0;
-      background: linear-gradient(180deg, #010a13, #091428);
+      background: var(--void);
       border-right: 1px solid var(--gold-5);
       position: sticky;
       top: 0;
@@ -172,7 +172,6 @@ class CzApp extends LitElement {
       transform: rotate(45deg);
       display: grid;
       place-items: center;
-      box-shadow: 0 0 18px var(--gold-5);
     }
     .logo span {
       transform: rotate(-45deg);
@@ -207,7 +206,7 @@ class CzApp extends LitElement {
     .rail a[aria-current] {
       color: var(--gold-1);
       border-left-color: var(--hex);
-      background: linear-gradient(90deg, #0ac8b922, transparent);
+      background: #0ac8b91f;
     }
     @media (max-width: 760px) {
       .rail a[aria-current] {
@@ -252,7 +251,6 @@ class CzApp extends LitElement {
     }
     .status[data-s='ready'] .dot {
       background: var(--ok);
-      box-shadow: 0 0 8px var(--ok);
     }
     .status[data-s='waking'] .dot,
     .status[data-s='checking'] .dot {
@@ -270,7 +268,7 @@ class CzApp extends LitElement {
     }
     .menu-btn {
       background: none;
-      border: 1px solid var(--line-2);
+      border: 1px solid var(--edge);
       color: var(--ink-3);
       font: 600 13px var(--ui);
       padding: 4px 8px;
@@ -304,7 +302,7 @@ class CzApp extends LitElement {
       font: 600 13px var(--ui);
       color: var(--ink);
       background: #1e2328;
-      border: 1px solid var(--line-2);
+      border: 1px solid var(--edge);
       padding: 3px 7px;
       cursor: pointer;
     }
@@ -318,7 +316,6 @@ class CzApp extends LitElement {
       background: var(--panel);
       border: 1px solid var(--gold-4);
       padding: 18px 20px;
-      box-shadow: inset 0 0 40px #0397ab14;
     }
     .frame::before,
     .frame::after {
@@ -363,20 +360,17 @@ class CzApp extends LitElement {
       content: '';
       flex: 1;
       height: 1px;
-      background: linear-gradient(90deg, var(--gold-4), transparent);
+      background: var(--gold-5);
     }
     .btn-hex {
       font: 700 18px/1 var(--ui);
       letter-spacing: 0.16em;
       text-transform: uppercase;
       color: var(--gold-1);
-      background: linear-gradient(180deg, #1e3a4a, #0a1428);
+      background: #12303e;
       border: 2px solid var(--hex);
       padding: 14px 34px;
       cursor: pointer;
-      box-shadow:
-        0 0 20px #0ac8b955,
-        inset 0 0 14px #0ac8b944;
       clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 12px 100%, 0 50%);
     }
     /* clip-path cuts any outline, so focus draws inside the shape. */
@@ -385,16 +379,14 @@ class CzApp extends LitElement {
       outline: 3px solid transparent;
       outline-offset: -7px;
       color: #fff;
-      background: linear-gradient(180deg, #2a5a70, #0a1428);
+      background: #1e4a5c;
       box-shadow:
         inset 0 0 0 3px #f0e6d2,
         inset 0 0 0 5px var(--hex);
     }
     .btn-hex:hover {
       color: #fff;
-      box-shadow:
-        0 0 30px #0ac8b9aa,
-        inset 0 0 18px #0ac8b977;
+      background: #1a4252;
     }
     .btn-hex:disabled {
       border-color: var(--ink-3);
@@ -423,7 +415,6 @@ class CzApp extends LitElement {
       -webkit-background-clip: text;
       background-clip: text;
       color: transparent;
-      filter: drop-shadow(0 0 18px #c8aa6e33);
     }
     .sub {
       margin: 10px 0 26px;
@@ -449,7 +440,6 @@ class CzApp extends LitElement {
       outline: 2px solid var(--hex);
       outline-offset: 2px;
       border-color: var(--hex);
-      box-shadow: 0 0 14px var(--hex-glow);
     }
     .pill {
       font: 700 13px var(--ui);
@@ -471,6 +461,17 @@ class CzApp extends LitElement {
       color: var(--hex);
       text-decoration: underline;
       cursor: pointer;
+    }
+    /* Phones: 44 px touch targets for the small text buttons; the feedback question on its own line. */
+    @media (max-width: 760px) {
+      .more,
+      .pill,
+      .ghost {
+        min-height: 44px;
+      }
+      .fb-t {
+        flex-basis: 100%;
+      }
     }
     .skip {
       position: absolute;
@@ -602,8 +603,8 @@ class CzApp extends LitElement {
       padding: 14px;
       text-decoration: none;
       color: var(--ink);
-      background: linear-gradient(160deg, #0a1428, #010a13);
-      border: 1px solid var(--line-2);
+      background: var(--panel-solid);
+      border: 1px solid var(--edge);
       height: 100%;
       box-sizing: border-box;
     }
@@ -614,7 +615,6 @@ class CzApp extends LitElement {
     }
     .mission:hover {
       border-color: var(--gold-3);
-      box-shadow: 0 0 16px var(--gold-5);
     }
     .mission .g {
       color: var(--hex);
@@ -711,14 +711,14 @@ class CzApp extends LitElement {
       text-decoration: none;
       color: var(--ink-2);
       background: #010a13aa;
-      border: 1px solid var(--line-2);
+      border: 1px solid var(--edge);
       border-left: 3px solid var(--line-2);
       font: 600 14px/1.25 var(--ui);
     }
     .history a[aria-current] {
       color: var(--gold-1);
       border-left-color: var(--hex);
-      background: linear-gradient(90deg, #0ac8b922, #010a13aa);
+      background: #0ac8b91a;
     }
     .history .g {
       color: var(--gold-3);
@@ -770,11 +770,10 @@ class CzApp extends LitElement {
       gap: 8px;
       padding: 6px 10px;
       background: #010a13;
-      border: 1px solid var(--line-2);
+      border: 1px solid var(--edge);
     }
     .items li:first-child {
       border-color: var(--gold-3);
-      box-shadow: 0 0 10px var(--gold-5);
     }
     .items b {
       color: var(--hex);
@@ -813,7 +812,6 @@ class CzApp extends LitElement {
     .tabs button[aria-selected='true'] {
       color: var(--gold-1);
       border-bottom-color: var(--hex);
-      text-shadow: 0 0 10px var(--hex-glow);
     }
     .tabs button:disabled {
       color: var(--ink-3);
@@ -878,7 +876,6 @@ class CzApp extends LitElement {
       border-top-color: var(--hex);
       border-right-color: var(--gold-2);
       animation: spin 1.2s linear infinite;
-      box-shadow: 0 0 30px var(--hex-glow);
     }
     @keyframes spin {
       to {
@@ -937,7 +934,6 @@ class CzApp extends LitElement {
     .timer {
       font: 700 40px/1 var(--ui);
       color: var(--hex);
-      text-shadow: 0 0 12px var(--hex-glow);
       font-variant-numeric: tabular-nums;
     }
     .queue p {
@@ -951,7 +947,7 @@ class CzApp extends LitElement {
       text-transform: uppercase;
       color: var(--ink-2);
       background: none;
-      border: 1px solid var(--line-2);
+      border: 1px solid var(--edge);
       padding: 8px 18px;
       cursor: pointer;
     }
@@ -1262,7 +1258,7 @@ class CzApp extends LitElement {
         <h1 id="view-title" tabindex="-1">cblolz</h1>
         <p class="sub">Pergunte sobre o CBLOL de 2022 a 2026: splits, playoffs e promoções.</p>
         ${this.askForm()}
-        <h2 class="label ex-t" id="ex-t">Exemplos <span class="hint">· toque para usar</span></h2>
+        <h2 class="label ex-t" id="ex-t">Exemplos <span class="hint">· toque para preencher</span></h2>
         <ul class="missions" aria-labelledby="ex-t">
           ${examples.map((ex) => {
             const fx = answerById(ex.id)!;
@@ -1430,10 +1426,9 @@ class CzApp extends LitElement {
     const waits = err.retryAfter !== undefined;
     return html`<section class="frame queue err ${waits ? 'rate' : ''}">
       <h1 class="sr">Aviso</h1>
-      <div role="alert">
-        <h2 id="view-title" tabindex="-1">${ERROR_TITLE[err.error] ?? 'Algo deu errado'}</h2>
-        <p>${err.message}</p>
-      </div>
+      <!-- Focus moves to the title (focusView), which is announced once; no alert role on top. -->
+      <h2 id="view-title" tabindex="-1">${ERROR_TITLE[err.error] ?? 'Algo deu errado'}</h2>
+      ${waits ? nothing : html`<p>${err.message}</p>`}
       ${waits
         ? html`<p class="wait">${this.cooldown > 0 ? html`Você pode perguntar de novo em <span class="timer">${countdown(this.cooldown)}</span>` : html`<span class="timer">Liberada</span>`}</p>`
         : nothing}

@@ -6,6 +6,8 @@
   --panel-solid: #0a1428;
   --line: #1e2328;
   --line-2: #3c3c41;
+  /* Edges of controls and cards: 3:1 or more on every panel (WCAG 1.4.11). */
+  --edge: #6e6a62;
   --gold-1: #f0e6d2;
   --gold-2: #c8aa6e;
   --gold-3: #c89b3c;
@@ -29,10 +31,7 @@
 html,
 body {
   margin: 0;
-  background:
-    radial-gradient(1200px 600px at 70% -10%, #0a3a5a55, transparent 60%),
-    radial-gradient(900px 500px at -10% 110%, #463714aa, transparent 60%),
-    var(--void);
+  background: var(--void);
   color: var(--ink);
   font: 500 16px/1.45 var(--ui);
   min-height: 100vh;

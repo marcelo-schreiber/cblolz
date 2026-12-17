@@ -382,17 +382,16 @@ export class CzReplay extends LitElement {
       }
       .team.blue {
         justify-content: flex-end;
-        background: linear-gradient(90deg, #3aa0ff0d, #3aa0ff40);
+        background: #3aa0ff26;
         box-shadow: inset 0 -3px 0 var(--blue);
       }
       .team.red {
-        background: linear-gradient(90deg, #ff465540, #ff46550d);
+        background: #ff465526;
         box-shadow: inset 0 -3px 0 var(--red);
       }
       .team .name {
         padding: 4px 10px;
         color: #fff;
-        text-shadow: 0 0 10px #0008;
       }
       .team.blue .name {
         background: var(--blue);
@@ -421,11 +420,11 @@ export class CzReplay extends LitElement {
         font: 700 12px/1 var(--ui);
         color: var(--void);
       }
-      ${unsafeCSS(Object.entries(DRAGON).map(([k, c]) => `.d-${k}{background:${c};box-shadow:0 0 6px ${c}}`).join(''))}
+      ${unsafeCSS(Object.entries(DRAGON).map(([k, c]) => `.d-${k}{background:${c}}`).join(''))}
       .center {
         text-align: center;
         padding: 8px 22px;
-        background: linear-gradient(180deg, #091428, #010a13);
+        background: var(--panel-solid);
         border-inline: 1px solid var(--gold-4);
       }
       .kills {
@@ -442,7 +441,6 @@ export class CzReplay extends LitElement {
       .clock {
         font: 700 18px/1 var(--ui);
         color: var(--hex);
-        text-shadow: 0 0 8px var(--hex-glow);
       }
       .lead {
         font: 600 13px/1.4 var(--ui);
@@ -490,7 +488,7 @@ export class CzReplay extends LitElement {
         gap: 4px 10px;
         padding: 6px 8px;
         background: var(--panel);
-        border: 1px solid var(--line-2);
+        border: 1px solid var(--edge);
         border-left: 3px solid var(--blue);
       }
       .roster.red .card {
@@ -577,9 +575,6 @@ export class CzReplay extends LitElement {
         width: max(200px, min(100%, 620px, var(--free, calc(100dvh - 350px))));
         aspect-ratio: 1;
         border: 1px solid var(--gold-4);
-        box-shadow:
-          0 0 0 1px #010a13,
-          0 0 30px #0ac8b933;
         background: #000;
         box-sizing: border-box;
         cursor: crosshair;
@@ -645,7 +640,7 @@ export class CzReplay extends LitElement {
         font: 600 13px/1.1 var(--ui);
         color: var(--ink);
         background: #010a13dd;
-        border: 1px solid var(--line-2);
+        border: 1px solid var(--edge);
         border-right: 3px solid var(--blue);
         animation: in 0.3s ease-out;
       }
@@ -709,13 +704,12 @@ export class CzReplay extends LitElement {
         letter-spacing: 0.12em;
         text-transform: uppercase;
         color: var(--gold-1);
-        background: linear-gradient(180deg, #1e2328, #010a13);
+        background: #141b22;
         border: 1px solid var(--gold-3);
         padding: 8px 14px;
         cursor: pointer;
       }
       button:hover {
-        box-shadow: 0 0 12px var(--gold-4);
       }
       button[aria-pressed='true'] {
         border-color: var(--hex);
@@ -725,7 +719,6 @@ export class CzReplay extends LitElement {
         white-space: nowrap;
         min-width: 7em;
         border-color: var(--hex);
-        box-shadow: inset 0 0 12px #0ac8b944;
       }
       input[type='range'] {
         flex: 1;
@@ -839,7 +832,7 @@ export class CzReplay extends LitElement {
         color: var(--ink);
         padding: 5px 8px;
         background: #010a13;
-        border: 1px solid var(--line-2);
+        border: 1px solid var(--edge);
       }
       .ev-list button[aria-current='true'] {
         border-color: var(--hex);
@@ -1010,7 +1003,6 @@ export class CzReplay extends LitElement {
         <p class="sr" id="where">${whereText(t)}</p>
         <p class="map-tip" aria-hidden="true">${this.tip || 'Passe o mouse ou toque num campeão para ver quem é.'}</p>
       </div>
-      ${this.wide ? html`${feedCol} ${roster('red', game.red_team, redPlayers)}` : nothing}
       <div class="transport" role="group" aria-label="Controles do replay">
         <p class="now" aria-hidden="true">
           <b>${clock(t)}</b> · ${diff === 0 ? 'ouro igual' : `${diff > 0 ? game.blue_team : game.red_team} ${signedK(Math.abs(diff))}`}${lastEvent
@@ -1039,7 +1031,7 @@ export class CzReplay extends LitElement {
       <section class="timeline" aria-labelledby="tl-t">
         <div class="tl-head">
           <h2 class="tl-t" id="tl-t">Vantagem de ouro <span class="tl-hint">· acima ${game.blue_team}, abaixo ${game.red_team}</span></h2>
-          <p class="ev-readout">${nowEvent ? `${clock(nowEvent.t)} · ${describe(nowEvent)}` : 'Toque ou arraste no gráfico · atalhos: espaço assiste, ← → um minuto'}</p>
+          <p class="ev-readout">${nowEvent ? `${clock(nowEvent.t)} · ${describe(nowEvent)}` : 'Arraste no gráfico ou use ⏮ ⏭ para ir de evento em evento · espaço assiste, ← → um minuto'}</p>
         </div>
         <div
           class="gold"
@@ -1065,7 +1057,8 @@ export class CzReplay extends LitElement {
         </details>
         </div>
       </section>
-      ${this.wide ? nothing : html`${feedCol} ${roster('blue', game.blue_team, bluePlayers)} ${roster('red', game.red_team, redPlayers)}`}
+      <!-- The controls come before the feed in the tab order on every layout. -->
+      ${this.wide ? html`${feedCol} ${roster('red', game.red_team, redPlayers)}` : html`${feedCol} ${roster('blue', game.blue_team, bluePlayers)} ${roster('red', game.red_team, redPlayers)}`}
     `;
   }
 
@@ -1170,14 +1163,14 @@ export class CzReplay extends LitElement {
       padding: [MARK_STRIP, 10, 0, 0],
       scales: { x: { time: false, range: [0, duration / 60] }, y: { range: [-lim, lim] } },
       axes: [
-        { stroke: '#a09b8c', grid: { stroke: '#1e2328' }, ticks: { show: false }, gap: MARK_STRIP, size: MARK_STRIP + 18, values: (_u, s) => s.map((v) => `${v}'`), font: '13px Rajdhani', incrs: [5] },
+        { stroke: '#a09b8c', grid: { stroke: '#1e2328' }, ticks: { show: false }, gap: MARK_STRIP, size: MARK_STRIP + 18, values: (_u, s) => s.map((v) => `${v}'`), font: '13px Rajdhani, sans-serif', incrs: [5] },
         {
           stroke: '#a09b8c',
           grid: { stroke: '#1e2328' },
           ticks: { stroke: '#3c3c41' },
           splits: () => splits,
           values: (_u, s) => s.map((v) => signedK(v)),
-          font: '13px Rajdhani',
+          font: '13px Rajdhani, sans-serif',
           size: 52,
         },
       ],
@@ -1214,8 +1207,6 @@ export class CzReplay extends LitElement {
             ctx.fillStyle = '#010a1399';
             ctx.fillRect(px, top, u.bbox.left + u.bbox.width - px, bot - top);
             ctx.strokeStyle = '#0ac8b9';
-            ctx.shadowColor = '#0ac8b9';
-            ctx.shadowBlur = 10;
             ctx.lineWidth = 2 * dpr;
             ctx.beginPath();
             ctx.moveTo(px, top);

@@ -32,9 +32,23 @@ export function cell(v: unknown): string {
   return String(v);
 }
 
+/** SQL aliases are unaccented snake_case: restore the accents of common pt-BR words. The real
+    fix is a display label per column in the chart contract (roadmap 16.1). */
+const ACCENTS: Record<string, string> = {
+  medio: 'médio', media: 'média', medios: 'médios', medias: 'médias', colocacao: 'colocação', diferenca: 'diferença',
+  dragao: 'dragão', dragoes: 'dragões', vitima: 'vítima', vitimas: 'vítimas', vitoria: 'vitória', vitorias: 'vitórias',
+  campeao: 'campeão', campeoes: 'campeões', posicao: 'posição', regiao: 'região', duracao: 'duração', numero: 'número',
+  participacao: 'participação', assistencias: 'assistências', assistencia: 'assistência', barao: 'barão', baroes: 'barões',
+  arauto: 'arauto', inibidor: 'inibidor', ouro: 'ouro', visao: 'visão', estatistica: 'estatística', pontuacao: 'pontuação',
+  minimo: 'mínimo', maximo: 'máximo', proporcao: 'proporção', funcao: 'função', partidas: 'partidas', temporada: 'temporada',
+};
+
 /** Column names come from SQL aliases (snake_case); show them readable. */
 export function columnLabel(c: string): string {
-  const t = c.replace(/_/g, ' ');
+  const t = c
+    .split('_')
+    .map((w) => ACCENTS[w.toLowerCase()] ?? w)
+    .join(' ');
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
 

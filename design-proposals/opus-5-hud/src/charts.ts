@@ -53,7 +53,6 @@ export class CzChart extends LitElement {
         aspect-ratio: 1;
         margin: 0 auto;
         border: 1px solid var(--gold-4);
-        box-shadow: 0 0 24px var(--hex-glow);
       }
       .donut {
         display: grid;
@@ -475,6 +474,8 @@ export class CzChart extends LitElement {
         if (e.pointerType !== 'mouse') this.plot?.setCursor({ left: e.offsetX, top: e.offsetY });
       });
     }
+    // Canvas text is drawn once: redraw when the web font is ready, or labels stay in the fallback.
+    void document.fonts.ready.then(() => this.plot?.redraw(false, true));
     this.ro = new ResizeObserver(() => this.plot?.setSize({ width: Math.max(200, box.clientWidth), height: 340 }));
     this.ro.observe(box);
   }
@@ -552,8 +553,8 @@ export class CzChart extends LitElement {
         ...base,
         scales: { x: { time: false } },
         axes: [
-          { ...AXIS, label: columnLabel(c.columns[c.x]!), labelFont: '600 13px Rajdhani', incrs: WHOLE, values: (_u, s) => s.map((v) => num(v)) },
-          { ...AXIS, label: c.y.length === 1 ? columnLabel(c.columns[c.y[0]!]!) : undefined, labelFont: '600 13px Rajdhani', values: (_u, s) => s.map((v) => compact(v)), size: 60 },
+          { ...AXIS, label: columnLabel(c.columns[c.x]!), labelFont: '600 13px Rajdhani, sans-serif', incrs: WHOLE, values: (_u, s) => s.map((v) => num(v)) },
+          { ...AXIS, label: c.y.length === 1 ? columnLabel(c.columns[c.y[0]!]!) : undefined, labelFont: '600 13px Rajdhani, sans-serif', values: (_u, s) => s.map((v) => compact(v)), size: 60 },
         ],
         series: [
           {},
@@ -568,8 +569,8 @@ export class CzChart extends LitElement {
       ...base,
       scales: { x: { time: false } },
       axes: [
-        { ...AXIS, label: columnLabel(c.columns[c.x]!), labelFont: '600 13px Rajdhani', values: (_u, s) => s.map((v) => compact(v)) },
-        { ...AXIS, label: columnLabel(c.columns[yi]!), labelFont: '600 13px Rajdhani', values: (_u, s) => s.map((v) => compact(v)), size: 60 },
+        { ...AXIS, label: columnLabel(c.columns[c.x]!), labelFont: '600 13px Rajdhani, sans-serif', values: (_u, s) => s.map((v) => compact(v)) },
+        { ...AXIS, label: columnLabel(c.columns[yi]!), labelFont: '600 13px Rajdhani, sans-serif', values: (_u, s) => s.map((v) => compact(v)), size: 60 },
       ],
       series: [{ label: columnLabel(c.columns[c.x]!) }, ...groups.map((g, k) => ({ label: roleNames[g] ?? g, stroke: SERIES[k % SERIES.length], fill: SERIES[k % SERIES.length], paths: () => null, points: { show: true, size: 8, fill: SERIES[k % SERIES.length], stroke: '#010a13' } }))],
       // No crosshair or snapped points: the picked point gets a ring instead (see the hook).
@@ -617,12 +618,9 @@ export class CzChart extends LitElement {
       g.closePath();
       const color = this.sliceColor(asText(c.rows[i]![c.x]!), i);
       g.fillStyle = color;
-      g.shadowColor = color;
-      g.shadowBlur = 10;
       g.fill();
       a = b;
     });
-    g.shadowBlur = 0;
     g.fillStyle = '#f0e6d2';
     g.font = `700 ${Math.round(css * 0.14)}px Rajdhani, sans-serif`;
     g.textAlign = 'center';
