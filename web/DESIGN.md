@@ -52,7 +52,9 @@ lives in `src/styles/tokens.css`; `src/styles/main.css` uses only tokens.
 - **Ghost button** (`.btn-ghost`): secondary actions ("Certa", "Errada", "Voltar à resposta"), an
   outlined rectangle with tracked capitals.
 - **Section title** (`.section-title`, `.result-label`): gold, sentence case, a hairline to the right.
-- **Example** (`.example`): an outlined card that asks its question.
+- **Example** (`.example`): an outlined card that asks its question. Once the browser has asked
+  something, the visitor's own questions ("Suas perguntas", at most two lines each) take the
+  examples' place, with a quiet "Apagar" (`.btn-link`) under them.
 - **Answer list** (`.answer-list`): name on the left, number in teal on the right.
 - **Data table** (`.data-table`): sticky gold headers, numbers right-aligned and tabular, scrolls
   inside its box (never widens the page).

@@ -63,6 +63,7 @@ beforeEach(() => {
   parsed.querySelectorAll("script").forEach((script) => script.remove());
   document.body.replaceChildren(...parsed.body.childNodes);
   window.history.replaceState(null, "", "/");
+  localStorage.clear();
 });
 
 afterEach(() => app?.stop());
@@ -291,6 +292,35 @@ describe("a replay from an answer", () => {
 
     expect($(".result-answer").textContent).toBe("Tutsz abriu o jogo aos 7:28.");
     expect(document.activeElement).toBe($("[data-replay]"));
+  });
+});
+
+describe("the questions this browser asked", () => {
+  it("replace the examples, open without asking again, and can be erased", async () => {
+    const api = fakeApi(["ready"], [() => json(200, ANSWER)]);
+    const app = launch(api);
+    await until(() => app.status() === "ready");
+    expect($("#examples").hidden).toBe(false);
+    expect($("#history").hidden).toBe(true);
+
+    await app.submit("Quantos jogos?");
+
+    expect($("#examples").hidden).toBe(true);
+    expect($("#history").hidden).toBe(false);
+    const saved = $<HTMLButtonElement>("[data-history]");
+    expect(saved.textContent?.trim()).toBe("Quantos jogos?");
+
+    $<HTMLTextAreaElement>("#question").value = "";
+    saved.click();
+    expect(api.asked).toEqual(["Quantos jogos?"]);
+    expect($(".result-answer").textContent).toBe("Houve 194 jogos.");
+    expect($(".result-saved")).not.toBeNull();
+    expect($<HTMLTextAreaElement>("#question").value).toBe("Quantos jogos?");
+
+    $<HTMLButtonElement>("#history-clear").click();
+    expect($("#examples").hidden).toBe(false);
+    expect($("#history").hidden).toBe(true);
+    expect(localStorage.length).toBe(0);
   });
 });
 

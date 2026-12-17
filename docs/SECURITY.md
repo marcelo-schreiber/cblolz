@@ -88,6 +88,10 @@ The log stays on Render for as long as the plan keeps it. The question also goes
 provider (EmpirioLabs AI) to generate the SQL and the answer. Do not put personal data in
 questions.
 
+The browser keeps the last 12 questions asked there, with their answers, in its own
+`localStorage` (never sent anywhere; "Apagar" removes them). What it reads back is checked like an
+API response and shown as text only.
+
 ### Feedback on answers
 
 When a visitor marks an answer right or wrong, the site sends it to a separate Cloudflare Worker

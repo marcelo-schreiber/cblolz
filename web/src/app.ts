@@ -13,7 +13,8 @@ import {
 import { MAX_QUESTION_LENGTH } from "./config";
 import { renderFeedback, sendFeedback } from "./feedback";
 import { formatWait } from "./format";
-import { renderAnswer, renderBack, renderError, renderLoading } from "./render";
+import { clearHistory, loadHistory, saveAnswer, type SavedAnswer } from "./history";
+import { renderAnswer, renderBack, renderError, renderHistory, renderLoading } from "./render";
 import { parseReplay } from "./replay/parse";
 import { badgeFor, createServerMonitor, type ShownStatus } from "./server";
 
@@ -93,6 +94,10 @@ export function start(root: ParentNode, options: AppOptions): App {
   const page = resultBand.closest<HTMLElement>("main") ?? resultBand;
   const statusBadge = byId<HTMLElement>(root, "server-status");
   const examples = root.querySelectorAll<HTMLButtonElement>("[data-example]");
+  const examplesBlock = byId<HTMLElement>(root, "examples");
+  const historyBlock = byId<HTMLElement>(root, "history");
+  const historyList = byId<HTMLElement>(root, "history-list");
+  let saved: SavedAnswer[] = loadHistory();
 
   const delays = { ...DEFAULT_DELAYS, ...options.pollDelayMs };
   const wakeTimeoutMs = options.wakeTimeoutMs ?? 120_000;
@@ -131,6 +136,24 @@ export function start(root: ParentNode, options: AppOptions): App {
     button.disabled = state.disabled;
     button.textContent = state.label;
     for (const example of examples) example.disabled = state.disabled;
+    // A saved answer costs nothing, so only a question running holds it back.
+    showHistory();
+  }
+
+  /** The visitor's own questions in place of the examples, once there are any. */
+  function showHistory() {
+    examplesBlock.hidden = saved.length > 0;
+    historyBlock.hidden = saved.length === 0;
+    renderHistory(historyList, saved, busy);
+  }
+
+  function openSaved(entry: SavedAnswer) {
+    generation++;
+    input.value = entry.question;
+    updateCounter();
+    const view = renderAnswer(entry.question, entry.response, true);
+    current = { response: entry.response, view };
+    show(view, true);
   }
 
   function startCooldown(seconds: number) {
@@ -299,6 +322,7 @@ export function start(root: ParentNode, options: AppOptions): App {
           );
         }
         current = { response: outcome.response, view };
+        saved = saveAnswer(question, outcome.response);
         show(view);
       } else {
         showError(outcome.error);
@@ -344,6 +368,16 @@ export function start(root: ParentNode, options: AppOptions): App {
   };
   result.addEventListener("click", onResultClick);
   replayScreen.addEventListener("click", onResultClick);
+  historyList.addEventListener("click", (event) => {
+    const button = (event.target as Element | null)?.closest?.<HTMLElement>("[data-history]");
+    const entry = saved[Number(button?.dataset.history)];
+    if (button && entry && !busy) openSaved(entry);
+  });
+  byId<HTMLButtonElement>(root, "history-clear").addEventListener("click", () => {
+    clearHistory();
+    saved = [];
+    showHistory();
+  });
   for (const example of examples) {
     example.addEventListener("click", () => {
       input.value = example.dataset.example ?? example.textContent ?? "";

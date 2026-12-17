@@ -5,6 +5,7 @@
  */
 import { html, nothing, render, type TemplateResult } from "lit";
 import type { AnswerData, AnswerItem, AskError, AskResponse, GameRef } from "./api";
+import type { SavedAnswer } from "./history";
 import { clock } from "./chart/chart-format";
 import type { CzChart } from "./chart/chart-element";
 import "./chart/chart-element";
@@ -227,7 +228,8 @@ function withoutGameColumn(data: AnswerData | null, column: string | undefined):
   };
 }
 
-export function renderAnswer(question: string, response: AskResponse): HTMLElement {
+/** @param saved the answer comes from this browser's history, not from the API just now */
+export function renderAnswer(question: string, response: AskResponse, saved = false): HTMLElement {
   const games = response.games;
   const data = withoutGameColumn(response.data, games?.column);
   const hasRows = data !== null && data.columns.length > 0 && data.rows.length > 0;
@@ -243,6 +245,13 @@ export function renderAnswer(question: string, response: AskResponse): HTMLEleme
         <h2 class="result-label">Resposta</h2>
       </div>
       <p class="result-question">${question}</p>
+      ${
+        saved
+          ? html`<p class="result-saved">
+              Resposta guardada neste navegador. Pergunte de novo para atualizar.
+            </p>`
+          : nothing
+      }
       <p class="result-answer">${response.answer}</p>
       ${
         single && first
@@ -328,5 +337,20 @@ export function renderLoading(
 export function renderBack(): HTMLElement {
   return toElement(
     html`<button class="btn-ghost replay-back" type="button" data-back>Voltar à resposta</button>`,
+  );
+}
+
+/** The questions this browser asked, as cards like the examples (their text is the visitor's). */
+export function renderHistory(list: HTMLElement, saved: SavedAnswer[], disabled: boolean): void {
+  render(
+    html`${saved.map(
+      (s, i) =>
+        html`<li>
+          <button class="example" type="button" data-history=${i} ?disabled=${disabled}>
+            <span class="example-text">${s.question}</span>
+          </button>
+        </li>`,
+    )}`,
+    list,
   );
 }

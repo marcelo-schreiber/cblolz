@@ -47,7 +47,7 @@ Feedback (in `feedback/`): `pnpm dev` (local D1), `pnpm run verify`, `pnpm run d
 - **Secrets** only in the environment or `api/.env` (git-ignored). **Claude never reads or prints `.env`**, only runs the app with it. Secret-holding classes mask `toString()`.
 - Base package `com.cblolz`.
 - Front end: everything from the API was written by an LLM and goes in **as text only** (`textContent`, never `innerHTML`; `render.test.ts`). No inline script or style (CSP).
-- **Page copy: the minimum**: title, question box, examples, result, FAQ (the only explanatory section, one or two sentences per answer) and credits. Short error and waiting messages.
+- **Page copy: the minimum**: title, question box, examples (or the visitor's own questions, below), result, FAQ (the only explanatory section, one short sentence or two per answer, plain words) and credits. Short error and waiting messages.
 - **SEO**: `<title>`, description, `og:*`, the line under the `h1` and the FAQ name the covered tournaments (change with the data, in the same change as the Release); the `h1` is just "Pergunte sobre o CBLOL" (user request, 2026-12-17). The line under the `h1` stays short, "splits, playoffs and promotions" without naming LTA South or the Cup (user request, 2026-12-14). Examples name a year and show what other sites don't list (timeline, item purchases; user request, 2026-12-14); each example and the placeholder is an eval item. Nothing above the `h1`. The site address is in `web/index.html`, `robots.txt` and `sitemap.xml`. Keep the `google-site-verification` meta tag.
 - **Design**: follow `web/DESIGN.md` (the HUD look: flat, gold frames, one teal action color, dark only), tokens of `web/src/styles/tokens.css` (no loose hex, px or fonts). Fonts: Cinzel (wordmark, state titles) and Rajdhani, from @fontsource.
 
@@ -195,6 +195,7 @@ Status: RT-001–019 fixed (RT-010 mitigated, RT-011 except `/tmp`); open BB-002
 ## Front end behavior
 
 `GET /api/status` in the corner (`Conectando`, `Pronto`, `Acordando`, `Sem conexão`, `Indisponível`): the first check wakes Render while the person types; rechecked every 60 s with the tab visible; a question with the server asleep waits up to 2 min; `Retry-After` disables the button. `?q=` only fills the box (each question spends budget).
+History (`web/src/history.ts`, user request 2026-12-17): the last 12 questions with their answers in `localStorage`; once there is one, "Suas perguntas" replaces the examples (which stay in the HTML for crawlers) with "Apagar"; opening one shows the saved answer without calling the API and fills the box to ask again. Read back through `parseAskResponse`, shown as text. Charts save as a PNG card ("Baixar imagem", `chart/export.ts`).
 
 ## Roadmap
 
