@@ -1,13 +1,15 @@
 /**
- * The result area. Everything the API returns (the answer, the SQL, the rows) was written by an LLM
- * and may hold anything, so it only ever reaches the page as text: textContent, never innerHTML.
+ * The result area. Everything the API returns (the answer, the rows, the assumptions) was written by
+ * an LLM and may hold anything, so it only ever reaches the page as text: lit-html escapes every
+ * interpolated value (it sets text, never HTML), and nothing here uses unsafeHTML.
  */
+import { html, nothing, render, type TemplateResult } from "lit";
 import type { AnswerData, AnswerItem, AskError, AskResponse } from "./api";
 import { columnLabel, formatCell, formatWait, isNumericColumn } from "./format";
 
 type Child = Node | string | null | undefined | false;
 
-/** A new element with classes, text-only children and plain attributes. */
+/** A new element with classes, text-only children and plain attributes (used by feedback.ts). */
 export function h(
   tag: string,
   props: { class?: string; text?: string; attrs?: Record<string, string> } = {},
@@ -32,88 +34,95 @@ export function h(
   return element;
 }
 
-export function renderTable(data: AnswerData): HTMLElement {
-  const numeric = data.columns.map((_, i) => isNumericColumn(data.rows, i));
-  const head = h(
-    "tr",
-    {},
-    ...data.columns.map((column, i) =>
-      h("th", {
-        class: numeric[i] ? "num" : "",
-        text: columnLabel(column),
-        attrs: { scope: "col" },
-      }),
-    ),
-  );
-  const body = data.rows.map((row) =>
-    h(
-      "tr",
-      {},
-      ...data.columns.map((_, i) =>
-        h("td", { class: numeric[i] ? "num" : "", text: formatCell(row[i]) }),
-      ),
-    ),
-  );
-  return h(
-    "div",
-    { class: "table-wrap", attrs: { tabindex: "0", role: "region", "aria-label": "Dados" } },
-    h("table", { class: "data-table" }, h("thead", {}, head), h("tbody", {}, ...body)),
-  );
+/** Renders a template and returns its single top element. */
+function toElement(template: TemplateResult): HTMLElement {
+  const holder = document.createElement("div");
+  render(template, holder);
+  const element = holder.firstElementChild;
+  if (!(element instanceof HTMLElement)) {
+    throw new Error("A view must have one top element");
+  }
+  return element;
 }
 
-function disclosure(label: string, content: Node, open = false): HTMLElement {
-  const details = h(
-    "details",
-    { class: "disclosure" },
-    h("summary", { class: "mono-label", text: label }),
-    h("div", { class: "disclosure-body" }, content),
-  );
-  (details as HTMLDetailsElement).open = open;
-  return details;
+function tableTemplate(data: AnswerData): TemplateResult {
+  const numeric = data.columns.map((_, i) => isNumericColumn(data.rows, i));
+  const cls = (i: number) => (numeric[i] ? "num" : "");
+  return html`<div class="table-wrap" tabindex="0" role="region" aria-label="Dados">
+    <table class="data-table">
+      <thead>
+        <tr>
+          ${data.columns.map((c, i) => html`<th class=${cls(i)} scope="col">${columnLabel(c)}</th>`)}
+        </tr>
+      </thead>
+      <tbody>
+        ${data.rows.map(
+          (row) =>
+            html`<tr>
+              ${data.columns.map((_, i) => html`<td class=${cls(i)}>${formatCell(row[i])}</td>`)}
+            </tr>`,
+        )}
+      </tbody>
+    </table>
+  </div>`;
+}
+
+export function renderTable(data: AnswerData): HTMLElement {
+  return toElement(tableTemplate(data));
 }
 
 /** A list answer: one line per item, the name on the left and its number on the right. */
-function renderItems(items: AnswerItem[]): HTMLElement {
-  return h(
-    "ol",
-    { class: "answer-list" },
-    ...items.map((item) =>
-      h(
-        "li",
-        {},
-        h("span", { class: "answer-label", text: item.label }),
-        item.value ? h("span", { class: "answer-value", text: item.value }) : null,
-      ),
-    ),
-  );
+function itemsTemplate(items: AnswerItem[]): TemplateResult {
+  return html`<ol class="answer-list">
+    ${items.map(
+      (item) =>
+        html`<li>
+          <span class="answer-label">${item.label}</span>${
+            item.value ? html`<span class="answer-value">${item.value}</span>` : nothing
+          }
+        </li>`,
+    )}
+  </ol>`;
 }
 
-/** The answer (a text, or a sentence and a list), its rows, what limits cut and the assumptions. */
+function listBlock(title: string, lines: string[], cls: string): TemplateResult | typeof nothing {
+  if (lines.length === 0) return nothing;
+  return html`<section class="result-block">
+    <h3 class="result-sub">${title}</h3>
+    <ul class=${cls}>
+      ${lines.map((line) => html`<li>${line}</li>`)}
+    </ul>
+  </section>`;
+}
+
+/**
+ * The answer first (a text, or a sentence and a list), then what was assumed, what limits cut and
+ * the rows. "Nova pergunta" goes back to the box (app.ts listens for [data-new-question]).
+ */
 export function renderAnswer(question: string, response: AskResponse): HTMLElement {
-  const parts: Child[] = [
-    h("h2", { class: "result-question", text: question }),
-    h("p", { class: "result-answer", text: response.answer }),
-  ];
-  if (response.items.length > 0) {
-    parts.push(renderItems(response.items));
-  }
-  if (response.notes.length > 0) {
-    parts.push(
-      h("ul", { class: "result-notes" }, ...response.notes.map((note) => h("li", { text: note }))),
-    );
-  }
-  if (response.data && response.data.columns.length > 0 && response.data.rows.length > 0) {
-    parts.push(h("div", { class: "result-data" }, renderTable(response.data)));
-  }
-  if (response.assumptions.length > 0) {
-    parts.push(
-      disclosure(
-        "Suposições",
-        h("ul", { class: "assumptions" }, ...response.assumptions.map((a) => h("li", { text: a }))),
-      ),
-    );
-  }
-  return h("article", { class: "result", attrs: { "aria-live": "polite" } }, ...parts);
+  const data = response.data;
+  const hasRows = data !== null && data.columns.length > 0 && data.rows.length > 0;
+  return toElement(
+    html`<article class="result" aria-live="polite">
+      <div class="result-head">
+        <h2 class="result-label">Resposta</h2>
+        <button class="btn-ghost" type="button" data-new-question>Nova pergunta</button>
+      </div>
+      <p class="result-question">${question}</p>
+      <p class="result-answer">${response.answer}</p>
+      ${response.items.length > 0 ? itemsTemplate(response.items) : nothing}
+      ${listBlock("Suposições", response.assumptions, "assumptions")}
+      ${listBlock("Observações", response.notes, "result-notes")}
+      ${
+        hasRows
+          ? html`<section class="result-block result-data">
+              <h3 class="result-sub">Dados (${data.rows.length})</h3>
+              ${tableTemplate(data)}
+            </section>`
+          : nothing
+      }
+    </article>`,
+  );
 }
 
 const ERROR_TITLES: Record<string, string> = {
@@ -129,31 +138,35 @@ const ERROR_TITLES: Record<string, string> = {
 };
 
 export function renderError(error: AskError): HTMLElement {
-  return h(
-    "article",
-    { class: "result result-error", attrs: { role: "alert" } },
-    h("h2", { class: "result-question", text: ERROR_TITLES[error.code] ?? "Algo deu errado" }),
-    h("p", { class: "result-answer", text: error.message }),
-    error.retryAfterSeconds !== undefined
-      ? h("p", {
-          class: "mono-label result-wait",
-          text: `Tente de novo em ${formatWait(error.retryAfterSeconds)}`,
-        })
-      : null,
+  const waits = error.retryAfterSeconds !== undefined;
+  return toElement(
+    html`<article class="result result-state result-error ${waits ? "waits" : ""}" role="alert">
+      <h2 class="result-title">${ERROR_TITLES[error.code] ?? "Algo deu errado"}</h2>
+      <p class="result-answer">${error.message}</p>
+      ${
+        waits
+          ? html`<p class="result-wait">
+              Tente de novo em <span class="timer">${formatWait(error.retryAfterSeconds!)}</span>
+            </p>`
+          : nothing
+      }
+    </article>`,
   );
 }
 
 /** While the question runs, with the time so far. */
 export function renderLoading(question: string, phase: "waking" | "asking"): HTMLElement {
-  return h(
-    "article",
-    { class: "result result-loading", attrs: { "aria-busy": "true" } },
-    h("h2", { class: "result-question", text: question }),
-    h("div", { class: "loading-bar", attrs: { "aria-hidden": "true" } }, h("span")),
-    h("p", {
-      class: "mono-label muted",
-      text: phase === "waking" ? "Acordando o servidor (até 1 min)" : "Consultando",
-    }),
-    h("p", { class: "mono-label muted", attrs: { "data-elapsed": "" }, text: "0 s" }),
+  return toElement(
+    html`<article class="result result-state result-loading" aria-busy="true">
+      <div class="ring" aria-hidden="true"></div>
+      <h2 class="result-title">
+        ${phase === "waking" ? "Acordando o servidor" : "Procurando a resposta"}
+      </h2>
+      <p class="result-question">${question}</p>
+      <p class="timer" data-elapsed aria-hidden="true">0 s</p>
+      <p class="result-hint">
+        ${phase === "waking" ? "O servidor gratuito dorme quando ninguém usa (até 1 min)." : "Costuma levar uns 10 s."}
+      </p>
+    </article>`,
   );
 }

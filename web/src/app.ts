@@ -264,6 +264,13 @@ export function start(root: ParentNode, options: AppOptions): App {
       form.requestSubmit();
     }
   });
+  // "Nova pergunta" in an answer goes back to the box (the answer is rendered by render.ts).
+  result.addEventListener("click", (event) => {
+    if ((event.target as Element | null)?.closest?.("[data-new-question]")) {
+      input.focus();
+      form.scrollIntoView?.({ behavior: "smooth", block: "center" });
+    }
+  });
   for (const example of examples) {
     example.addEventListener("click", () => {
       input.value = example.dataset.example ?? example.textContent ?? "";

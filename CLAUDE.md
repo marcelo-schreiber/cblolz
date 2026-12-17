@@ -15,7 +15,7 @@ Folders: `api/` backend (Java, Maven, Dockerfile, scripts, evals, data; Render, 
 - **Always the latest LTS** of Java and Node (user request), pinned in `api/.tool-versions`, `web/.tool-versions`, `feedback/.tool-versions`;
 - Java 25 (Temurin; `--release 25` and enforcer in the pom; CI; `Dockerfile` images pinned by digest), Maven Wrapper → Maven 3.10.2 (SHA-256 pinned). Spring Boot 3.5.16, Spring AI 1.1.8 (only `spring-ai-openai`, no starter), duckdb_jdbc 2.0.1.0.
 - Pins above the BOM for Trivy findings: `tomcat.version`, `jackson-bom.version` (remove once Spring Boot's catches up), `libc6 libc-bin locales` in the final image's `apt-get install`. Spring Framework 6.2's three findings are fixed only in 7.x, do not apply and are in `api/.trivyignore` with the reason.
-- Node 26, pnpm 12 (`packageManager`, `PNPM_VERSION` in `netlify.toml`; pnpm only). Vite 8, TypeScript 7 strict, Vitest 5 + happy-dom, Prettier, self-hosted fonts. No framework.
+- Node 26, pnpm 12 (`packageManager`, `PNPM_VERSION` in `netlify.toml`; pnpm only). Vite 8, TypeScript 7 strict, Vitest 5 + happy-dom, Prettier, self-hosted fonts. No app framework; libraries over hand-rolled code (user decision, 2026-12-17): Lit (lit-html templates for the views), and for charts and the replay uPlot and PixiJS.
 - `feedback/`: wrangler 4, no runtime dependencies, `ws` overridden in `pnpm-workspace.yaml` for a GHSA (remove once miniflare depends on ≥ 8.23.0).
 - Deploy: Render free (512 MB, 0.1 CPU): the app must stay light.
 
@@ -49,7 +49,7 @@ Feedback (in `feedback/`): `pnpm dev` (local D1), `pnpm run verify`, `pnpm run d
 - Front end: everything from the API was written by an LLM and goes in **as text only** (`textContent`, never `innerHTML`; `render.test.ts`). No inline script or style (CSP).
 - **Page copy: the minimum**: title, question box, examples, result, FAQ (the only explanatory section, one or two sentences per answer) and credits. Short error and waiting messages.
 - **SEO**: `<title>`, description, `og:*`, `h1`, the line under it and the FAQ name the covered tournaments (change with the data, in the same change as the Release). The line under the `h1` stays short, "splits, playoffs and promotions" without naming LTA South or the Cup (user request, 2026-12-14). Examples name a year and show what other sites don't list (timeline, item purchases; user request, 2026-12-14); each example and the placeholder is an eval item. Nothing above the `h1`. The site address is in `web/index.html`, `robots.txt` and `sitemap.xml`. Keep the `google-site-verification` meta tag.
-- **Design**: follow `web/DESIGN.md`, tokens of `web/src/styles/tokens.css` (no loose hex, px or fonts). Inter Tight/Inter/JetBrains Mono stand in for the paid fonts.
+- **Design**: follow `web/DESIGN.md` (the HUD look: flat, gold frames, one teal action color, dark only), tokens of `web/src/styles/tokens.css` (no loose hex, px or fonts). Fonts: Cinzel (wordmark, state titles) and Rajdhani, from @fontsource.
 
 ## Quality gates
 
@@ -206,7 +206,7 @@ Done: 0–13 (pipeline, safe SQL, analyst, API, evals, Docker, Render, front end
     - Later: Brazilians at Worlds/MSI. Not now: games without Riot JSON.
 15. UI/UX redesign (before 16, so charts are drawn once, in the new look)
     - Direction (user decision, 2026-12-16): the in-game client HUD prototype `design-proposals/opus-5-hud` (Lit, uPlot, PixiJS), chosen among 10. Refined on branch `feat/ui-redo` through council reviews (Luna + Sonnet, best 8.9/10) and an unslop review (22/24); flat look (no gradients or glows, user request), panel frames kept (user decision).
-    - Next: port the prototype to `web/` (new `DESIGN.md` and tokens from it).
+    - Port to `web/`, in steps (user decision, 2026-12-17): 1) VOD ingest (done); 2) the HUD look in `web/` (done: `DESIGN.md`, tokens, lit-html views, same SEO copy and app logic); 3) chart contract 16.1 and chart rendering (uPlot); 4) replay endpoint 16.4, replay (PixiJS) and the YouTube link.
     - New `web/DESIGN.md` and tokens: a result laid out as answer text + table + chart slot from the start; team colors (blue/red side), a chart palette and objective icons (dragons, grubs, herald, baron, towers, inhibitors, atakhan) as tokens, readable in light and dark.
     - Mobile first; loading, empty and error states; keyboard and screen-reader access. Same rules as today: minimum copy, SEO, CSP (no inline style), API text only via `textContent`.
     - Assets (champion/item icons, minimap) self-hosted from Data Dragon, not hot-linked (CSP `img-src`, Riot's fan-project notice); measure the page weight.

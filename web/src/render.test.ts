@@ -28,7 +28,11 @@ describe("renderAnswer", () => {
     ]);
     expect([...view.querySelectorAll("td")].map((td) => td.textContent)).toEqual(["Disamis", "7"]);
     expect(view.querySelector("td:last-child")?.className).toBe("num");
-    expect(view.querySelector("summary")?.textContent).toBe("Suposições");
+    expect([...view.querySelectorAll(".result-sub")].map((t) => t.textContent)).toEqual([
+      "Suposições",
+      "Dados (1)",
+    ]);
+    expect(view.querySelector(".assumptions li")?.textContent).toBe("Considerei os playoffs.");
     expect(view.querySelector("code")).toBeNull();
     expect(view.querySelector(".answer-list")).toBeNull();
   });
@@ -75,7 +79,7 @@ describe("renderAnswer", () => {
     const view = renderAnswer("2024?", answer({ data: null, assumptions: [] }));
 
     expect(view.querySelector("table")).toBeNull();
-    expect(view.querySelector("details")).toBeNull();
+    expect(view.querySelector(".assumptions")).toBeNull();
   });
 
   it("shows what a limit cut from the result", () => {

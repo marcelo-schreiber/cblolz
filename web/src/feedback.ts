@@ -83,12 +83,12 @@ export function renderFeedback(
   send: (payload: FeedbackPayload) => Promise<boolean>,
 ): HTMLElement {
   const right = h("button", {
-    class: "btn btn-outline btn-sm",
+    class: "btn-ghost",
     text: "Certa",
     attrs: { type: "button", "data-verdict": "right" },
   }) as HTMLButtonElement;
   const wrong = h("button", {
-    class: "btn btn-outline btn-sm",
+    class: "btn-ghost",
     text: "Errada",
     attrs: { type: "button", "data-verdict": "wrong" },
   }) as HTMLButtonElement;
@@ -101,13 +101,13 @@ export function renderFeedback(
     },
   }) as HTMLTextAreaElement;
   const submit = h("button", {
-    class: "btn btn-primary btn-sm",
+    class: "btn-ghost",
     text: "Enviar",
     attrs: { type: "submit" },
   }) as HTMLButtonElement;
   const form = h("form", { class: "feedback-form" }, comment, submit) as HTMLFormElement;
   form.hidden = true;
-  const status = h("p", { class: "mono-label feedback-status", attrs: { role: "status" } });
+  const status = h("p", { class: "feedback-status", attrs: { role: "status" } });
   const choices = h("div", { class: "feedback-choices" }, right, wrong);
   const block = h(
     "div",
@@ -115,7 +115,7 @@ export function renderFeedback(
     h(
       "div",
       { class: "feedback-row" },
-      h("span", { class: "mono-label muted", text: "A resposta está certa?" }),
+      h("span", { class: "feedback-question", text: "A resposta está certa?" }),
       choices,
     ),
     form,
