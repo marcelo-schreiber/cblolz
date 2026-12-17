@@ -6,14 +6,14 @@ import { DRAGON } from './colors';
 import uPlot from 'uplot';
 import uplotCss from 'uplot/dist/uPlot.min.css?inline';
 import { bluePlayers, blueTeamId, championImage, game, itemImage, itemName, playerByNick, redPlayers, sideOfTeam } from './core/fixtures';
-import { clock, dragonNames, eventLabel, num, roleNames, signedK } from './core/format';
+import { clock, compact, dragonNames, eventLabel, num, roleNames, signedK } from './core/format';
 import { duration, goldDiff, goldDiffAt, itemsAt, kdaAt, killsUntil, markerEvents, playersAt, tallyAt } from './core/replay';
 import type { GameEvent, Player } from './core/types';
 import { PixiRift } from './rift';
 
 /** Gold chart height: room for a labelled scale and two marker lanes per side, and the whole
     replay still fits a 1440x900 screen. */
-const GOLD_HEIGHT = 190;
+const GOLD_HEIGHT = 166;
 
 /** Height of each marker strip (two lanes: objectives outside, kills next to the plot). */
 const MARK_STRIP = 28;
@@ -126,6 +126,7 @@ export class CzReplay extends LitElement {
   private raf = 0;
   private last = 0;
   private ro: ResizeObserver | null = null;
+  private sizer: ResizeObserver | null = null;
 
   static override styles = [
     unsafeCSS(uplotCss),
@@ -282,7 +283,7 @@ export class CzReplay extends LitElement {
           padding-bottom: 0;
         }
         :host .map {
-          width: max(200px, min(100%, 420px));
+          width: max(200px, min(100%, 420px, 100dvh - 40px));
         }
       }
       .transport {
@@ -298,6 +299,27 @@ export class CzReplay extends LitElement {
       }
       .now b {
         color: var(--hex);
+      }
+      .now .last {
+        color: var(--gold-1);
+      }
+      .now {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .game-line {
+        display: none;
+        margin: 0;
+        font: 700 13px/1.2 var(--ui);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--gold-2);
+      }
+      @media (max-width: 760px) {
+        .game-line {
+          display: block;
+        }
       }
       .winner {
         margin: 0;
@@ -326,6 +348,11 @@ export class CzReplay extends LitElement {
       @media (max-width: 1279px) {
         .mini {
           display: flex;
+        }
+      }
+      @media (max-width: 480px) {
+        .mini .xtra {
+          display: none;
         }
       }
       .mini .b {
@@ -546,7 +573,8 @@ export class CzReplay extends LitElement {
       /* Below 1280 px the map also fits the height left between the bars, so the whole map is
          visible during playback (tablets, landscape phones). */
       .map {
-        width: max(200px, min(100%, 620px, 100dvh - 350px));
+        /* --free is measured in JS (viewport minus the bars above and below the map). */
+        width: max(200px, min(100%, 620px, var(--free, calc(100dvh - 350px))));
         aspect-ratio: 1;
         border: 1px solid var(--gold-4);
         box-shadow:
@@ -705,6 +733,10 @@ export class CzReplay extends LitElement {
         accent-color: var(--hex);
       }
 
+      .gold:focus-visible {
+        outline: 2px solid var(--hex);
+        outline-offset: 2px;
+      }
       .gold {
         width: 100%;
         cursor: ew-resize;
@@ -767,8 +799,18 @@ export class CzReplay extends LitElement {
         margin-right: 3px;
       }
       ${unsafeCSS(Object.entries(MARK).map(([k, m]) => `.m-${k}{color:${m.color}}`).join(''))}
+      /* Legend and the event list share one row, so the map gets the height. */
+      .tl-foot {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 2px 18px;
+      }
       details.events {
-        margin-top: 4px;
+        margin-top: 0;
+      }
+      details.events[open] {
+        flex-basis: 100%;
       }
       details.events summary {
         cursor: pointer;
@@ -860,9 +902,25 @@ export class CzReplay extends LitElement {
     if (list) this.seek(list.t, list, true);
   }
 
-  /** The slider moves by minutes: arrows 1 min, Page Up/Down 5 min. */
+  /** The gold chart by keyboard: arrows go to the previous or next event (announced). */
+  private onGoldKey = (e: KeyboardEvent) => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowUp') this.jump(1);
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') this.jump(-1);
+    else if (e.key === 'Home') this.seek(0);
+    else if (e.key === 'End') this.seek(duration);
+    else return;
+    e.preventDefault();
+  };
+
+  /** The slider moves by minutes: arrows 1 min, Page Up/Down 5 min; Space plays, as the hint says. */
   private onSlideKey = (e: KeyboardEvent) => {
     if (e.altKey || e.ctrlKey || e.metaKey) return; // browser shortcuts (Alt+← is Back)
+    if (e.key === ' ') {
+      e.preventDefault();
+      this.toggle();
+      return;
+    }
     const step = { ArrowRight: 60, ArrowUp: 60, ArrowLeft: -60, ArrowDown: -60, PageUp: 300, PageDown: -300 }[e.key];
     if (step !== undefined) {
       e.preventDefault();
@@ -897,8 +955,6 @@ export class CzReplay extends LitElement {
           >${l.length ? `, dragões: ${l.map((d) => dragonNames[d] ?? d).join(', ')}` : ''}</span
         ></span
       >`;
-    const side = (name: string, x: { gold: number; towers: number; dragons: string[]; barons: number; grubs: number }) =>
-      `${name}: ${num(x.gold)} ouro, ${plural(x.towers, 'torre', 'torres')}, ${plural(x.dragons.length, 'dragão', 'dragões')}${x.dragons.length ? ` (${x.dragons.map((d) => dragonNames[d] ?? d).join(', ')})` : ''}, ${plural(x.barons, 'barão', 'barões')}, ${plural(x.grubs, 'larva', 'larvas')}`;
     const nowEvent = this.nearEvent;
     const feedRow = (e: GameEvent) => {
       const k = e.killer ? playerByNick.get(e.killer) : undefined;
@@ -916,6 +972,8 @@ export class CzReplay extends LitElement {
     const roster = (side: 'blue' | 'red', team: string, list: Player[]) =>
       html`<section class="roster ${side}" aria-labelledby="t-${side}"><h2 class="sr" id="t-${side}">${team}</h2>${list.map((p) => this.card(p, kda.get(p.nickname)!, at.get(p.nickname)!))}</section>`;
     // Not a live region: jumps are announced once by the transport's own region instead.
+    // The latest kill or objective, shown in the fixed controls on stacked layouts.
+    const lastEvent = [...markerEvents].reverse().find((e) => e.t <= t) ?? null;
     const feedCol = html`<div class="feed-col">
       <h2 class="feed-title" id="feed-title">Abates <span class="sr">até ${clock(t)}; escolha um para ir ao momento</span></h2>
       <ol class="feed" aria-labelledby="feed-title">
@@ -923,8 +981,14 @@ export class CzReplay extends LitElement {
         ${repeat(feed, (e) => `${e.t}-${e.killer}-${e.victim}`, feedRow)}
       </ol>
     </div>`;
+    // Narrow phones keep the line short (gold, towers, dragons); the rest is in the extra span.
+    const miniSide = (name: string, x: { gold: number; towers: number; dragons: string[]; barons: number; grubs: number }) =>
+      html`${name}: ${compact(x.gold)} ouro, ${plural(x.towers, 'torre', 'torres')}, ${plural(x.dragons.length, 'dragão', 'dragões')}<span class="xtra"
+          >${x.dragons.length ? ` (${x.dragons.map((d) => dragonNames[d] ?? d).join(', ')})` : ''}, ${plural(x.barons, 'barão', 'barões')}, ${plural(x.grubs, 'larva', 'larvas')}</span
+        >`;
     const objectives = (x: { barons: number; grubs: number }) => `${plural(x.barons, 'barão', 'barões')} · ${plural(x.grubs, 'larva', 'larvas')}`;
     return html`
+      <p class="game-line">${game.tournament.replace('CBLOL ', '').replace(' Playoffs', '')} · final · jogo 5</p>
       <div class="hud-top" role="group" aria-label="Placar">
         <div class="team blue">
           <span class="stat">${num(tally.blue.gold)} ouro · ${plural(tally.blue.towers, 'torre', 'torres')}<br />${objectives(tally.blue)}</span>${drakes(tally.blue.dragons)}<span class="name">${game.blue_team}</span>
@@ -937,7 +1001,7 @@ export class CzReplay extends LitElement {
         <div class="team red">
           <span class="name">${game.red_team}</span>${drakes(tally.red.dragons)}<span class="stat">${plural(tally.red.towers, 'torre', 'torres')} · ${num(tally.red.gold)} ouro<br />${objectives(tally.red)}</span>
         </div>
-        <p class="mini"><span class="b">${side(game.blue_team, tally.blue)}</span><span class="r">${side(game.red_team, tally.red)}</span></p>
+        <p class="mini"><span class="b">${miniSide(game.blue_team, tally.blue)}</span><span class="r">${miniSide(game.red_team, tally.red)}</span></p>
       </div>
       ${this.wide ? html`${roster('blue', game.blue_team, bluePlayers)}` : nothing}
       <div class="map-cell">
@@ -948,7 +1012,11 @@ export class CzReplay extends LitElement {
       </div>
       ${this.wide ? html`${feedCol} ${roster('red', game.red_team, redPlayers)}` : nothing}
       <div class="transport" role="group" aria-label="Controles do replay">
-        <p class="now" aria-hidden="true"><b>${clock(t)}</b> · ${diff === 0 ? 'ouro igual' : `${diff > 0 ? game.blue_team : game.red_team} ${signedK(Math.abs(diff))}`}</p>
+        <p class="now" aria-hidden="true">
+          <b>${clock(t)}</b> · ${diff === 0 ? 'ouro igual' : `${diff > 0 ? game.blue_team : game.red_team} ${signedK(Math.abs(diff))}`}${lastEvent
+            ? html`<span class="last"> · ${clock(lastEvent.t)} ${describe(lastEvent)}</span>`
+            : nothing}
+        </p>
         <div class="bar">
           <button class="play" @click=${this.toggle}><span aria-hidden="true">${this.playing ? '❚❚' : '▶'}</span> ${this.playing ? 'Pausar' : 'Assistir'}</button>
           <button class="step" @click=${() => this.jump(-1)} aria-label="Evento anterior">${skipIcon(-1)}<span class="word"> Evento</span></button>
@@ -973,8 +1041,17 @@ export class CzReplay extends LitElement {
           <h2 class="tl-t" id="tl-t">Vantagem de ouro <span class="tl-hint">· acima ${game.blue_team}, abaixo ${game.red_team}</span></h2>
           <p class="ev-readout">${nowEvent ? `${clock(nowEvent.t)} · ${describe(nowEvent)}` : 'Toque ou arraste no gráfico · atalhos: espaço assiste, ← → um minuto'}</p>
         </div>
-        <div class="gold" role="img" aria-label="Diferença de ouro por minuto, com objetivos e abates. Arraste ou toque para mudar o tempo; toque num marcador para ir ao evento." aria-describedby="gold-sum"></div>
+        <div
+          class="gold"
+          tabindex="0"
+          role="group"
+          aria-roledescription="gráfico"
+          aria-label="Diferença de ouro por minuto, com objetivos e abates. Setas: evento anterior ou seguinte; Home e End: início e fim. Com mouse ou toque, arraste para mudar o tempo."
+          aria-describedby="gold-sum"
+          @keydown=${this.onGoldKey}
+        ></div>
         <p class="sr" id="gold-sum">${GOLD_SUMMARY}</p>
+        <div class="tl-foot">
         <ul class="legend" aria-label="Legenda">
           ${Object.entries(MARK).map(([k, m]) => html`<li><span class="g m-${k}" aria-hidden="true">${m.glyph}</span>${m.name}</li>`)}
         </ul>
@@ -986,6 +1063,7 @@ export class CzReplay extends LitElement {
             )}
           </ol>
         </details>
+        </div>
       </section>
       ${this.wide ? nothing : html`${feedCol} ${roster('blue', game.blue_team, bluePlayers)} ${roster('red', game.red_team, redPlayers)}`}
     `;
@@ -1005,7 +1083,28 @@ export class CzReplay extends LitElement {
     this.tip = p && pa ? `${p.nickname} (${p.champion}, ${p.side === 'blue' ? game.blue_team : game.red_team}) · ${pa.dead ? 'morto' : zoneOf(pa.x, pa.y)}` : '';
   };
 
+  /** Below 1280 px: the map's largest size that leaves it fully visible between the score bar
+      and the fixed controls (the bars change height with text size and wrapping). */
+  private fitMap = () => {
+    if (this.wide) return;
+    const map = this.renderRoot.querySelector<HTMLElement>('.map');
+    const tr = this.renderRoot.querySelector<HTMLElement>('.transport');
+    if (!map || !tr) return;
+    // The map's top on the page (it sits below the score bar, so its own size doesn't move it).
+    const above = map.getBoundingClientRect().top + window.scrollY;
+    // Fixed controls (and the phones' nav) cover the bottom; the tip line sits under the map.
+    const below = getComputedStyle(tr).position === 'fixed' ? window.innerHeight - tr.getBoundingClientRect().top + 30 : 0;
+    this.style.setProperty('--free', `${Math.max(200, Math.round(window.innerHeight - above - below))}px`);
+  };
+
   protected override firstUpdated(): void {
+    this.sizer = new ResizeObserver(this.fitMap);
+    for (const sel of ['.hud-top', '.transport']) {
+      const el = this.renderRoot.querySelector(sel);
+      if (el) this.sizer.observe(el);
+    }
+    window.addEventListener('resize', this.fitMap);
+    this.fitMap();
     const mapHost = this.renderRoot.querySelector<HTMLElement>('.map')!;
     this.rift = new PixiRift(mapHost);
     void this.rift.ready.then(() => this.paintMap());
@@ -1228,6 +1327,8 @@ export class CzReplay extends LitElement {
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.wideQuery.removeEventListener('change', this.onWide);
+    this.sizer?.disconnect();
+    window.removeEventListener('resize', this.fitMap);
     cancelAnimationFrame(this.raf);
     this.rift?.destroy();
     this.gold?.destroy();

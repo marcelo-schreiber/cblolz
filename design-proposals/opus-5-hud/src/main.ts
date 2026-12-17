@@ -7,7 +7,7 @@ import { LitElement, css, html, nothing, type PropertyValues } from 'lit';
 import { answerById, answers, game } from './core/fixtures';
 import { resolveChart, type ResolvedChart } from './core/chart';
 import { chartIcon } from './icons';
-import { cell, columnLabel, roleNames } from './core/format';
+import { cell, clock, columnLabel, roleNames } from './core/format';
 import {
   ask,
   demoStates,
@@ -71,6 +71,7 @@ class CzApp extends LitElement {
     elapsed: { state: true },
     menu: { state: true },
     announce: { state: true },
+    queue: { state: true },
     emptyAsk: { state: true },
     verdict: { state: true },
     sent: { state: true },
@@ -82,6 +83,9 @@ class CzApp extends LitElement {
   declare cooldown: number;
   declare elapsed: number;
   declare menu: boolean;
+  /** A question running or finished while the person is on another page. */
+  declare queue: 'none' | 'waiting' | 'ready' | 'failed';
+  private queued: View | null = null;
   /** Polite live region: the answer, once, when it arrives. */
   declare announce: string;
   /** Set when a new answer arrives: focus moves to its heading after rendering. */
@@ -447,6 +451,27 @@ class CzApp extends LitElement {
       border-color: var(--hex);
       box-shadow: 0 0 14px var(--hex-glow);
     }
+    .pill {
+      font: 700 13px var(--ui);
+      letter-spacing: 0.04em;
+      padding: 5px 10px;
+      border: 1px solid var(--hex);
+      background: #0ac8b922;
+      color: var(--gold-1);
+      cursor: pointer;
+    }
+    .pill.failed {
+      border-color: var(--warn);
+      background: #f0b23222;
+    }
+    .more {
+      background: none;
+      border: 0;
+      padding: 4px 0;
+      color: var(--hex);
+      text-decoration: underline;
+      cursor: pointer;
+    }
     .skip {
       position: absolute;
       left: 8px;
@@ -707,7 +732,6 @@ class CzApp extends LitElement {
     .more {
       margin: 8px 0 0;
       font: 600 14px var(--ui);
-      color: var(--ink-2);
     }
     .next-t {
       margin-top: 26px;
@@ -951,12 +975,12 @@ class CzApp extends LitElement {
     this.elapsed = 0;
     this.menu = false;
     this.announce = '';
+    this.queue = 'none';
     this.emptyAsk = false;
     this.verdict = null;
     this.sent = false;
     this.view = this.fromUrl();
     window.addEventListener('popstate', () => {
-      this.stopQuestion();
       this.view = this.fromUrl();
       // Back and Forward land on the page's heading, like links do.
       if (this.view.kind === 'answer') this.focusAnswer = true;
@@ -987,7 +1011,7 @@ class CzApp extends LitElement {
 
   private go(url: string, e?: Event): void {
     e?.preventDefault();
-    this.stopQuestion();
+    // A question keeps running while the person looks around; only "Sair da fila" cancels it.
     history.pushState(null, '', url);
     this.view = this.fromUrl();
     this.resetFeedback();
@@ -1011,6 +1035,8 @@ class CzApp extends LitElement {
 
   /** "Sair da fila": back to the answer the person came from (or home), with the question kept. */
   private leaveQueue = () => {
+    this.stopQuestion();
+    this.queue = 'none';
     const q = this.question;
     this.go(this.lastAnswer ?? '?');
     this.question = q;
@@ -1078,30 +1104,74 @@ class CzApp extends LitElement {
     const start = performance.now();
     this.timers = [window.setInterval(() => (this.elapsed = Math.floor((performance.now() - start) / 1000)), 1000)];
     this.view = { kind: 'loading', q, asleep };
+    this.queue = 'waiting';
+    this.queued = null;
     this.focusView = true;
     this.announce = asleep ? 'Acordando o servidor. Pode levar até 2 minutos.' : 'Procurando a resposta.';
     try {
       const out = await ask(q, this.demo, fx ? 900 : 1600, this.abort.signal);
       if (asleep) this.status = 'ready';
       this.timers.forEach((t) => window.clearInterval(t));
+      // Still on the queue page: show the result. Elsewhere: keep it and offer it in the top bar.
+      const here = this.view.kind === 'loading';
       if (out.kind === 'error') {
-        this.view = this.errorView(out.error);
-        this.focusView = true;
-        this.announce = '';
+        const v = this.errorView(out.error);
+        if (here) {
+          this.view = v;
+          this.focusView = true;
+          this.announce = '';
+          this.queue = 'none';
+        } else {
+          this.queued = v;
+          this.queue = 'failed';
+          this.announce = 'Sua pergunta não deu certo. Veja no topo da página.';
+        }
       } else {
-        if (answers.includes(out.fixture)) history.pushState(null, '', `?a=${out.fixture.id}`);
-        this.tab = 'chart';
-        this.view = { kind: 'answer', fx: out.fixture };
-        this.focusAnswer = true;
-        this.announce = `Resposta: ${out.fixture.response.answer}`;
         this.lastAnswer = `?a=${out.fixture.id}`;
-        this.question = '';
-        this.resetFeedback();
+        if (here) {
+          // Elsewhere the box may hold something new the person is typing: leave it alone.
+          this.question = '';
+          if (answers.includes(out.fixture)) history.pushState(null, '', `?a=${out.fixture.id}`);
+          this.showAnswer(out.fixture);
+          this.queue = 'none';
+        } else {
+          this.queued = { kind: 'answer', fx: out.fixture };
+          this.queue = 'ready';
+          this.announce = 'Sua resposta chegou. Veja no topo da página.';
+        }
       }
     } catch {
       /* aborted */
     }
   }
+
+  private showAnswer(fx: AnswerFixture): void {
+    this.tab = 'chart';
+    this.view = { kind: 'answer', fx };
+    this.focusAnswer = true;
+    this.announce = `Resposta: ${fx.response.answer}`;
+    this.resetFeedback();
+  }
+
+  /** The top-bar pill: back to the queue, or to the answer or error that arrived meanwhile. */
+  private openQueued = () => {
+    const v = this.queued;
+    if (this.queue === 'waiting') {
+      this.view = { kind: 'loading', q: this.question, asleep: this.demo === 'asleep' };
+      this.focusView = true;
+      return;
+    }
+    this.queue = 'none';
+    this.queued = null;
+    if (!v) return;
+    if (v.kind === 'answer') {
+      history.pushState(null, '', `?a=${v.fx.id}`);
+      this.showAnswer(v.fx);
+    } else {
+      this.view = v;
+      this.focusView = true;
+    }
+  };
 
   private onSubmit = (e: Event) => {
     e.preventDefault();
@@ -1252,7 +1322,7 @@ class CzApp extends LitElement {
         <p class="a">${r.answer}</p>
         ${fx.id === 'text' ? html`<a class="cta btn-hex" href="?view=replay" @click=${(e: Event) => this.go('?view=replay', e)}>Assistir ao jogo 5</a>` : nothing}
         ${tiles.length ? html`<ol class="items" aria-label="Destaques">${tiles.map((it) => html`<li><span>${it.label}</span><b>${it.value}</b></li>`)}</ol>` : nothing}
-        ${more > 0 ? html`<p class="more">Mais ${more} na aba Dados.</p>` : nothing}
+        ${more > 0 ? html`<button class="more" @click=${this.openData}>Mais ${more} na aba Dados</button>` : nothing}
         ${r.assumptions.length
           ? html`<div class="notes-box">
               <h3 class="mini-t">Suposições</h3>
@@ -1276,7 +1346,7 @@ class CzApp extends LitElement {
               ? html`<div class="tbl-wrap" tabindex="0" role="region" aria-label="Tabela de dados">
                   <table>
                     <thead><tr>${r.data.columns.map((c, i) => html`<th class=${typeof r.data.rows[0]?.[i] === 'number' ? 'n' : ''} scope="col">${columnLabel(c)}</th>`)}</tr></thead>
-                    <tbody>${r.data.rows.map((row) => html`<tr>${row.map((v) => html`<td class=${typeof v === 'number' ? 'n' : ''}>${typeof v === 'string' ? (roleNames[v] ?? v) : cell(v)}</td>`)}</tr>`)}</tbody>
+                    <tbody>${r.data.rows.map((row) => html`<tr>${row.map((v, ci) => html`<td class=${typeof v === 'number' ? 'n' : ''}>${typeof v === 'string' ? (roleNames[v] ?? v) : typeof v === 'number' && /segundo|second/i.test(r.data.columns[ci] ?? '') ? clock(v) : cell(v)}</td>`)}</tr>`)}</tbody>
                   </table>
                 </div>`
               : html`<p class="nochart">Nenhuma linha: a consulta rodou, mas nada bateu.</p>`}
@@ -1333,6 +1403,11 @@ class CzApp extends LitElement {
     area?.scrollIntoView({ block: 'center' });
   };
 
+  private openData = () => {
+    this.tab = 'data';
+    void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>('#tab-data')?.focus());
+  };
+
   private toAsk = () => {
     this.go('?');
     this.focusView = false;
@@ -1380,6 +1455,11 @@ class CzApp extends LitElement {
       </nav>
       <header class="top">
         <span class="crumb"><span class="long">${crumb}</span><span class="short" aria-hidden="true">${v.kind === 'replay' ? 'Replay' : crumb}</span></span>
+        ${this.queue !== 'none' && !(this.queue === 'waiting' && v.kind === 'loading')
+          ? html`<button class="pill ${this.queue}" @click=${this.openQueued}>
+              ${this.queue === 'waiting' ? 'Na fila: procurando a resposta' : this.queue === 'ready' ? 'Resposta pronta: ver' : 'A pergunta falhou: ver'}
+            </button>`
+          : nothing}
         <span class="status" data-s=${this.status} role="status"><span class="dot" aria-hidden="true"></span>${statusLabel[this.status]}</span>
         <button class="menu-btn" aria-expanded=${String(this.menu)} aria-controls="menu" @click=${this.toggleMenu}>Estados</button>
         ${this.menu
