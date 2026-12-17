@@ -32,7 +32,7 @@ const SECONDS = /segundo|second/i;
 /** Whole steps only: no "2.5" minutes on an axis. */
 const WHOLE = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000];
 
-const TYPE_PT: Record<string, string> = { bar: 'barras', line: 'linha', scatter: 'dispersão', pie: 'rosca', map: 'mapa' };
+const TYPE_PT: Record<string, string> = { bar: 'barras', line: 'linha', scatter: 'dispersão', pie: 'pizza', map: 'mapa' };
 
 /** Below this width a bar chart is drawn as horizontal bars: vertical labels collide on phones. */
 const NARROW = 720;
@@ -236,6 +236,35 @@ export class CzChart extends LitElement {
         display: none;
       }
       ${unsafeCSS(SERIES.map((c, i) => `.u-legend .u-series:nth-child(${i + 2}) .u-label{color:${c}}`).join(''))}
+      .plot-wrap {
+        position: relative;
+      }
+      .tip {
+        position: absolute;
+        z-index: 3;
+        transform: translate(-50%, calc(-100% - 14px));
+        display: grid;
+        gap: 2px;
+        min-width: 140px;
+        max-width: 260px;
+        padding: 8px 12px;
+        background: var(--panel-solid);
+        border: 1px solid var(--gold-3);
+        font: 600 14px/1.35 var(--ui);
+        color: var(--ink-2);
+        pointer-events: none;
+        white-space: nowrap;
+      }
+      .tip.below {
+        transform: translate(-50%, 14px);
+      }
+      .tip b {
+        color: var(--gold-1);
+        font-size: 15px;
+      }
+      .tip[hidden] {
+        display: none;
+      }
       .axis-cap {
         margin: 0 0 4px;
         font: 600 14px var(--ui);
@@ -346,10 +375,53 @@ export class CzChart extends LitElement {
     return this.chart?.type === 'map' ? 'Toque num ponto ou use ← → para ver cada um.' : 'Passe o mouse, toque ou use ← → para ver cada valor.';
   }
 
+  /** Help and announcements for screen readers; sighted users get the tooltip at the point. */
   private readoutLine() {
-    return html`<p class="readout ${this.readout ? '' : 'hint'}" id="chart-help">${this.readout || this.hint()}</p>
+    return html`<p class="sr" id="chart-help">${this.hint()}</p>
       <p class="sr" aria-live="polite">${this.spoken}</p>`;
   }
+
+  /** The tooltip: the picked row in words, next to its point (CSSOM positioning, CSP-safe). */
+  private placeTip(i: number): void {
+    const tip = this.renderRoot.querySelector<HTMLElement>('.tip');
+    const wrap = this.renderRoot.querySelector<HTMLElement>('.plot-wrap');
+    if (!tip || !wrap || !this.readout) return;
+    let pos: [number, number] | null = null;
+    const c = this.chart!;
+    if (c.type === 'map') {
+      pos = this.rift?.pointPos(i) ?? null;
+    } else if (this.plot) {
+      const u = this.plot;
+      const over = u.over.getBoundingClientRect();
+      const box = wrap.getBoundingClientRect();
+      let xv: number | undefined;
+      let yv: number | null | undefined;
+      if (c.type === 'scatter') {
+        const row = this.order[i]!;
+        xv = asNumber(row[c.x]!);
+        yv = asNumber(row[c.y[0]!]!);
+      } else {
+        xv = u.data[0][i];
+        for (let s = 1; s < u.data.length && yv == null; s++) yv = u.data[s]![i];
+      }
+      if (xv != null && yv != null) pos = [u.valToPos(xv, 'x') + over.left - box.left, u.valToPos(yv, 'y') + over.top - box.top];
+    }
+    if (!pos) return;
+    const [head, ...rest] = this.readout.split(' · ');
+    const b = document.createElement('b');
+    b.textContent = head ?? '';
+    tip.replaceChildren(b, ...rest.map((line) => Object.assign(document.createElement('span'), { textContent: line })));
+    tip.hidden = false;
+    const half = tip.offsetWidth / 2;
+    tip.style.left = `${Math.max(half, Math.min(wrap.clientWidth - half, pos[0]))}px`;
+    tip.style.top = `${pos[1]}px`;
+    tip.classList.toggle('below', pos[1] < tip.offsetHeight + 16);
+  }
+
+  private hideTip = () => {
+    const tip = this.renderRoot.querySelector<HTMLElement>('.tip');
+    if (tip) tip.hidden = true;
+  };
 
   /** One row as text: its name, then the plotted columns (the map shows every column but x and y). */
   private describe(row: Cell[]): string {
@@ -380,12 +452,14 @@ export class CzChart extends LitElement {
       this.pick = i;
       const parts = pv.groups.map((g, k) => `${roleNames[g] ?? g}: ${pv.values[k]![i] == null ? '—' : num(pv.values[k]![i]!)}`);
       this.readout = `${columnLabel(c.columns[c.x]!)} ${num(pv.xs[i]!)} · ${parts.join(' · ')}`;
+      this.placeTip(i);
       return;
     }
     const row = this.order[i];
     if (!row) return;
     this.pick = i;
     this.readout = this.describe(row);
+    this.placeTip(i);
   }
 
   /** Moves the pick to row i and puts the chart's cursor (or the map's highlight) on it. */
@@ -424,6 +498,19 @@ export class CzChart extends LitElement {
     this.goTo(i);
   };
 
+  /** Mouse over the answer map: the nearest point's tooltip, without announcing it. */
+  private onMapHover = (e: PointerEvent) => {
+    if (e.pointerType !== 'mouse') return;
+    const host = e.currentTarget as HTMLElement;
+    const r = host.getBoundingClientRect();
+    const i = this.rift?.nearest(e.clientX - r.left, e.clientY - r.top) ?? null;
+    if (i === null) this.hideTip();
+    else if (i !== this.pick) {
+      this.show(i);
+      this.rift?.select(i);
+    }
+  };
+
   private onMapTap = (e: PointerEvent) => {
     const host = e.currentTarget as HTMLElement;
     const r = host.getBoundingClientRect();
@@ -435,13 +522,16 @@ export class CzChart extends LitElement {
     const c = this.chart;
     if (!c) return html``;
     if (c.type === 'map')
-      return html`<div class="map" tabindex="0" role="group" aria-roledescription="mapa" aria-label="Mapa com ${c.rows.length} pontos" aria-describedby="chart-help" @keydown=${this.onKey} @pointerdown=${this.onMapTap}></div>
+      return html`<div class="plot-wrap" @pointerleave=${this.hideTip}>
+          <div class="map" tabindex="0" role="group" aria-roledescription="mapa" aria-label="Mapa com ${c.rows.length} pontos" aria-describedby="chart-help" @keydown=${this.onKey} @pointerdown=${this.onMapTap} @pointermove=${this.onMapHover}></div>
+          <div class="tip" hidden aria-hidden="true"></div>
+        </div>
         ${this.readoutLine()}`;
     if (c.type === 'pie') {
       const yi = c.y[0]!;
       const total = c.rows.reduce((a, r) => a + asNumber(r[yi]!), 0);
       return html`<div class="donut">
-        <canvas class="pie" role="img" aria-label="Rosca: ${columnLabel(c.columns[yi]!)} por ${columnLabel(c.columns[c.x]!)}; os valores estão na legenda." aria-describedby="pie-legend"></canvas>
+        <canvas class="pie" role="img" aria-label="Pizza: ${columnLabel(c.columns[yi]!)} por ${columnLabel(c.columns[c.x]!)}; os valores estão na legenda." aria-describedby="pie-legend"></canvas>
         <ul id="pie-legend">
           ${c.rows.map(
             (r, i) =>
@@ -453,7 +543,11 @@ export class CzChart extends LitElement {
     if (c.type === 'bar' && (c.y.length > 1 || c.series !== null)) return this.groupedBars(c);
     if (c.type === 'bar' && this.narrow) return this.hbars(c);
     const caption = c.type === 'line' && this.narrow && c.y.length === 1 ? html`<p class="axis-cap">${columnLabel(c.columns[c.y[0]!]!)}</p>` : nothing;
-    return html`${caption}<div class="box" tabindex="0" role="group" aria-roledescription="gráfico" aria-label="Gráfico de ${TYPE_PT[c.type]}: ${c.y.map((i) => columnLabel(c.columns[i]!)).join(', ')} por ${columnLabel(c.columns[c.x]!)}" aria-describedby="chart-help" @keydown=${this.onKey}></div>
+    return html`${caption}
+      <div class="plot-wrap" @pointerleave=${this.hideTip}>
+        <div class="box" tabindex="0" role="group" aria-roledescription="gráfico" aria-label="Gráfico de ${TYPE_PT[c.type]}: ${c.y.map((i) => columnLabel(c.columns[i]!)).join(', ')} por ${columnLabel(c.columns[c.x]!)}" aria-describedby="chart-help" @keydown=${this.onKey} @blur=${this.hideTip}></div>
+        <div class="tip" hidden aria-hidden="true"></div>
+      </div>
       ${this.readoutLine()}`;
   }
 
@@ -676,22 +770,18 @@ export class CzChart extends LitElement {
     vals.forEach((v, i) => {
       const b = a + (v / total) * Math.PI * 2;
       g.beginPath();
-      g.arc(cx, cx, R, a + 0.01, b - 0.01);
-      g.arc(cx, cx, R * 0.62, b - 0.01, a + 0.01, true);
+      g.moveTo(cx, cx);
+      g.arc(cx, cx, R, a, b);
       g.closePath();
       const color = this.sliceColor(asText(c.rows[i]![c.x]!), i);
       g.fillStyle = color;
       g.fill();
+      // A thin dark seam between slices.
+      g.strokeStyle = '#010a13';
+      g.lineWidth = 2;
+      g.stroke();
       a = b;
     });
-    g.fillStyle = '#f0e6d2';
-    g.font = `700 ${Math.round(css * 0.14)}px Rajdhani, sans-serif`;
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.fillText(num(total), cx, cx - 6);
-    g.font = `600 ${Math.round(css * 0.055)}px Rajdhani, sans-serif`;
-    g.fillStyle = '#a09b8c';
-    g.fillText('TOTAL', cx, cx + css * 0.09);
   }
 
   private teardown(): void {

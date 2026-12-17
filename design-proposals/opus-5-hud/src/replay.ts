@@ -241,7 +241,7 @@ export class CzReplay extends LitElement {
         }
         :host .transport {
           position: fixed;
-          left: 84px;
+          left: 100px;
           right: 0;
           bottom: 0;
           z-index: 8;
@@ -1053,7 +1053,7 @@ export class CzReplay extends LitElement {
         ${t >= duration ? html`<p class="winner">${game.winner} venceu</p>` : nothing}
         <div class="map" tabindex="-1" role="img" aria-label="Mapa aos ${clock(t)}" aria-describedby="where" @pointermove=${this.onMapPointer} @pointerdown=${this.onMapPointer} @pointerleave=${() => (this.tip = '')}></div>
         <p class="sr" id="where">${whereText(t)}</p>
-        <p class="map-tip" aria-hidden="true">${this.tip || 'Passe o mouse ou toque num campeão para ver quem é.'}</p>
+        <p class="map-tip" aria-hidden="true">${this.tip}</p>
       </div>
       <div class="transport" role="group" aria-label="Controles do replay">
         <p class="now" aria-hidden="true">
@@ -1083,7 +1083,7 @@ export class CzReplay extends LitElement {
       <section class="timeline" aria-labelledby="tl-t">
         <div class="tl-head">
           <h2 class="tl-t" id="tl-t">Vantagem de ouro <span class="tl-hint">· acima ${game.blue_team}, abaixo ${game.red_team}</span></h2>
-          <p class="ev-readout">${nowEvent ? `${clock(nowEvent.t)} · ${describe(nowEvent)}` : html`Arraste no gráfico ou use os botões de evento para pular de lance em lance<span class="kbd-hint"> · teclado: espaço assiste, ← → muda o tempo</span>`}</p>
+          <p class="ev-readout">${nowEvent ? `${clock(nowEvent.t)} · ${describe(nowEvent)}` : ''}</p>
         </div>
         <div
           class="gold"

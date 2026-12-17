@@ -109,6 +109,12 @@ export class PixiRift {
     this.drawPoints();
   }
 
+  /** Where answer point i is drawn (CSS pixels from the map's top-left), for the tooltip. */
+  pointPos(i: number): [number, number] | null {
+    const d = this.answer?.[i];
+    return d ? this.px(d.x, d.y) : null;
+  }
+
   /** Index of the answer point nearest to a spot on the map (CSS pixels), or null if none is close. */
   nearest(cssX: number, cssY: number): number | null {
     if (!this.answer) return null;

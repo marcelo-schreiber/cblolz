@@ -32,7 +32,7 @@ import type { CzReplay } from './replay';
 type View = { kind: 'home' } | { kind: 'none' } | { kind: 'answer'; fx: AnswerFixture } | { kind: 'replay'; m: number } | { kind: 'loading'; q: string; asleep: boolean } | { kind: 'error'; err: ApiError };
 type Tab = 'chart' | 'data';
 
-const TYPE: Record<string, string> = { bar: 'Barras', pie: 'Rosca', scatter: 'Dispersão', line: 'Linha', map: 'Mapa' };
+const TYPE: Record<string, string> = { bar: 'Barras', pie: 'Pizza', scatter: 'Dispersão', line: 'Linha', map: 'Mapa' };
 /** Error codes of the API, worded for fans; an unknown code gets a generic title, never the raw code. */
 const ERROR_TITLE: Record<string, string> = {
   RATE_LIMITED: 'Fila bloqueada',
@@ -113,7 +113,7 @@ class CzApp extends LitElement {
   static override styles = css`
     :host {
       display: grid;
-      grid-template-columns: 84px 1fr;
+      grid-template-columns: 100px 1fr;
       grid-template-rows: auto 1fr;
       min-height: 100vh;
     }
@@ -189,7 +189,9 @@ class CzApp extends LitElement {
       display: grid;
       place-items: center;
       gap: 2px;
-      width: 72px;
+      width: 88px;
+      padding-inline: 6px;
+      box-sizing: border-box;
       padding: 10px 0;
       text-decoration: none;
       color: var(--ink-2);
@@ -226,7 +228,7 @@ class CzApp extends LitElement {
       display: flex;
       align-items: center;
       gap: 16px;
-      padding: 10px 24px;
+      padding: 12px clamp(16px, 3vw, 40px);
       border-bottom: 1px solid var(--gold-5);
       background: #010a13cc;
       position: sticky;
@@ -314,7 +316,7 @@ class CzApp extends LitElement {
       cursor: pointer;
     }
     main {
-      padding: 24px clamp(16px, 3vw, 40px) 48px;
+      padding: 32px clamp(16px, 3vw, 40px) 56px;
       min-width: 0;
     }
     /* ---------- shared HUD pieces ---------- */
@@ -322,7 +324,12 @@ class CzApp extends LitElement {
       position: relative;
       background: var(--panel);
       border: 1px solid var(--gold-4);
-      padding: 18px 20px;
+      padding: 28px 32px;
+    }
+    @media (max-width: 760px) {
+      .frame {
+        padding: 20px 18px;
+      }
     }
     .frame::before,
     .frame::after {
@@ -477,20 +484,6 @@ class CzApp extends LitElement {
       .fb-t {
         flex-basis: 100%;
       }
-    }
-    .skip {
-      position: absolute;
-      left: 8px;
-      top: -60px;
-      z-index: 50;
-      padding: 10px 14px;
-      background: var(--panel-solid);
-      color: var(--gold-1);
-      border: 2px solid var(--hex);
-      font: 700 15px var(--ui);
-    }
-    .skip:focus {
-      top: 8px;
     }
     main:focus,
     [tabindex='-1']:focus {
@@ -1196,10 +1189,10 @@ class CzApp extends LitElement {
   }
 
   /** Fragment links don't reach into the shadow root, so the skip link moves focus itself. */
-  private skip = (e: Event) => {
-    e.preventDefault();
+  /** The page's skip link (in index.html) can't reach into the shadow root by fragment. */
+  focusMain(): void {
     this.renderRoot.querySelector<HTMLElement>('#main')?.focus();
-  };
+  }
 
   private toggleMenu = () => {
     this.menu = !this.menu;
@@ -1295,8 +1288,8 @@ class CzApp extends LitElement {
     const rc = chartFor(fx);
     const tab: Tab = rc ? this.tab : 'data';
     // With a chart, the tiles keep to the top 5; the rest is one tap away in Dados.
-    const tiles = rc ? r.items.slice(0, 5) : r.items;
-    const more = r.items.length - tiles.length;
+    // With a chart, the tiles would only repeat it: they show for text answers alone.
+    const tiles = rc ? [] : r.items;
     const history = html`<nav class="history-nav" aria-labelledby="hist-t">
       <h2 class="label hist-t" id="hist-t">Outras perguntas</h2>
       <ol class="history">
@@ -1320,7 +1313,6 @@ class CzApp extends LitElement {
         <p class="a">${r.answer}</p>
         ${fx.id === 'text' ? html`<a class="cta btn-hex" href="?view=replay" @click=${(e: Event) => this.go('?view=replay', e)}>Assistir ao jogo 5</a>` : nothing}
         ${tiles.length ? html`<ol class="items" aria-label="Destaques">${tiles.map((it) => html`<li><span>${it.label}</span><b>${it.value}</b></li>`)}</ol>` : nothing}
-        ${more > 0 ? html`<button class="more" @click=${this.openData}>Mais ${more} na aba Dados</button>` : nothing}
         ${r.assumptions.length
           ? html`<div class="notes-box">
               <h3 class="mini-t">Suposições</h3>
@@ -1403,11 +1395,6 @@ class CzApp extends LitElement {
     area?.scrollIntoView({ block: 'center' });
   };
 
-  private openData = () => {
-    this.tab = 'data';
-    void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>('#tab-data')?.focus());
-  };
-
   private toAsk = () => {
     this.go('?');
     this.focusView = false;
@@ -1446,7 +1433,6 @@ class CzApp extends LitElement {
     const cur = v.kind === 'replay' ? 'replay' : v.kind === 'home' ? 'home' : 'answer';
     const crumb = v.kind === 'replay' ? `Espectador · ${game.tournament} · final, jogo 5` : v.kind === 'answer' || v.kind === 'none' ? 'Respostas' : v.kind === 'loading' ? 'Na fila' : v.kind === 'error' ? 'Aviso' : 'Início';
     return html`
-      <a class="skip" href="#main" @click=${this.skip}>Pular para o conteúdo</a>
       <nav class="rail" aria-label="Principal">
         <a class="logo" href="?" @click=${(e: Event) => this.go('?', e)} aria-label="cblolz, início"><span>c</span></a>
         <a href="?" aria-current=${cur === 'home' ? 'page' : nothing} @click=${(e: Event) => this.go('?', e)}><span class="ic" aria-hidden="true">⌂</span>Início</a>
@@ -1494,3 +1480,8 @@ class CzApp extends LitElement {
   }
 }
 customElements.define('cz-app', CzApp);
+
+document.querySelector('.skip-link')?.addEventListener('click', (e) => {
+  e.preventDefault();
+  document.querySelector<CzApp>('cz-app')?.focusMain();
+});
