@@ -29,7 +29,7 @@ import './charts';
 import './replay';
 import type { CzReplay } from './replay';
 
-type View = { kind: 'home' } | { kind: 'answer'; fx: AnswerFixture } | { kind: 'replay'; m: number } | { kind: 'loading'; q: string; asleep: boolean } | { kind: 'error'; err: ApiError };
+type View = { kind: 'home' } | { kind: 'none' } | { kind: 'answer'; fx: AnswerFixture } | { kind: 'replay'; m: number } | { kind: 'loading'; q: string; asleep: boolean } | { kind: 'error'; err: ApiError };
 type Tab = 'chart' | 'data';
 
 const TYPE: Record<string, string> = { bar: 'Barras', pie: 'Rosca', scatter: 'Dispersão', line: 'Linha', map: 'Mapa' };
@@ -184,7 +184,7 @@ class CzApp extends LitElement {
       text-decoration: none;
       color: var(--ink-2);
       font: 700 13px/1 var(--ui);
-      letter-spacing: 0.12em;
+      letter-spacing: 0.04em;
       text-transform: uppercase;
       border-left: 2px solid transparent;
     }
@@ -377,7 +377,9 @@ class CzApp extends LitElement {
     }
     /* clip-path cuts any outline, so focus draws inside the shape. */
     .btn-hex:focus-visible {
-      outline: none;
+      /* Transparent, so it only shows in forced colors (where box-shadow is dropped). */
+      outline: 3px solid transparent;
+      outline-offset: -7px;
       color: #fff;
       background: linear-gradient(180deg, #2a5a70, #0a1428);
       box-shadow:
@@ -411,7 +413,7 @@ class CzApp extends LitElement {
     }
     h1 {
       margin: 0;
-      font: 700 clamp(56px, 9vw, 120px) / 0.95 var(--display);
+      font: 700 clamp(44px, 6vw, 84px) / 0.95 var(--display);
       letter-spacing: 0.04em;
       background: linear-gradient(180deg, #f0e6d2 10%, #c8aa6e 60%, #785a28);
       -webkit-background-clip: text;
@@ -770,7 +772,7 @@ class CzApp extends LitElement {
     }
     .tabs button {
       font: 700 14px var(--ui);
-      letter-spacing: 0.14em;
+      letter-spacing: 0.06em;
       text-transform: uppercase;
       color: var(--ink-2);
       background: none;
@@ -856,9 +858,47 @@ class CzApp extends LitElement {
     }
     @media (prefers-reduced-motion: reduce) {
       .ring,
-      .status .dot {
+      .status .dot,
+      .status[data-s] .dot {
         animation: none;
       }
+    }
+    @media (forced-colors: active) {
+      h1 {
+        color: CanvasText;
+        background: none;
+        filter: none;
+      }
+    }
+    /* Short viewports (400% zoom, landscape phones): no fixed or sticky bars eating the screen. */
+    @media (max-height: 500px) {
+      header.top,
+      nav.rail {
+        position: static;
+      }
+      nav.rail {
+        height: auto;
+      }
+      :host {
+        padding-bottom: 0;
+      }
+    }
+    .answer-head {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .answer-head .label {
+      flex: 1;
+    }
+    .ghost.small {
+      padding: 6px 12px;
+      margin-bottom: 12px;
+    }
+    .empty-t {
+      margin: 0;
+      font: 700 28px var(--display);
+      color: var(--gold-1);
     }
     .queue h2 {
       margin: 0;
@@ -928,10 +968,12 @@ class CzApp extends LitElement {
 
   private fromUrl(): View {
     const p = params();
+    if (p.has('respostas')) return { kind: 'none' };
     // The replay opens at the start unless the link names a minute.
     if (p.get('view') === 'replay') return { kind: 'replay', m: Number(p.get('m') ?? 0) };
     const fx = answerById(p.get('a'));
     if (fx) {
+      this.lastAnswer = `?a=${fx.id}`;
       this.tab = p.get('tab') === 'data' ? 'data' : 'chart';
       return { kind: 'answer', fx };
     }
@@ -1195,7 +1237,10 @@ class CzApp extends LitElement {
     return html`<div class="answer">
       <h1 class="sr">Respostas</h1>
       <section class="frame result" aria-labelledby="answer-title">
-        <h2 class="label" id="answer-title" tabindex="-1">Resposta</h2>
+        <div class="answer-head">
+          <h2 class="label" id="answer-title" tabindex="-1">Resposta</h2>
+          <button class="ghost small" @click=${this.toFollowUp}>Nova pergunta</button>
+        </div>
         <p class="q"><span class="sr">Pergunta: </span>${fx.question}</p>
         <p class="a">${r.answer}</p>
         ${fx.id === 'text' ? html`<a class="cta btn-hex" href="?view=replay" @click=${(e: Event) => this.go('?view=replay', e)}>Assistir ao jogo 5</a>` : nothing}
@@ -1265,6 +1310,28 @@ class CzApp extends LitElement {
     void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>('.fb-form textarea')?.focus());
   };
 
+  /** "Respostas" before any question: say so and lead to the box. */
+  private noAnswers() {
+    return html`<section class="frame queue">
+      <h1 id="view-title" tabindex="-1" class="empty-t">Nenhuma pergunta ainda</h1>
+      <p>As respostas desta visita aparecem aqui.</p>
+      <button class="btn-hex" @click=${this.toAsk}>Fazer uma pergunta</button>
+    </section>`;
+  }
+
+  /** Jumps to the follow-up box under a long answer. */
+  private toFollowUp = () => {
+    const area = this.renderRoot.querySelector<HTMLElement>('.result textarea');
+    area?.focus();
+    area?.scrollIntoView({ block: 'center' });
+  };
+
+  private toAsk = () => {
+    this.go('?');
+    this.focusView = false;
+    void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>('textarea')?.focus());
+  };
+
   private loading(q: string, asleep: boolean) {
     const mm = `${Math.floor(this.elapsed / 60)}:${String(this.elapsed % 60).padStart(2, '0')}`;
     return html`<section class="frame queue">
@@ -1295,13 +1362,13 @@ class CzApp extends LitElement {
   override render() {
     const v = this.view;
     const cur = v.kind === 'replay' ? 'replay' : v.kind === 'home' ? 'home' : 'answer';
-    const crumb = v.kind === 'replay' ? `Espectador · ${game.tournament} · final, jogo 5` : v.kind === 'answer' ? 'Respostas' : v.kind === 'loading' ? 'Na fila' : v.kind === 'error' ? 'Aviso' : 'Início';
+    const crumb = v.kind === 'replay' ? `Espectador · ${game.tournament} · final, jogo 5` : v.kind === 'answer' || v.kind === 'none' ? 'Respostas' : v.kind === 'loading' ? 'Na fila' : v.kind === 'error' ? 'Aviso' : 'Início';
     return html`
       <a class="skip" href="#main" @click=${this.skip}>Pular para o conteúdo</a>
       <nav class="rail" aria-label="Principal">
         <a class="logo" href="?" @click=${(e: Event) => this.go('?', e)} aria-label="cblolz, início"><span>c</span></a>
         <a href="?" aria-current=${cur === 'home' ? 'page' : nothing} @click=${(e: Event) => this.go('?', e)}><span class="ic" aria-hidden="true">⌂</span>Início</a>
-        <a href="?a=bar" aria-current=${cur === 'answer' ? 'page' : nothing} @click=${(e: Event) => this.go('?a=bar', e)}><span class="ic" aria-hidden="true">◈</span>Respostas</a>
+        <a href=${this.lastAnswer ?? '?respostas'} aria-current=${cur === 'answer' ? 'page' : nothing} @click=${(e: Event) => this.go(this.lastAnswer ?? '?respostas', e)}><span class="ic" aria-hidden="true">◈</span>Respostas</a>
         <a href="?view=replay" aria-current=${cur === 'replay' ? 'page' : nothing} @click=${(e: Event) => this.go('?view=replay', e)}><span class="ic" aria-hidden="true">◉</span>Replay</a>
       </nav>
       <header class="top">
@@ -1322,6 +1389,8 @@ class CzApp extends LitElement {
           ? this.home()
           : v.kind === 'answer'
             ? this.answer(v.fx)
+            : v.kind === 'none'
+              ? this.noAnswers()
             : v.kind === 'replay'
               ? html`<h1 class="sr" id="view-title" tabindex="-1">Replay: ${game.blue_team} × ${game.red_team}, ${game.tournament}, final, jogo 5</h1>
                   <cz-replay .t=${v.m * 60}></cz-replay>`

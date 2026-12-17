@@ -77,6 +77,16 @@ const GOLD_SUMMARY = (() => {
   return `Vantagem de ouro: ${parts.join('; ')}.`;
 })();
 
+/** Where everyone is at time t, in words: the map's text alternative. */
+function whereText(t: number): string {
+  const byTeam = (side: 'blue' | 'red') =>
+    playersAt(t)
+      .filter((p) => p.player.side === side)
+      .map((p) => `${p.player.nickname} ${p.dead ? 'morto' : zoneOf(p.x, p.y)}`)
+      .join(', ');
+  return `${game.blue_team}: ${byTeam('blue')}. ${game.red_team}: ${byTeam('red')}.`;
+}
+
 /** The same areas in the short words casters use, for the compact roster cards. */
 const ZONE_SHORT: Record<string, string> = {
   'base azul': 'base',
@@ -243,10 +253,6 @@ export class CzReplay extends LitElement {
           flex-basis: 100%;
           height: 28px;
         }
-        /* The visible team line replaces the hidden summary, so it is not heard twice. */
-        :host .hud-sr {
-          display: none;
-        }
       }
       @media (max-width: 760px) {
         :host .transport {
@@ -263,6 +269,20 @@ export class CzReplay extends LitElement {
         :host .play {
           flex: 1;
           min-width: 0;
+        }
+      }
+      /* Short viewports (400% zoom, landscape phones): fixed bars would leave no room, so the
+         controls scroll with the page there. */
+      @media (max-height: 500px) {
+        :host .transport {
+          position: static;
+          box-shadow: none;
+        }
+        :host {
+          padding-bottom: 0;
+        }
+        :host .map {
+          width: max(200px, min(100%, 420px));
         }
       }
       .transport {
@@ -365,11 +385,14 @@ export class CzReplay extends LitElement {
         display: inline-flex;
         gap: 3px;
       }
+      /* Dragons as initials on their color (N for Nuvem...), never color alone. */
       .drk {
-        width: 9px;
-        height: 9px;
-        transform: rotate(45deg);
-        display: inline-block;
+        display: inline-grid;
+        place-items: center;
+        width: 16px;
+        height: 16px;
+        font: 700 12px/1 var(--ui);
+        color: var(--void);
       }
       ${unsafeCSS(Object.entries(DRAGON).map(([k, c]) => `.d-${k}{background:${c};box-shadow:0 0 6px ${c}}`).join(''))}
       .center {
@@ -520,8 +543,10 @@ export class CzReplay extends LitElement {
         align-content: start;
         gap: 6px;
       }
+      /* Below 1280 px the map also fits the height left between the bars, so the whole map is
+         visible during playback (tablets, landscape phones). */
       .map {
-        width: min(100%, 620px);
+        width: max(200px, min(100%, 620px, 100dvh - 350px));
         aspect-ratio: 1;
         border: 1px solid var(--gold-4);
         box-shadow:
@@ -686,6 +711,36 @@ export class CzReplay extends LitElement {
         user-select: none;
         touch-action: pan-y;
       }
+      .tl-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 2px 16px;
+      }
+      .tl-t {
+        margin: 0 0 2px;
+        font: 700 13px/1.3 var(--ui);
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--gold-2);
+      }
+      .tl-hint {
+        letter-spacing: 0.04em;
+        text-transform: none;
+        color: var(--ink-2);
+        font-weight: 600;
+      }
+      .keys {
+        margin: 6px 0 0;
+        font: 600 13px/1.3 var(--ui);
+        color: var(--ink-2);
+      }
+      @media (max-width: 1279px) {
+        .keys {
+          display: none;
+        }
+      }
       .ev-readout {
         margin: 2px 0;
         min-height: 1.4em;
@@ -822,7 +877,7 @@ export class CzReplay extends LitElement {
       <span class="face"><img src=${championImage(p.ddragon_key) ?? ''} alt=${p.champion} /><span class="lvl"><span class="sr">nível </span>${at.level}</span></span>
       <span class="nm"
         ><span>${p.nickname} <small>${roleNames[p.role] ?? p.role}</small>${at.dead ? html`<span class="dead-tag">morto</span>` : nothing}</span
-        ><span class="kda"><span aria-hidden="true">${k.k}/${k.d}/${k.a}</span><span class="sr">${k.k} abates, ${k.d} mortes, ${k.a} assistências</span></span></span
+        ><span class="kda"><span aria-hidden="true">${k.k}/${k.d}/${k.a}</span><span class="sr">${plural(k.k, 'abate', 'abates')}, ${plural(k.d, 'morte', 'mortes')}, ${plural(k.a, 'assistência', 'assistências')}</span></span></span
       >
       <span class="its">${itemsAt(p, this.t).map((id) => html`<img src=${itemImage(id) ?? ''} alt=${itemName(id)} title=${itemName(id)} />`)}<span class="cs">${at.dead ? '' : html`<span class="zone" title=${zoneOf(at.x, at.y)}><span aria-hidden="true">${ZONE_SHORT[zoneOf(at.x, at.y)]}</span><span class="sr">${zoneOf(at.x, at.y)}</span></span> · `}${at.cs} CS</span></span>
     </article>`;
@@ -835,9 +890,14 @@ export class CzReplay extends LitElement {
     const at = new Map(playersAt(t).map((x) => [x.player.nickname, x]));
     const diff = goldDiffAt(t);
     const feed = killsUntil(t).slice(-8).reverse();
-    const drakes = (l: string[]) => html`<span class="drakes" aria-hidden="true">${l.map((d) => html`<span class="drk d-${d}" title=${dragonNames[d] ?? d}></span>`)}</span>`;
-    const side = (name: string, x: { gold: number; towers: number; dragons: string[]; barons: number }) =>
-      `${name}: ${num(x.gold)} ouro, ${plural(x.towers, 'torre', 'torres')}, ${plural(x.dragons.length, 'dragão', 'dragões')}${x.dragons.length ? ` (${x.dragons.map((d) => dragonNames[d] ?? d).join(', ')})` : ''}, ${plural(x.barons, 'barão', 'barões')}`;
+    const drakes = (l: string[]) =>
+      html`<span class="drakes"
+        >${l.map((d) => html`<span class="drk d-${d}" title=${dragonNames[d] ?? d}><span aria-hidden="true">${(dragonNames[d] ?? d).charAt(0)}</span></span>`)}<span class="sr"
+          >${l.length ? `, dragões: ${l.map((d) => dragonNames[d] ?? d).join(', ')}` : ''}</span
+        ></span
+      >`;
+    const side = (name: string, x: { gold: number; towers: number; dragons: string[]; barons: number; grubs: number }) =>
+      `${name}: ${num(x.gold)} ouro, ${plural(x.towers, 'torre', 'torres')}, ${plural(x.dragons.length, 'dragão', 'dragões')}${x.dragons.length ? ` (${x.dragons.map((d) => dragonNames[d] ?? d).join(', ')})` : ''}, ${plural(x.barons, 'barão', 'barões')}, ${plural(x.grubs, 'larva', 'larvas')}`;
     const nowEvent = this.nearEvent;
     const feedRow = (e: GameEvent) => {
       const k = e.killer ? playerByNick.get(e.killer) : undefined;
@@ -877,12 +937,12 @@ export class CzReplay extends LitElement {
           <span class="name">${game.red_team}</span>${drakes(tally.red.dragons)}<span class="stat">${plural(tally.red.towers, 'torre', 'torres')} · ${num(tally.red.gold)} ouro<br />${objectives(tally.red)}</span>
         </div>
         <p class="mini"><span class="b">${side(game.blue_team, tally.blue)}</span><span class="r">${side(game.red_team, tally.red)}</span></p>
-        <p class="sr hud-sr">${side(game.blue_team, tally.blue)}. ${side(game.red_team, tally.red)}.</p>
       </div>
       ${this.wide ? html`${roster('blue', game.blue_team, bluePlayers)}` : nothing}
       <div class="map-cell">
         ${t >= duration ? html`<p class="winner">${game.winner} venceu</p>` : nothing}
-        <div class="map" tabindex="-1" role="img" aria-label="Mapa aos ${clock(t)}. Onde cada jogador está aparece no cartão dele." @pointermove=${this.onMapPointer} @pointerdown=${this.onMapPointer} @pointerleave=${() => (this.tip = '')}></div>
+        <div class="map" tabindex="-1" role="img" aria-label="Mapa aos ${clock(t)}" aria-describedby="where" @pointermove=${this.onMapPointer} @pointerdown=${this.onMapPointer} @pointerleave=${() => (this.tip = '')}></div>
+        <p class="sr" id="where">${whereText(t)}</p>
         <p class="map-tip" aria-hidden="true">${this.tip || 'Passe o mouse ou toque num campeão para ver quem é.'}</p>
       </div>
       ${this.wide ? html`${feedCol} ${roster('red', game.red_team, redPlayers)}` : nothing}
@@ -899,7 +959,7 @@ export class CzReplay extends LitElement {
             step="1"
             .value=${String(Math.round(t))}
             aria-label="Tempo da partida"
-            aria-valuetext="${clock(t)} de ${clock(duration)}; ${diff === 0 ? 'ouro igual' : `${diff > 0 ? game.blue_team : game.red_team} na frente por ${num(Math.abs(diff))} de ouro`}"
+            aria-valuetext="${clock(t)} de ${clock(duration)}; ${diff === 0 ? 'ouro igual' : `${diff > 0 ? game.blue_team : game.red_team} na frente por ${num(Math.round(Math.abs(diff)))} de ouro`}"
             @input=${this.onSlide}
             @keydown=${this.onSlideKey}
           />
@@ -908,12 +968,13 @@ export class CzReplay extends LitElement {
         <p class="sr" aria-live="polite">${this.spoken}</p>
       </div>
       <section class="timeline" aria-labelledby="tl-t">
-        <h2 class="sr" id="tl-t">Linha do tempo</h2>
+        <div class="tl-head">
+          <h2 class="tl-t" id="tl-t">Vantagem de ouro <span class="tl-hint">· acima ${game.blue_team}, abaixo ${game.red_team}</span></h2>
+          <p class="ev-readout">${nowEvent ? `${clock(nowEvent.t)} · ${describe(nowEvent)}` : 'Toque ou arraste no gráfico · atalhos: espaço assiste, ← → um minuto'}</p>
+        </div>
         <div class="gold" role="img" aria-label="Diferença de ouro por minuto, com objetivos e abates. Arraste ou toque para mudar o tempo; toque num marcador para ir ao evento." aria-describedby="gold-sum"></div>
         <p class="sr" id="gold-sum">${GOLD_SUMMARY}</p>
-        <p class="ev-readout">${nowEvent ? `${clock(nowEvent.t)} · ${describe(nowEvent)}` : 'Toque ou arraste no gráfico para ir a um momento.'}</p>
         <ul class="legend" aria-label="Legenda">
-          <li><span class="lb">Acima: ${game.blue_team} na frente</span> · <span class="lr">abaixo: ${game.red_team}</span></li>
           ${Object.entries(MARK).map(([k, m]) => html`<li><span class="g m-${k}" aria-hidden="true">${m.glyph}</span>${m.name}</li>`)}
         </ul>
         <details class="events">

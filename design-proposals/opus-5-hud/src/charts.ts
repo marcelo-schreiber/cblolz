@@ -202,6 +202,10 @@ export class CzChart extends LitElement {
         clip-path: inset(50%);
         white-space: nowrap;
       }
+      /* The legend only names series: clicking it must not hide one (it could not be undone by keyboard). */
+      .u-legend .u-series {
+        pointer-events: none;
+      }
       .u-legend {
         font: 600 14px var(--ui);
         color: var(--ink-2);

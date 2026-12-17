@@ -143,10 +143,22 @@ export class PixiRift {
   frame(list: PlayerAt[], evts: GameEvent[], t: number): void {
     if (!this.map) return;
     this.drawn = [];
+    // Fights stack champions on one spot: push each token off the ones already placed, around a
+    // small circle, so every face stays visible (positions move by at most a token or two).
+    const r = Math.max(10, this.size * 0.03) + 2;
     for (const pa of list) {
       const tok = this.tokens.get(pa.player.nickname);
       if (!tok) continue;
-      const [x, y] = this.px(pa.x, pa.y);
+      let [x, y] = this.px(pa.x, pa.y);
+      for (let tries = 0; tries < 12; tries++) {
+        const hit = this.drawn.find((d) => (d.x - x) ** 2 + (d.y - y) ** 2 < (r * 1.7) ** 2);
+        if (!hit) break;
+        const a = Math.atan2(y - hit.y, x - hit.x) || tries * 2.4;
+        x = hit.x + Math.cos(a) * r * 1.8;
+        y = hit.y + Math.sin(a) * r * 1.8;
+      }
+      x = Math.max(r, Math.min(this.size - r, x));
+      y = Math.max(r, Math.min(this.size - r, y));
       this.drawn.push({ nick: pa.player.nickname, x, y });
       tok.root.position.set(x, y);
       tok.root.alpha = pa.dead ? 0.3 : 1;
