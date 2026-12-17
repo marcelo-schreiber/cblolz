@@ -43,6 +43,13 @@ const ERROR_TITLE: Record<string, string> = {
   UNAVAILABLE: 'Servidor indisponível',
 };
 
+/** Why a wait happened, in plain words (the API's own message says "em instantes", which
+    contradicts a countdown). Limits from the API: 5 per minute, 30 per hour, a daily budget. */
+const LIMIT_REASON: Record<string, string> = {
+  RATE_LIMITED: 'O limite é de 5 perguntas por minuto e 30 por hora.',
+  DAILY_LIMIT: 'As perguntas de hoje acabaram; o limite volta amanhã.',
+};
+
 /** 42 -> "0:42", 3600 -> "1:00:00". */
 function countdown(s: number): string {
   const h = Math.floor(s / 3600);
@@ -411,10 +418,8 @@ class CzApp extends LitElement {
       margin: 0;
       font: 700 clamp(44px, 6vw, 84px) / 0.95 var(--display);
       letter-spacing: 0.04em;
-      background: linear-gradient(180deg, #f0e6d2 10%, #c8aa6e 60%, #785a28);
-      -webkit-background-clip: text;
-      background-clip: text;
-      color: transparent;
+      /* Solid gold, like the rest of the flat HUD. */
+      color: var(--gold-2);
     }
     .sub {
       margin: 10px 0 26px;
@@ -521,6 +526,9 @@ class CzApp extends LitElement {
       text-align: left;
       font: inherit;
       cursor: pointer;
+    }
+    .mini-t.data-t {
+      margin: 22px 0 6px;
     }
     .notes-box {
       margin-top: 12px;
@@ -820,6 +828,7 @@ class CzApp extends LitElement {
     .cta {
       display: inline-block;
       margin-top: 14px;
+      text-decoration: none;
     }
     .nochart {
       color: var(--ink-2);
@@ -887,13 +896,6 @@ class CzApp extends LitElement {
       .status .dot,
       .status[data-s] .dot {
         animation: none;
-      }
-    }
-    @media (forced-colors: active) {
-      h1 {
-        color: CanvasText;
-        background: none;
-        filter: none;
       }
     }
     /* Short viewports (400% zoom, landscape phones): no fixed or sticky bars eating the screen. */
@@ -1331,11 +1333,14 @@ class CzApp extends LitElement {
               <ul class="notes plain">${r.notes.map((n) => html`<li>${n}</li>`)}</ul>
             </div>`
           : nothing}
-        <div class="tabs" role="tablist" aria-label="Ver como" @keydown=${(e: KeyboardEvent) => this.onTabKey(e, rc !== null)}>
-          <button role="tab" id="tab-chart" aria-controls="panel" aria-selected=${String(tab === 'chart')} tabindex=${tab === 'chart' ? 0 : -1} ?disabled=${!rc} @click=${() => (this.tab = 'chart')}>Gráfico${rc ? ` · ${TYPE[rc.type]}` : ': nenhum'}</button>
-          <button role="tab" id="tab-data" aria-controls="panel" aria-selected=${String(tab === 'data')} tabindex=${tab === 'data' ? 0 : -1} @click=${() => (this.tab = 'data')}>Dados · ${r.data.rows.length}</button>
-        </div>
-        <div role="tabpanel" id="panel" aria-labelledby=${tab === 'chart' ? 'tab-chart' : 'tab-data'}>
+        <!-- Tabs only when there is a chart; otherwise the data comes straight under a heading. -->
+        ${rc
+          ? html`<div class="tabs" role="tablist" aria-label="Ver como" @keydown=${(e: KeyboardEvent) => this.onTabKey(e, true)}>
+              <button role="tab" id="tab-chart" aria-controls="panel" aria-selected=${String(tab === 'chart')} tabindex=${tab === 'chart' ? 0 : -1} @click=${() => (this.tab = 'chart')}>Gráfico · ${TYPE[rc.type]}</button>
+              <button role="tab" id="tab-data" aria-controls="panel" aria-selected=${String(tab === 'data')} tabindex=${tab === 'data' ? 0 : -1} @click=${() => (this.tab = 'data')}>Dados · ${r.data.rows.length}</button>
+            </div>`
+          : html`<h3 class="mini-t data-t" id="tab-data">Dados · ${r.data.rows.length}</h3>`}
+        <div role=${rc ? 'tabpanel' : 'region'} id="panel" aria-labelledby=${tab === 'chart' && rc ? 'tab-chart' : 'tab-data'}>
           ${tab === 'chart' && rc
             ? html`<cz-chart .chart=${rc}></cz-chart>`
             : r.data.rows.length
@@ -1345,8 +1350,7 @@ class CzApp extends LitElement {
                     <tbody>${r.data.rows.map((row) => html`<tr>${row.map((v, ci) => html`<td class=${typeof v === 'number' ? 'n' : ''}>${typeof v === 'string' ? (roleNames[v] ?? v) : typeof v === 'number' && /segundo|second/i.test(r.data.columns[ci] ?? '') ? clock(v) : cell(v)}</td>`)}</tr>`)}</tbody>
                   </table>
                 </div>`
-              : html`<p class="nochart">Nenhuma linha: a consulta rodou, mas nada bateu.</p>`}
-          ${!rc && r.data.rows.length ? html`<p class="count">Sem gráfico: a resposta cabe numa frase.</p>` : nothing}
+              : html`<p class="nochart">Nenhum resultado para esta pergunta. Tente outro ano, time ou jogador.</p>`}
         </div>
         ${this.feedback()}
         <h2 class="label next-t">Nova pergunta</h2>
@@ -1429,6 +1433,7 @@ class CzApp extends LitElement {
       <!-- Focus moves to the title (focusView), which is announced once; no alert role on top. -->
       <h2 id="view-title" tabindex="-1">${ERROR_TITLE[err.error] ?? 'Algo deu errado'}</h2>
       ${waits ? nothing : html`<p>${err.message}</p>`}
+      ${waits && LIMIT_REASON[err.error] ? html`<p>${LIMIT_REASON[err.error]}</p>` : nothing}
       ${waits
         ? html`<p class="wait">${this.cooldown > 0 ? html`Você pode perguntar de novo em <span class="timer">${countdown(this.cooldown)}</span>` : html`<span class="timer">Liberada</span>`}</p>`
         : nothing}

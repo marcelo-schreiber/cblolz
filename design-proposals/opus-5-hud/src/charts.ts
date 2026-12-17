@@ -9,6 +9,24 @@ import { clock, columnLabel, compact, num, roleNames } from './core/format';
 import { DRAGON_PT, SERIES } from './colors';
 import { PixiRift } from './rift';
 
+type Shape = { glyph: string; draw: (g: CanvasRenderingContext2D, x: number, y: number, r: number) => void };
+const poly = (g: CanvasRenderingContext2D, pts: [number, number][]) => {
+  g.beginPath();
+  pts.forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py)));
+  g.closePath();
+  g.fill();
+  g.stroke();
+};
+/** Scatter marker per series: shape and color together (WCAG 1.4.1). */
+const SHAPES: Shape[] = [
+  { glyph: '●', draw: (g, x, y, r) => (g.beginPath(), g.arc(x, y, r, 0, Math.PI * 2), g.fill(), g.stroke()) },
+  { glyph: '■', draw: (g, x, y, r) => poly(g, [[x - r, y - r], [x + r, y - r], [x + r, y + r], [x - r, y + r]]) },
+  { glyph: '◆', draw: (g, x, y, r) => poly(g, [[x, y - r * 1.3], [x + r * 1.3, y], [x, y + r * 1.3], [x - r * 1.3, y]]) },
+  { glyph: '▲', draw: (g, x, y, r) => poly(g, [[x, y - r * 1.3], [x + r * 1.2, y + r], [x - r * 1.2, y + r]]) },
+  { glyph: '▼', draw: (g, x, y, r) => poly(g, [[x - r * 1.2, y - r], [x + r * 1.2, y - r], [x, y + r * 1.3]]) },
+  { glyph: '⬢', draw: (g, x, y, r) => poly(g, Array.from({ length: 6 }, (_, i) => [x + r * 1.2 * Math.cos((i * Math.PI) / 3), y + r * 1.2 * Math.sin((i * Math.PI) / 3)] as [number, number])) },
+];
+
 /** Columns holding seconds of game time are read as m:ss ("14:24", not "864"). */
 const SECONDS = /segundo|second/i;
 /** Whole steps only: no "2.5" minutes on an axis. */
@@ -18,10 +36,12 @@ const TYPE_PT: Record<string, string> = { bar: 'barras', line: 'linha', scatter:
 
 /** Below this width a bar chart is drawn as horizontal bars: vertical labels collide on phones. */
 const NARROW = 560;
-const AXIS = { stroke: '#a09b8c', grid: { stroke: '#1e2328', width: 1 }, ticks: { stroke: '#3c3c41', width: 1 }, font: '13px Rajdhani, sans-serif' };
+const AXIS = { stroke: '#a09b8c', grid: { stroke: '#1e2328', width: 1 }, ticks: { stroke: '#3c3c41', width: 1 }, font: '14px Rajdhani, sans-serif' };
 
 export class CzChart extends LitElement {
-  static override properties = { chart: { attribute: false }, readout: { state: true }, narrow: { state: true } };
+  static override properties = { chart: { attribute: false }, readout: { state: true }, narrow: { state: true }, spoken: { state: true } };
+  /** Announced only for keyboard and tap picks; mouse hover updates the visible readout silently. */
+  declare spoken: string;
   declare narrow: boolean;
   private sizer: ResizeObserver | null = null;
   declare chart: ResolvedChart | null;
@@ -101,6 +121,13 @@ export class CzChart extends LitElement {
       }
       .map canvas {
         display: block;
+      }
+      @media (max-width: 760px) {
+        .readout,
+        .gb-legend,
+        li {
+          font-size: 15px;
+        }
       }
       .readout {
         min-height: 1.45em;
@@ -220,10 +247,13 @@ export class CzChart extends LitElement {
     this.chart = null;
     this.readout = '';
     this.narrow = false;
+    this.spoken = '';
   }
 
   override connectedCallback(): void {
     super.connectedCallback();
+    // First guess from the viewport, so phones never build the vertical chart first and swap it.
+    this.narrow = window.innerWidth < NARROW + 80;
     this.sizer = new ResizeObserver(() => {
       const narrow = this.clientWidth > 0 && this.clientWidth < NARROW;
       if (narrow !== this.narrow) this.narrow = narrow;
@@ -305,7 +335,8 @@ export class CzChart extends LitElement {
   }
 
   private readoutLine() {
-    return html`<p class="readout ${this.readout ? '' : 'hint'}" aria-live="polite">${this.readout || this.hint()}</p>`;
+    return html`<p class="readout ${this.readout ? '' : 'hint'}" id="chart-help">${this.readout || this.hint()}</p>
+      <p class="sr" aria-live="polite">${this.spoken}</p>`;
   }
 
   /** One row as text: its name, then the plotted columns (the map shows every column but x and y). */
@@ -348,6 +379,7 @@ export class CzChart extends LitElement {
   /** Moves the pick to row i and puts the chart's cursor (or the map's highlight) on it. */
   private goTo(i: number): void {
     this.show(i);
+    this.spoken = this.readout;
     if (this.chart?.type === 'map') {
       this.rift?.select(i);
       return;
@@ -391,7 +423,7 @@ export class CzChart extends LitElement {
     const c = this.chart;
     if (!c) return html``;
     if (c.type === 'map')
-      return html`<div class="map" tabindex="0" role="group" aria-roledescription="mapa" aria-label="Mapa com ${c.rows.length} pontos do resultado. Use as setas para percorrer; o ponto escolhido é lido abaixo." @keydown=${this.onKey} @pointerdown=${this.onMapTap}></div>
+      return html`<div class="map" tabindex="0" role="group" aria-roledescription="mapa" aria-label="Mapa com ${c.rows.length} pontos" aria-describedby="chart-help" @keydown=${this.onKey} @pointerdown=${this.onMapTap}></div>
         ${this.readoutLine()}`;
     if (c.type === 'pie') {
       const yi = c.y[0]!;
@@ -408,7 +440,7 @@ export class CzChart extends LitElement {
     }
     if (c.type === 'bar' && (c.y.length > 1 || c.series !== null)) return this.groupedBars(c);
     if (c.type === 'bar' && this.narrow) return this.hbars(c);
-    return html`<div class="box" tabindex="0" role="group" aria-roledescription="gráfico" aria-label="Gráfico de ${TYPE_PT[c.type]}: ${c.y.map((i) => columnLabel(c.columns[i]!)).join(', ')} por ${columnLabel(c.columns[c.x]!)}. Use as setas para percorrer; o valor escolhido é lido abaixo." @keydown=${this.onKey}></div>
+    return html`<div class="box" tabindex="0" role="group" aria-roledescription="gráfico" aria-label="Gráfico de ${TYPE_PT[c.type]}: ${c.y.map((i) => columnLabel(c.columns[i]!)).join(', ')} por ${columnLabel(c.columns[c.x]!)}" aria-describedby="chart-help" @keydown=${this.onKey}></div>
       ${this.readoutLine()}`;
   }
 
@@ -463,6 +495,7 @@ export class CzChart extends LitElement {
         });
         if (best >= 0 && best !== this.pick) {
           this.show(best);
+          if (e.type === 'pointerdown') this.spoken = this.readout;
           u.redraw(false, false);
         }
       };
@@ -471,7 +504,9 @@ export class CzChart extends LitElement {
     } else {
       // A tap moves the cursor too (touch screens have no hover).
       over.addEventListener('pointerdown', (e) => {
-        if (e.pointerType !== 'mouse') this.plot?.setCursor({ left: e.offsetX, top: e.offsetY });
+        if (e.pointerType === 'mouse') return;
+        this.plot?.setCursor({ left: e.offsetX, top: e.offsetY });
+        this.spoken = this.readout;
       });
     }
     // Canvas text is drawn once: redraw when the web font is ready, or labels stay in the fallback.
@@ -572,16 +607,27 @@ export class CzChart extends LitElement {
         { ...AXIS, label: columnLabel(c.columns[c.x]!), labelFont: '600 13px Rajdhani, sans-serif', values: (_u, s) => s.map((v) => compact(v)) },
         { ...AXIS, label: columnLabel(c.columns[yi]!), labelFont: '600 13px Rajdhani, sans-serif', values: (_u, s) => s.map((v) => compact(v)), size: 60 },
       ],
-      series: [{ label: columnLabel(c.columns[c.x]!) }, ...groups.map((g, k) => ({ label: roleNames[g] ?? g, stroke: SERIES[k % SERIES.length], fill: SERIES[k % SERIES.length], paths: () => null, points: { show: true, size: 8, fill: SERIES[k % SERIES.length], stroke: '#010a13' } }))],
+      // Points are drawn by the hook below, one shape per series, so series never differ by hue alone.
+      series: [{ label: columnLabel(c.columns[c.x]!) }, ...groups.map((g, k) => ({ label: `${SHAPES[k % SHAPES.length]!.glyph} ${roleNames[g] ?? g}`, stroke: SERIES[k % SERIES.length], fill: SERIES[k % SERIES.length], paths: () => null, points: { show: false } }))],
       // No crosshair or snapped points: the picked point gets a ring instead (see the hook).
       cursor: { x: false, y: false, points: { show: false }, drag: { x: false, y: false, setScale: false } },
       hooks: {
         ...base.hooks,
         draw: [
           (u: uPlot) => {
+            const dpr = window.devicePixelRatio || 1;
+            const r = (this.narrow ? 6 : 5) * dpr;
+            u.ctx.save();
+            u.ctx.lineWidth = 1.5 * dpr;
+            u.ctx.strokeStyle = '#010a13';
+            for (const row of this.order) {
+              const k = c.series === null ? 0 : Math.max(0, groups.indexOf(asText(row[c.series]!)));
+              u.ctx.fillStyle = SERIES[k % SERIES.length]!;
+              SHAPES[k % SHAPES.length]!.draw(u.ctx, u.valToPos(asNumber(row[c.x]!), 'x', true), u.valToPos(asNumber(row[yi]!), 'y', true), r);
+            }
+            u.ctx.restore();
             const row = this.pick === null ? undefined : this.order[this.pick];
             if (!row) return;
-            const dpr = window.devicePixelRatio || 1;
             const x = u.valToPos(asNumber(row[c.x]!), 'x', true);
             const y = u.valToPos(asNumber(row[yi]!), 'y', true);
             u.ctx.save();

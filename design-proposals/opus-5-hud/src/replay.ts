@@ -736,6 +736,20 @@ export class CzReplay extends LitElement {
         user-select: none;
         touch-action: pan-y;
       }
+      /* Keyboard tips only where there is a pointer that hovers (not on touch screens). */
+      @media (hover: none) {
+        .kbd-hint {
+          display: none;
+        }
+      }
+      @media (max-width: 760px) {
+        :host .bar button {
+          padding: 6px 10px;
+        }
+        .feed .tag {
+          font-size: 13px;
+        }
+      }
       .tl-head {
         display: flex;
         flex-wrap: wrap;
@@ -898,7 +912,8 @@ export class CzReplay extends LitElement {
   /** The gold chart by keyboard: arrows go to the previous or next event (announced). */
   private onGoldKey = (e: KeyboardEvent) => {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
-    if (e.key === 'ArrowRight' || e.key === 'ArrowUp') this.jump(1);
+    if (e.key === ' ') this.toggle();
+    else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') this.jump(1);
     else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') this.jump(-1);
     else if (e.key === 'Home') this.seek(0);
     else if (e.key === 'End') this.seek(duration);
@@ -1024,24 +1039,25 @@ export class CzReplay extends LitElement {
             @input=${this.onSlide}
             @keydown=${this.onSlideKey}
           />
-          <button class="speed" aria-label="Velocidade ${this.speed}×; mudar" @click=${this.cycleSpeed}>${this.speed}×</button>
+          <button class="speed" title="Velocidade: ${this.speed}× o tempo real (toque para mudar)" @click=${this.cycleSpeed}><span class="word">Velocidade </span>${this.speed}×</button>
         </div>
         <p class="sr" aria-live="polite">${this.spoken}</p>
       </div>
       <section class="timeline" aria-labelledby="tl-t">
         <div class="tl-head">
           <h2 class="tl-t" id="tl-t">Vantagem de ouro <span class="tl-hint">· acima ${game.blue_team}, abaixo ${game.red_team}</span></h2>
-          <p class="ev-readout">${nowEvent ? `${clock(nowEvent.t)} · ${describe(nowEvent)}` : 'Arraste no gráfico ou use ⏮ ⏭ para ir de evento em evento · espaço assiste, ← → um minuto'}</p>
+          <p class="ev-readout">${nowEvent ? `${clock(nowEvent.t)} · ${describe(nowEvent)}` : html`Arraste no gráfico ou use os botões de evento para pular de lance em lance<span class="kbd-hint"> · teclado: espaço assiste, ← → muda o tempo</span>`}</p>
         </div>
         <div
           class="gold"
           tabindex="0"
           role="group"
           aria-roledescription="gráfico"
-          aria-label="Diferença de ouro por minuto, com objetivos e abates. Setas: evento anterior ou seguinte; Home e End: início e fim. Com mouse ou toque, arraste para mudar o tempo."
-          aria-describedby="gold-sum"
+          aria-label="Vantagem de ouro por minuto"
+          aria-describedby="gold-help gold-sum"
           @keydown=${this.onGoldKey}
         ></div>
+        <p class="sr" id="gold-help">Espaço assiste ou pausa; setas vão ao evento anterior ou seguinte; Home e End, ao início e ao fim.</p>
         <p class="sr" id="gold-sum">${GOLD_SUMMARY}</p>
         <div class="tl-foot">
         <ul class="legend" aria-label="Legenda">
