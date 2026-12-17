@@ -198,14 +198,21 @@ public final class Analyst implements AutoCloseable {
                 AnswerPrompt.messages(question, plan, result, executor.maxRows(), json),
                 Mode.ANSWER,
                 run);
-        WrittenAnswer text = WrittenAnswer.parse(written.content(), json, executor.maxRows());
+        WrittenAnswer text =
+            WrittenAnswer.parse(written.content(), json, executor.maxRows(), result);
         // A list longer than the result is not about its rows (PI-002). Cutting it would leave
         // half a list under a sentence that promises all of it: the table speaks instead.
         if (text.items().size() > result.rows().size()) {
-          text = new WrittenAnswer(WrittenAnswer.FALLBACK_ANSWER, List.of());
+          text = new WrittenAnswer(WrittenAnswer.FALLBACK_ANSWER, List.of(), text.chart());
         }
         return new Answer(
-            text.text(), text.items(), plan.sql(), plan.assumptions(), result, run.usage());
+            text.text(),
+            text.items(),
+            plan.sql(),
+            plan.assumptions(),
+            result,
+            run.usage(),
+            text.chart());
       } catch (QueryException e) {
         lastUserMessage = QueryFeedback.forUser(e);
         lastDetail = e.getMessage();

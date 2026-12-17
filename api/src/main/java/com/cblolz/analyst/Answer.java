@@ -15,11 +15,23 @@ public record Answer(
     String sql,
     List<String> assumptions,
     QueryResult data,
-    Usage usage) {
+    Usage usage,
+    Chart chart) {
 
   public Answer {
     items = List.copyOf(items);
     assumptions = List.copyOf(assumptions);
+  }
+
+  /** An answer without a chart. */
+  public Answer(
+      String answer,
+      List<Item> items,
+      String sql,
+      List<String> assumptions,
+      QueryResult data,
+      Usage usage) {
+    this(answer, items, sql, assumptions, data, usage, null);
   }
 
   /** A text answer (or none). */

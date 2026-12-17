@@ -3,6 +3,7 @@ package com.cblolz.analyst;
 import static com.cblolz.analyst.ReplyText.cut;
 import static com.cblolz.analyst.ReplyText.plain;
 
+import com.cblolz.query.QueryResult;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.ArrayList;
@@ -14,7 +15,7 @@ import java.util.List;
  * maxItems} items (one per row the API sends). Each field is one line (whitespace collapsed).
  * Anything else becomes {@link #FALLBACK_ANSWER}.
  */
-record WrittenAnswer(String text, List<Answer.Item> items) {
+record WrittenAnswer(String text, List<Answer.Item> items, Chart chart) {
 
   /** A text answer: one or two sentences. */
   static final int MAX_TEXT_CHARS = 280;
@@ -33,7 +34,16 @@ record WrittenAnswer(String text, List<Answer.Item> items) {
     items = List.copyOf(items);
   }
 
+  WrittenAnswer(String text, List<Answer.Item> items) {
+    this(text, items, null);
+  }
+
   static WrittenAnswer parse(String content, ObjectMapper json, int maxItems) {
+    return parse(content, json, maxItems, null);
+  }
+
+  /** As {@link #parse(String, ObjectMapper, int)}, plus the chart if it fits {@code result}. */
+  static WrittenAnswer parse(String content, ObjectMapper json, int maxItems, QueryResult result) {
     JsonNode node = ReplyText.jsonObject(content, json);
     String text = node == null ? null : line(node.get("text"));
     List<Answer.Item> items = new ArrayList<>();
@@ -52,10 +62,12 @@ record WrittenAnswer(String text, List<Answer.Item> items) {
                 cut(label, MAX_LABEL_CHARS), value == null ? "" : cut(value, MAX_VALUE_CHARS)));
       }
     }
+    Chart chart = node == null ? null : Chart.parse(node.get("chart"), result);
     if (text == null) {
-      return new WrittenAnswer(FALLBACK_ANSWER, items);
+      return new WrittenAnswer(FALLBACK_ANSWER, items, chart);
     }
-    return new WrittenAnswer(cut(text, items.isEmpty() ? MAX_TEXT_CHARS : MAX_INTRO_CHARS), items);
+    return new WrittenAnswer(
+        cut(text, items.isEmpty() ? MAX_TEXT_CHARS : MAX_INTRO_CHARS), items, chart);
   }
 
   private static String line(JsonNode node) {

@@ -12,6 +12,7 @@ function answer(overrides: Partial<AskResponse> = {}): AskResponse {
     assumptions: ["Considerei os playoffs."],
     data: { columns: ["player", "first_bloods"], rows: [["Disamis", 7]] },
     notes: [],
+    chart: null,
     ...overrides,
   };
 }
@@ -95,6 +96,78 @@ describe("renderAnswer", () => {
     const view = renderAnswer("x", answer({ data: { columns: ["n"], rows: [] } }));
 
     expect(view.querySelector("table")).toBeNull();
+  });
+
+  const charted = (overrides: Partial<AskResponse> = {}) =>
+    answer({
+      items: [
+        { label: "Disamis", value: "7" },
+        { label: "Tinowns", value: "5" },
+      ],
+      data: {
+        columns: ["player", "first_bloods"],
+        rows: [
+          ["Disamis", 7],
+          ["Tinowns", 5],
+        ],
+      },
+      chart: { type: "bar", x: "player", y: ["first_bloods"], series: null },
+      ...overrides,
+    });
+
+  it("shows a chart with the rows one tab away, instead of the list", () => {
+    const view = renderAnswer("Top 2?", charted());
+
+    const tabs = [...view.querySelectorAll('[role="tab"]')];
+    expect(tabs.map((t) => t.textContent?.trim())).toEqual(["Gráfico de barras", "Dados (2)"]);
+    expect(tabs.map((t) => t.getAttribute("aria-selected"))).toEqual(["true", "false"]);
+    expect(view.querySelector("cz-chart")).not.toBeNull();
+    expect(view.querySelector<HTMLElement>("#panel-data")?.hidden).toBe(true);
+    expect(view.querySelectorAll("#panel-data td")).toHaveLength(4);
+    expect(view.querySelector(".answer-list")).toBeNull();
+  });
+
+  it("moves between the chart and the rows with the arrow keys", () => {
+    const view = renderAnswer("Top 2?", charted());
+    const tablist = view.querySelector('[role="tablist"]')!;
+
+    tablist.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+
+    expect(view.querySelector("#tab-data")?.getAttribute("aria-selected")).toBe("true");
+    expect(view.querySelector<HTMLElement>("#tab-data")?.tabIndex).toBe(0);
+    expect(view.querySelector<HTMLElement>("#panel-data")?.hidden).toBe(false);
+    expect(view.querySelector<HTMLElement>("#panel-chart")?.hidden).toBe(true);
+  });
+
+  it("keeps the list when the chart names a column the rows lack", () => {
+    const view = renderAnswer(
+      "Top 2?",
+      charted({ chart: { type: "bar", x: "player", y: ["kills"], series: null } }),
+    );
+
+    expect(view.querySelector('[role="tab"]')).toBeNull();
+    expect(view.querySelectorAll(".answer-list li")).toHaveLength(2);
+  });
+
+  it("keeps hostile column names as text next to a chart", () => {
+    const view = renderAnswer(
+      "x",
+      charted({
+        data: {
+          columns: [HOSTILE, "n"],
+          rows: [
+            [HOSTILE, 1],
+            ["b", 2],
+          ],
+        },
+        chart: { type: "bar", x: HOSTILE, y: ["n"], series: null },
+      }),
+    );
+
+    expect(view.querySelector("cz-chart")).not.toBeNull();
+    expect(view.querySelector("img")).toBeNull();
+    expect(view.querySelector("script")).toBeNull();
+    expect(view.querySelector("th")?.textContent).toBe(HOSTILE);
   });
 });
 

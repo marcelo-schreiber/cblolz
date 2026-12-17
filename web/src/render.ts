@@ -5,6 +5,8 @@
  */
 import { html, nothing, render, type TemplateResult } from "lit";
 import type { AnswerData, AnswerItem, AskError, AskResponse } from "./api";
+import "./chart/chart-element";
+import { resolveChart, type ResolvedChart } from "./chart/resolve";
 import { columnLabel, formatCell, formatWait, isNumericColumn } from "./format";
 
 type Child = Node | string | null | undefined | false;
@@ -99,9 +101,87 @@ function listBlock(title: string, lines: string[], cls: string): TemplateResult 
  * The answer first (a text, or a sentence and a list), then what was assumed, what limits cut and
  * the rows. "Nova pergunta" goes back to the box (app.ts listens for [data-new-question]).
  */
+const CHART_NAMES: Record<string, string> = {
+  bar: "barras",
+  line: "linha",
+  pie: "pizza",
+  scatter: "dispersão",
+};
+
+/**
+ * "Gráfico" and "Dados" as tabs (the APG tabs pattern: arrows, Home and End move between them).
+ * The chart element draws the rows; the table is the same rows as text.
+ */
+function chartAndData(chart: ResolvedChart, data: AnswerData): TemplateResult {
+  const select = (root: Element, which: string, focus: boolean) => {
+    for (const tab of root.querySelectorAll<HTMLButtonElement>('[role="tab"]')) {
+      const on = tab.dataset.tab === which;
+      tab.setAttribute("aria-selected", String(on));
+      tab.tabIndex = on ? 0 : -1;
+      if (on && focus) tab.focus();
+    }
+    for (const panel of root.querySelectorAll<HTMLElement>('[role="tabpanel"]')) {
+      panel.hidden = panel.dataset.tab !== which;
+    }
+  };
+  const onClick = (event: Event) => {
+    const tab = (event.target as Element).closest<HTMLElement>('[role="tab"]');
+    const root = (event.currentTarget as Element).closest(".result-tabs");
+    if (tab?.dataset.tab && root) select(root, tab.dataset.tab, false);
+  };
+  const onKey = (event: KeyboardEvent) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    const root = (event.currentTarget as Element).closest(".result-tabs");
+    const keys: Record<string, string> = {
+      ArrowLeft: "toggle",
+      ArrowRight: "toggle",
+      Home: "chart",
+      End: "data",
+    };
+    const action = keys[event.key];
+    if (!action || !root) return;
+    event.preventDefault();
+    const current = root.querySelector<HTMLElement>('[aria-selected="true"]')?.dataset.tab;
+    select(root, action === "toggle" ? (current === "chart" ? "data" : "chart") : action, true);
+  };
+  return html`<section class="result-block result-tabs">
+    <div class="tabs" role="tablist" aria-label="Ver como" @click=${onClick} @keydown=${onKey}>
+      <button
+        role="tab"
+        type="button"
+        id="tab-chart"
+        data-tab="chart"
+        aria-controls="panel-chart"
+        aria-selected="true"
+        tabindex="0"
+      >
+        Gráfico de ${CHART_NAMES[chart.type] ?? "dados"}
+      </button>
+      <button
+        role="tab"
+        type="button"
+        id="tab-data"
+        data-tab="data"
+        aria-controls="panel-data"
+        aria-selected="false"
+        tabindex="-1"
+      >
+        Dados (${data.rows.length})
+      </button>
+    </div>
+    <div role="tabpanel" id="panel-chart" data-tab="chart" aria-labelledby="tab-chart">
+      <cz-chart .chart=${chart}></cz-chart>
+    </div>
+    <div role="tabpanel" id="panel-data" data-tab="data" aria-labelledby="tab-data" hidden>
+      ${tableTemplate(data)}
+    </div>
+  </section>`;
+}
+
 export function renderAnswer(question: string, response: AskResponse): HTMLElement {
   const data = response.data;
   const hasRows = data !== null && data.columns.length > 0 && data.rows.length > 0;
+  const chart = hasRows ? resolveChart(response.chart, data) : null;
   return toElement(
     html`<article class="result" aria-live="polite">
       <div class="result-head">
@@ -110,16 +190,18 @@ export function renderAnswer(question: string, response: AskResponse): HTMLEleme
       </div>
       <p class="result-question">${question}</p>
       <p class="result-answer">${response.answer}</p>
-      ${response.items.length > 0 ? itemsTemplate(response.items) : nothing}
+      ${response.items.length > 0 && chart === null ? itemsTemplate(response.items) : nothing}
       ${listBlock("Suposições", response.assumptions, "assumptions")}
       ${listBlock("Observações", response.notes, "result-notes")}
       ${
-        hasRows
-          ? html`<section class="result-block result-data">
-              <h3 class="result-sub">Dados (${data.rows.length})</h3>
-              ${tableTemplate(data)}
-            </section>`
-          : nothing
+        chart && data
+          ? chartAndData(chart, data)
+          : hasRows
+            ? html`<section class="result-block result-data">
+                <h3 class="result-sub">Dados (${data.rows.length})</h3>
+                ${tableTemplate(data)}
+              </section>`
+            : nothing
       }
     </article>`,
   );

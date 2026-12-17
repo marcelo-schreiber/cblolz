@@ -80,9 +80,20 @@ public final class SpringAiLlmClient implements LlmClient {
               "required": ["label", "value"],
               "additionalProperties": false
             }
+          },
+          "chart": {
+            "type": ["object", "null"],
+            "properties": {
+              "type": {"type": "string", "enum": ["bar", "line", "pie", "scatter"]},
+              "x": {"type": "string"},
+              "y": {"type": "array", "items": {"type": "string"}},
+              "series": {"type": ["string", "null"]}
+            },
+            "required": ["type", "x", "y", "series"],
+            "additionalProperties": false
           }
         },
-        "required": ["text", "items"],
+        "required": ["text", "items", "chart"],
         "additionalProperties": false
       }\
       """;

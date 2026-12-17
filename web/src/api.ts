@@ -15,6 +15,17 @@ export interface AnswerItem {
   value: string;
 }
 
+/**
+ * The chart the API chose (roadmap 16.1): a type and column names of `data`, never values. The
+ * browser draws the rows; a chart that names a column the rows don't have is dropped.
+ */
+export interface AnswerChart {
+  type: "bar" | "line" | "pie" | "scatter";
+  x: string;
+  y: string[];
+  series: string | null;
+}
+
 /** Body of a successful POST /api/ask: a short text, or a sentence and a list of items. */
 export interface AskResponse {
   answer: string;
@@ -23,6 +34,8 @@ export interface AskResponse {
   data: AnswerData | null;
   /** What a limit cut from the result, in Portuguese. */
   notes: string[];
+  /** Null when the answer has no chart (or an older API sent none). */
+  chart: AnswerChart | null;
 }
 
 export type ErrorKind =
@@ -120,6 +133,29 @@ function isItem(value: unknown): value is AnswerItem {
   return typeof item.label === "string" && typeof item.value === "string";
 }
 
+const CHART_TYPES = new Set(["bar", "line", "pie", "scatter"]);
+
+/** The chart only if every name it gives is a column of the rows (checked again here). */
+function parseChart(value: unknown, data: AnswerData | null): AnswerChart | null {
+  if (typeof value !== "object" || value === null || data === null) return null;
+  const c = value as Record<string, unknown>;
+  const columns = new Set(data.columns);
+  const series = c.series === null || c.series === undefined ? null : c.series;
+  if (
+    typeof c.type !== "string" ||
+    !CHART_TYPES.has(c.type) ||
+    typeof c.x !== "string" ||
+    !columns.has(c.x) ||
+    !isStringArray(c.y) ||
+    c.y.length === 0 ||
+    !c.y.every((name) => columns.has(name)) ||
+    (series !== null && (typeof series !== "string" || !columns.has(series)))
+  ) {
+    return null;
+  }
+  return { type: c.type as AnswerChart["type"], x: c.x, y: c.y, series };
+}
+
 /** The body of a 200, checked field by field: anything else is a bad response. */
 export function parseAskResponse(body: unknown): AskResponse | null {
   if (typeof body !== "object" || body === null) {
@@ -132,12 +168,14 @@ export function parseAskResponse(body: unknown): AskResponse | null {
   if (b.data !== null && b.data !== undefined && !isData(b.data)) {
     return null;
   }
+  const data = isData(b.data) ? b.data : null;
   return {
     answer: b.answer,
     items: Array.isArray(b.items) ? b.items.filter(isItem) : [],
     assumptions: isStringArray(b.assumptions) ? b.assumptions : [],
-    data: isData(b.data) ? b.data : null,
+    data,
     notes: isStringArray(b.notes) ? b.notes : [],
+    chart: parseChart(b.chart, data),
   };
 }
 

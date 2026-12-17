@@ -1,6 +1,7 @@
 package com.cblolz.api;
 
 import com.cblolz.analyst.Answer;
+import com.cblolz.analyst.Chart;
 import com.cblolz.analyst.QueryFeedback;
 import com.cblolz.query.QueryResult;
 import java.util.List;
@@ -16,7 +17,8 @@ public record AskResponse(
     List<Answer.Item> items,
     List<String> assumptions,
     Data data,
-    List<String> notes) {
+    List<String> notes,
+    Chart chart) {
 
   /** The rows of the query, with the column names. */
   public record Data(List<String> columns, List<List<Object>> rows) {}
@@ -25,13 +27,14 @@ public record AskResponse(
     QueryResult result = answer.data();
     if (result == null) {
       return new AskResponse(
-          answer.answer(), answer.items(), answer.assumptions(), null, List.of());
+          answer.answer(), answer.items(), answer.assumptions(), null, List.of(), null);
     }
     return new AskResponse(
         answer.answer(),
         answer.items(),
         answer.assumptions(),
         new Data(result.columns().stream().map(QueryResult.Column::name).toList(), result.rows()),
-        result.truncations().stream().sorted().map(QueryFeedback::note).toList());
+        result.truncations().stream().sorted().map(QueryFeedback::note).toList(),
+        answer.chart());
   }
 }

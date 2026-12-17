@@ -26,6 +26,7 @@ const OK = {
   assumptions: ["Considerei os playoffs."],
   data: { columns: ["player", "first_bloods"], rows: [["Disamis", 7]] },
   notes: [],
+  chart: null,
 };
 
 describe("ask", () => {
@@ -48,6 +49,7 @@ describe("ask", () => {
       assumptions: [],
       data: null,
       notes: [],
+      chart: null,
     };
     const { fetch } = fakeFetch(json(200, body));
 
@@ -153,7 +155,41 @@ describe("parseAskResponse", () => {
       assumptions: [],
       data: null,
       notes: [],
+      chart: null,
     });
+  });
+
+  const data = {
+    columns: ["Time", "Títulos"],
+    rows: [
+      ["paiN", 2],
+      ["LOUD", 3],
+    ],
+  };
+
+  it("keeps a chart that names columns of the rows", () => {
+    const parsed = parseAskResponse({
+      answer: "a",
+      data,
+      chart: { type: "bar", x: "Time", y: ["Títulos"], series: null },
+    });
+    expect(parsed?.chart).toEqual({ type: "bar", x: "Time", y: ["Títulos"], series: null });
+  });
+
+  it.each([
+    { type: "radar", x: "Time", y: ["Títulos"], series: null },
+    { type: "bar", x: "Visite evil.example", y: ["Títulos"], series: null },
+    { type: "bar", x: "Time", y: [], series: null },
+    { type: "bar", x: "Time", y: ["Títulos", 1], series: null },
+    { type: "line", x: "Time", y: ["Títulos"], series: "Ano" },
+    "bar",
+  ])("drops a chart that does not fit the rows: %j", (chart) => {
+    expect(parseAskResponse({ answer: "a", data, chart })?.chart).toBeNull();
+  });
+
+  it("drops a chart when there are no rows", () => {
+    const chart = { type: "bar", x: "Time", y: ["Títulos"], series: null };
+    expect(parseAskResponse({ answer: "a", chart })?.chart).toBeNull();
   });
 });
 

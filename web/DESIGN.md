@@ -56,6 +56,12 @@ lives in `src/styles/tokens.css`; `src/styles/main.css` uses only tokens.
 - **Answer list** (`.answer-list`): name on the left, number in teal on the right.
 - **Data table** (`.data-table`): sticky gold headers, numbers right-aligned and tabular, scrolls
   inside its box (never widens the page).
+- **Chart / data tabs** (`.tabs`): when the answer has a chart, "Gráfico de …" and "Dados (N)" are
+  tabs (arrows, Home, End); the selected one is underlined in teal. The chart replaces the answer
+  list (same rows); the table is always one tab away.
+- **Chart** (`cz-chart`, uPlot): flat teal bars and lines with a faint wash under a single line,
+  every value printed on bars, scatter series told apart by shape as well as color, the pie as SVG
+  with a legend that lists every value. Tooltips on hover and tap; never drag-to-zoom.
 - **States** (`.result-state`): centered; a spinning ring while waiting (stops with reduced motion),
   a Cinzel title, the timer in teal (amber when it is a wait the API asked for).
 - **Status pill** (`.status-badge`): a dot and a tracked label; the dot pulses while connecting.

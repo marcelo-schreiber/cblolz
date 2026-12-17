@@ -429,6 +429,36 @@ summary {
   transform: rotate(45deg);
   vertical-align: middle;
 }
+/* Chart / data tabs: the selected one is underlined in the action color. */
+.tabs {
+  display: flex;
+  gap: var(--space-4);
+  margin-bottom: var(--space-3);
+  border-bottom: var(--line-width) solid var(--color-edge);
+}
+.tabs [role="tab"] {
+  font: 700 var(--text-sm) var(--font-ui);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--color-ink-2);
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: calc(-1 * var(--line-width));
+  padding: var(--space-2) 0;
+  min-height: calc(var(--space-6) + var(--space-1));
+  cursor: pointer;
+}
+.tabs [role="tab"]:hover {
+  color: var(--color-gold-1);
+}
+.tabs [role="tab"][aria-selected="true"] {
+  color: var(--color-gold-1);
+  border-bottom-color: var(--color-hex);
+}
+cz-chart {
+  display: block;
+}
 .table-wrap {
   overflow: auto;
   max-height: var(--table-max);

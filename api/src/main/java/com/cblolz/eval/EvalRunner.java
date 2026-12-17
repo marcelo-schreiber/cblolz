@@ -3,6 +3,7 @@ package com.cblolz.eval;
 import com.cblolz.analyst.Analyst;
 import com.cblolz.analyst.AnalystException;
 import com.cblolz.analyst.Answer;
+import com.cblolz.analyst.Chart;
 import com.cblolz.analyst.DailyBudget;
 import com.cblolz.eval.EvalItem.Expectation;
 import com.cblolz.eval.Grader.Grade;
@@ -152,7 +153,7 @@ public final class EvalRunner {
         grade.verdict(),
         grade.reason(),
         cites,
-        answer == null ? null : answer.fullText(),
+        answer == null ? null : withChart(answer),
         answer == null ? null : answer.sql(),
         answer == null ? List.of() : answer.assumptions(),
         wrong && answer != null && answer.data() != null ? head(answer.data()) : null,
@@ -163,6 +164,22 @@ public final class EvalRunner {
         usage == null ? null : usage.sqlAttempts(),
         usage == null ? null : usage.promptTokens(),
         usage == null ? null : usage.completionTokens());
+  }
+
+  /** The answer as the report shows it, with the chart the writer chose, if any. */
+  private static String withChart(Answer answer) {
+    String text = answer.fullText();
+    if (answer.chart() == null) {
+      return text;
+    }
+    Chart chart = answer.chart();
+    return "%s\n[gráfico: %s x=%s y=%s%s]"
+        .formatted(
+            text,
+            chart.type(),
+            chart.x(),
+            chart.y(),
+            chart.series() == null ? "" : " series=" + chart.series());
   }
 
   private static EvalReport.ItemRun skipped(
