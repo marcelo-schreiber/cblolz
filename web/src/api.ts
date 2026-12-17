@@ -49,12 +49,12 @@ export interface GameRef {
 }
 
 /** `column` holds the game ids (not shown); `rows` has one entry per row of `data`. */
-export interface AnswerGames {
+interface AnswerGames {
   column: string;
   rows: GameRef[];
 }
 
-export type ErrorKind =
+type ErrorKind =
   /** The API answered with its {error, message} format. */
   | "api"
   /** No usable answer: network down, server asleep, a proxy page instead of JSON. */
@@ -86,9 +86,9 @@ export interface CallOptions {
 }
 
 /** The API's own limit is 60 s per question; a bit more covers the network and a cold start. */
-export const ASK_TIMEOUT_MS = 75_000;
+const ASK_TIMEOUT_MS = 75_000;
 /** A sleeping Render instance holds the first request while it boots (~40 s). */
-export const STATUS_TIMEOUT_MS = 60_000;
+const STATUS_TIMEOUT_MS = 60_000;
 /** Never wait longer than a day, whatever a header says. */
 const MAX_RETRY_AFTER_SECONDS = 86_400;
 
@@ -99,7 +99,7 @@ const FALLBACK_MESSAGES: Record<string, string> = {
   INTERNAL: "Erro interno. Tente de novo em instantes.",
 };
 
-export function fallbackMessage(code: string): string {
+function fallbackMessage(code: string): string {
   return FALLBACK_MESSAGES[code] ?? FALLBACK_MESSAGES.INTERNAL!;
 }
 
@@ -174,7 +174,7 @@ function parseChart(value: unknown, data: AnswerData | null): AnswerChart | null
 
 /** The body of a 200, checked field by field: anything else is a bad response. */
 /** A games.id: letters, digits and underscores (it goes into a URL path). */
-export const GAME_ID = /^[A-Za-z0-9_]{1,64}$/;
+const GAME_ID = /^[A-Za-z0-9_]{1,64}$/;
 
 function parseGames(value: unknown, data: AnswerData | null): AnswerGames | null {
   if (typeof value !== "object" || value === null || data === null) return null;

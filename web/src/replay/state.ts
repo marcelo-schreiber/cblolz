@@ -5,17 +5,17 @@ import type { GameEvent, Player, PlayerFrame, Replay, TeamFrame } from "./types"
 
 export let game: Replay["game"];
 export let players: Player[] = [];
-export let events: GameEvent[] = [];
-export let teamFrames: TeamFrame[] = [];
-export let purchases: Replay["item_purchases"] = [];
+let events: GameEvent[] = [];
+let teamFrames: TeamFrame[] = [];
+let purchases: Replay["item_purchases"] = [];
 export let blueTeamId = 0;
-export let redTeamId = 0;
+let redTeamId = 0;
 export let bluePlayers: Player[] = [];
 export let redPlayers: Player[] = [];
 export let playerByNick = new Map<string, Player>();
-export let lastMinute = 0;
+let lastMinute = 0;
 export let duration = 0;
-export let kills: GameEvent[] = [];
+let kills: GameEvent[] = [];
 /** Events worth a marker on the gold chart (no plates: dozens of them would be noise). */
 export let markerEvents: GameEvent[] = [];
 /** Blue side's gold lead per minute (positive = blue ahead). */
@@ -97,7 +97,7 @@ export function goldDiffAt(t: number): number {
   return da + (db - da) * (m - a);
 }
 
-export function teamGoldAt(teamId: number, t: number): number {
+function teamGoldAt(teamId: number, t: number): number {
   const m = Math.min(Math.round(t / 60), lastMinute);
   return teamFrames.find((f) => f.team_id === teamId && f.minute === m)?.gold ?? 0;
 }
@@ -135,7 +135,7 @@ export function playersAt(t: number): PlayerAt[] {
   });
 }
 
-export function eventsUntil(t: number): GameEvent[] {
+function eventsUntil(t: number): GameEvent[] {
   return events.filter((e) => e.t <= t);
 }
 

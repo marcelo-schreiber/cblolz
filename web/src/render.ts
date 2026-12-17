@@ -95,10 +95,6 @@ function tableTemplate(data: AnswerData, games: GameRef[] | null = null): Templa
   </div>`;
 }
 
-export function renderTable(data: AnswerData): HTMLElement {
-  return toElement(tableTemplate(data));
-}
-
 /** A list answer: one line per item, the name on the left and its number on the right. */
 function itemsTemplate(items: AnswerItem[]): TemplateResult {
   return html`<ol class="answer-list">

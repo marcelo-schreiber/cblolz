@@ -1600,16 +1600,6 @@ export class CzReplay extends LitElement {
     this.t = Number((e.target as HTMLInputElement).value);
   };
 
-  /** Keyboard: space plays/pauses, arrows move a minute (wired by the app). */
-  key(e: KeyboardEvent): boolean {
-    if (e.altKey || e.ctrlKey || e.metaKey) return false; // browser shortcuts (Alt+← is Back)
-    if (e.key === " ") this.toggle();
-    else if (e.key === "ArrowRight") this.t = Math.min(duration, this.t + 60);
-    else if (e.key === "ArrowLeft") this.t = Math.max(0, this.t - 60);
-    else return false;
-    return true;
-  }
-
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.wideQuery.removeEventListener("change", this.onWide);

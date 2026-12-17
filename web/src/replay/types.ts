@@ -22,7 +22,7 @@ export interface Game {
   ddragon_version: string;
 }
 
-export type Side = "blue" | "red";
+type Side = "blue" | "red";
 
 export interface Player {
   player_id: number;
@@ -82,7 +82,7 @@ export interface PlayerFrame {
   y: number;
 }
 
-export interface ItemPurchase {
+interface ItemPurchase {
   t: number;
   nickname: string;
   item_id: number;

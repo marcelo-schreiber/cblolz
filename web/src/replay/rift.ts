@@ -1,4 +1,4 @@
-// PixiJS (WebGL) Summoner's Rift. One class for both uses: answer points and the live replay.
+// PixiJS (WebGL) Summoner's Rift of the replay: champion tokens and pulses for fights and objectives.
 import "pixi.js/unsafe-eval"; // no eval at runtime: works under a CSP without 'unsafe-eval'
 import { Application, Assets, Container, Graphics, Sprite, type Texture } from "pixi.js";
 import { mapToUnit } from "./format";
@@ -8,14 +8,12 @@ import type { GameEvent } from "./types";
 const BLUE = 0x3aa0ff;
 const RED = 0xff4655;
 const GOLD = 0xc8aa6e;
-const HEX = 0x0ac8b9;
 
 export class PixiRift {
   private app = new Application();
   private size = 0;
   private map: Sprite | null = null;
   private fx = new Graphics();
-  private pts = new Graphics();
   private tokens = new Map<
     string,
     { root: Container; ring: Graphics; glow: Graphics; face: Sprite }
@@ -24,8 +22,6 @@ export class PixiRift {
   private destroyed = false;
   /** True once Application.init resolved: only then can the app be destroyed. */
   private started = false;
-  private answer: { x: number; y: number }[] | null = null;
-  private selected: number | null = null;
   private readonly still = window.matchMedia("(prefers-reduced-motion: reduce)");
   /** Where each champion was drawn last (CSS pixels), for hover and tap. */
   private drawn: { nick: string; x: number; y: number }[] = [];
@@ -64,7 +60,7 @@ export class PixiRift {
     if (this.destroyed) return this.release();
     this.map = new Sprite(tex[map]);
     this.map.alpha = 0.92;
-    this.app.stage.addChild(this.map, this.pts, this.fx);
+    this.app.stage.addChild(this.map, this.fx);
     for (const p of players) {
       const root = new Container();
       const glow = new Graphics();
@@ -81,10 +77,7 @@ export class PixiRift {
     }
     this.layout();
     // One handler for the app's whole life (adding one per call leaked listeners).
-    this.app.renderer.on("resize", () => {
-      this.layout();
-      this.drawPoints();
-    });
+    this.app.renderer.on("resize", () => this.layout());
   }
 
   private layout(): void {
@@ -117,58 +110,6 @@ export class PixiRift {
   private px(x: number, y: number): [number, number] {
     const [u, v] = mapToUnit(x, y);
     return [u * this.size, v * this.size];
-  }
-
-  /** Answer mode: result rows as glowing points; tokens hidden. */
-  points(data: { x: number; y: number }[]): void {
-    if (this.destroyed || !this.map) return;
-    for (const t of this.tokens.values()) t.root.visible = false;
-    this.answer = data;
-    this.drawPoints();
-  }
-
-  /** Highlights one answer point (keyboard or tap), or none. */
-  select(i: number | null): void {
-    this.selected = i;
-    this.drawPoints();
-  }
-
-  /** Where answer point i is drawn (CSS pixels from the map's top-left), for the tooltip. */
-  pointPos(i: number): [number, number] | null {
-    const d = this.answer?.[i];
-    return d ? this.px(d.x, d.y) : null;
-  }
-
-  /** Index of the answer point nearest to a spot on the map (CSS pixels), or null if none is close. */
-  nearest(cssX: number, cssY: number): number | null {
-    if (!this.answer) return null;
-    let best: number | null = null;
-    let bestD = 28 * 28;
-    this.answer.forEach((d, i) => {
-      const [x, y] = this.px(d.x, d.y);
-      const dd = (x - cssX) ** 2 + (y - cssY) ** 2;
-      if (dd < bestD) {
-        bestD = dd;
-        best = i;
-      }
-    });
-    return best;
-  }
-
-  private drawPoints(): void {
-    if (!this.answer || this.destroyed) return;
-    this.pts.clear();
-    this.answer.forEach((d) => {
-      const [x, y] = this.px(d.x, d.y);
-      this.pts.circle(x, y, 9).fill({ color: HEX, alpha: 0.18 });
-      this.pts.circle(x, y, 4).fill(HEX).stroke({ width: 1.5, color: 0x010a13 });
-    });
-    if (this.selected !== null && this.answer[this.selected]) {
-      const d = this.answer[this.selected]!;
-      const [x, y] = this.px(d.x, d.y);
-      this.pts.circle(x, y, 13).stroke({ width: 3, color: GOLD });
-      this.pts.circle(x, y, 5).fill(0xf0e6d2).stroke({ width: 1.5, color: 0x010a13 });
-    }
   }
 
   /** Replay mode: champion tokens at time t plus pulses for recent fights and objectives. */

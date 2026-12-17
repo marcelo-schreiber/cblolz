@@ -5,7 +5,7 @@
 import type { AnswerChart, AnswerData } from "../api";
 
 export type Cell = string | number | boolean | null;
-export type ChartType = AnswerChart["type"];
+type ChartType = AnswerChart["type"];
 
 export interface ResolvedChart {
   type: ChartType;

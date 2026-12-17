@@ -6,7 +6,7 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "obj
 const isArray = (v: unknown): v is unknown[] => Array.isArray(v);
 
 /** Data Dragon keys are letters and digits ("MonkeyKing", "KSante"). */
-export const ICON_KEY = /^[A-Za-z0-9]{1,40}$/;
+const ICON_KEY = /^[A-Za-z0-9]{1,40}$/;
 
 /** A YouTube link over https, or null: anything else never becomes a link. */
 export function youtube(url: unknown): string | null {

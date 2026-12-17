@@ -2,7 +2,7 @@
 
 The site looks like the League of Legends client's own panels: dark navy surfaces, thin gold frames
 with corner brackets, gold titles and one teal action color. It was chosen among ten prototypes
-(`design-proposals/opus-5-hud`, user decision 2026-12-16) and refined through reviews. Every value
+(user decision 2026-12-16; they are in git history) and refined through reviews. Every value
 lives in `src/styles/tokens.css`; `src/styles/main.css` uses only tokens.
 
 ## Principles

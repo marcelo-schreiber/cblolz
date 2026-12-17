@@ -3,9 +3,9 @@ import { dragonNames } from "../chart/chart-format";
 
 export { clock, compact, dragonNames, num, roleNames, signedK } from "../chart/chart-format";
 
-export const laneNames: Record<string, string> = { top: "topo", mid: "meio", bot: "inferior" };
+const laneNames: Record<string, string> = { top: "topo", mid: "meio", bot: "inferior" };
 
-export const towerNames: Record<string, string> = {
+const towerNames: Record<string, string> = {
   outer: "externa",
   inner: "interna",
   base: "da base",
