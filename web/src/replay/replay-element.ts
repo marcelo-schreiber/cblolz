@@ -131,18 +131,6 @@ function whereText(t: number): string {
   return `${game.blue_team}: ${byTeam("blue")}. ${game.red_team}: ${byTeam("red")}.`;
 }
 
-/** The same areas in the short words casters use, for the compact roster cards. */
-const ZONE_SHORT: Record<string, string> = {
-  "base azul": "base",
-  "base vermelha": "base",
-  "rota superior": "top",
-  "rota inferior": "bot",
-  "rota do meio": "mid",
-  rio: "rio",
-  "selva azul": "selva",
-  "selva vermelha": "selva",
-};
-
 /** One event in words, for the readout and the event list. */
 function describe(e: GameEvent): string {
   const team = e.team_id === blueTeamId ? game.blue_team : game.red_team;
@@ -713,9 +701,6 @@ export class CzReplay extends LitElement {
         color: var(--color-ink-2);
         text-align: center;
       }
-      .zone {
-        color: var(--color-ink-2);
-      }
       .feed {
         list-style: none;
         margin: 0;
@@ -814,7 +799,7 @@ export class CzReplay extends LitElement {
       .timeline {
         background: var(--color-panel);
         border: 1px solid var(--color-gold-4);
-        padding: 8px 10px 4px;
+        padding: 16px 20px 12px;
       }
       .bar {
         display: flex;
@@ -1123,8 +1108,7 @@ export class CzReplay extends LitElement {
       <span class="its"
         >${itemsAt(p, this.t).map((id) => html`<img src=${itemImage(id) ?? ""} alt=${itemName(id)} title=${itemName(id)} />`)}<span
           class="cs"
-          >${at.dead ? "" : html`<span class="zone" title=${zoneOf(at.x, at.y)}><span aria-hidden="true">${ZONE_SHORT[zoneOf(at.x, at.y)]}</span><span class="sr">${zoneOf(at.x, at.y)}</span></span> · `}${at.cs}
-          CS</span
+          >${at.cs} CS</span
         ></span
       >
     </article>`;
