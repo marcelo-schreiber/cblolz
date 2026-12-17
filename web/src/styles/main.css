@@ -505,6 +505,12 @@ summary {
 cz-chart {
   display: block;
 }
+/* "Baixar imagem" sits above the chart, on the right. */
+.chart-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: var(--space-2);
+}
 .table-wrap {
   overflow: auto;
   max-height: var(--table-max);

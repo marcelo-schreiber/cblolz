@@ -128,6 +128,17 @@ describe("renderAnswer", () => {
     expect(view.querySelector(".answer-list")).toBeNull();
   });
 
+  it("saves the chart as an image titled with the question", () => {
+    const view = renderAnswer("Top 2?", charted());
+    const chart = view.querySelector("cz-chart") as HTMLElement & { exportPng: unknown };
+    const titles: string[] = [];
+    chart.exportPng = async (title: string) => void titles.push(title);
+
+    view.querySelector<HTMLButtonElement>("[data-download]")!.click();
+
+    expect(titles).toEqual(["Top 2?"]);
+  });
+
   it("moves between the chart and the rows with the arrow keys", () => {
     const view = renderAnswer("Top 2?", charted());
     const tablist = view.querySelector('[role="tablist"]')!;

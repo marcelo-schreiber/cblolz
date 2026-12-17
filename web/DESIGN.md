@@ -70,6 +70,8 @@ lives in `src/styles/tokens.css`; `src/styles/main.css` uses only tokens.
 - **Chart** (`cz-chart`, uPlot): flat teal bars and lines with a faint wash under a single line,
   every value printed on bars, scatter series told apart by shape as well as color, the pie as SVG
   with a legend that lists every value. Tooltips on hover and tap; never drag-to-zoom.
+  "Baixar imagem" saves a PNG card: the question as the title, what is plotted, the chart drawn
+  again at 1200 px (the same on any screen), its legend and the source credit.
 - **States** (`.result-state`): centered; a spinning ring while waiting (stops with reduced motion),
   a Cinzel title, the timer in teal (amber when it is a wait the API asked for).
 - **Status pill** (`.status-badge`): a dot and a tracked label; the dot pulses while connecting.

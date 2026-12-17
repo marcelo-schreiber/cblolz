@@ -6,6 +6,7 @@
 import { html, nothing, render, type TemplateResult } from "lit";
 import type { AnswerData, AnswerItem, AskError, AskResponse, GameRef } from "./api";
 import { clock } from "./chart/chart-format";
+import type { CzChart } from "./chart/chart-element";
 import "./chart/chart-element";
 import { resolveChart, type ResolvedChart } from "./chart/resolve";
 import { columnLabel, formatCell, formatWait, isNumericColumn } from "./format";
@@ -135,10 +136,16 @@ const CHART_NAMES: Record<string, string> = {
  * The chart element draws the rows; the table is the same rows as text.
  */
 function chartAndData(
+  question: string,
   chart: ResolvedChart,
   data: AnswerData,
   games: GameRef[] | null,
 ): TemplateResult {
+  // The question titles the image (CzChart.exportPng draws it as text on a canvas).
+  const onDownload = (event: Event) => {
+    const panel = (event.currentTarget as Element).closest('[role="tabpanel"]');
+    void panel?.querySelector<CzChart>("cz-chart")?.exportPng(question);
+  };
   const select = (root: Element, which: string, focus: boolean) => {
     for (const tab of root.querySelectorAll<HTMLButtonElement>('[role="tab"]')) {
       const on = tab.dataset.tab === which;
@@ -196,6 +203,11 @@ function chartAndData(
       </button>
     </div>
     <div role="tabpanel" id="panel-chart" data-tab="chart" aria-labelledby="tab-chart">
+      <div class="chart-actions">
+        <button class="btn-ghost" type="button" data-download @click=${onDownload}>
+          Baixar imagem
+        </button>
+      </div>
       <cz-chart .chart=${chart}></cz-chart>
     </div>
     <div role="tabpanel" id="panel-data" data-tab="data" aria-labelledby="tab-data" hidden>
@@ -245,7 +257,7 @@ export function renderAnswer(question: string, response: AskResponse): HTMLEleme
       ${listBlock("Observações", response.notes, "result-notes")}
       ${
         chart && data
-          ? chartAndData(chart, data, rowGames)
+          ? chartAndData(question, chart, data, rowGames)
           : hasRows
             ? html`<section class="result-block result-data">
                 <h3 class="result-sub">Dados (${data.rows.length})</h3>

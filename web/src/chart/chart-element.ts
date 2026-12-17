@@ -7,6 +7,7 @@ import uplotCss from "uplot/dist/uPlot.min.css?inline";
 import { columnLabel } from "../format";
 import { clock, compact, num, roleNames } from "./chart-format";
 import { DRAGON_PT, SERIES } from "./colors";
+import { EXPORT_INNER, compose, download, palette, type LegendItem } from "./export";
 import { asNumber, asText, type Cell, type ResolvedChart } from "./resolve";
 
 type Shape = {
@@ -373,6 +374,12 @@ export class CzChart extends LitElement {
       if (narrow !== this.narrow) this.narrow = narrow;
     });
     this.sizer.observe(this);
+  }
+
+  /** Whole-number values (titles, kills) get whole-number ticks: halves rounded to "5, 5, 4, 4". */
+  private wholeY(c: ResolvedChart): { incrs?: number[] } {
+    const whole = c.rows.every((r) => c.y.every((i) => Number.isInteger(asNumber(r[i]!))));
+    return whole ? { incrs: WHOLE } : {};
   }
 
   /** Pie colors: dragon names keep the replay's dragon colors; anything else uses the palette. */
@@ -784,7 +791,7 @@ export class CzChart extends LitElement {
             gap: 6,
             size: 40,
           } as uPlot.Axis,
-          { ...AXIS, values: (_u, s) => s.map((v) => compact(v)) },
+          { ...AXIS, ...this.wholeY(c), values: (_u, s) => s.map((v) => compact(v)) },
         ],
         series: [
           {},
@@ -842,6 +849,7 @@ export class CzChart extends LitElement {
               ? { label: columnLabel(c.columns[c.y[0]!]!) }
               : {}),
             labelFont: "600 13px Rajdhani, sans-serif",
+            ...this.wholeY(c),
             values: (_u, s) => s.map((v) => compact(v)),
             size: this.narrow ? 44 : 60,
           },
@@ -884,6 +892,7 @@ export class CzChart extends LitElement {
           ...AXIS,
           label: columnLabel(c.columns[yi]!),
           labelFont: "600 13px Rajdhani, sans-serif",
+          ...this.wholeY(c),
           values: (_u, s) => s.map((v) => compact(v)),
           size: 60,
         },
@@ -943,11 +952,12 @@ export class CzChart extends LitElement {
     };
   }
 
-  private donut(canvas: HTMLCanvasElement, c: ResolvedChart): void {
+  /** @param size the pie's side in CSS pixels (default: as wide as the canvas is shown) */
+  private donut(canvas: HTMLCanvasElement, c: ResolvedChart, size?: number): void {
     const yi = c.y[0]!;
     const vals = c.rows.map((r) => asNumber(r[yi]!));
     const total = vals.reduce((a, b) => a + b, 0);
-    const css = canvas.clientWidth || 260;
+    const css = size ?? (canvas.clientWidth || 260);
     const dpr = window.devicePixelRatio || 1;
     canvas.width = css * dpr;
     canvas.height = css * dpr;
@@ -971,6 +981,133 @@ export class CzChart extends LitElement {
       g.stroke();
       a = b;
     });
+  }
+
+  /**
+   * Saves the chart as a PNG card titled `title` (the question). It is drawn again off screen at a
+   * fixed width, so the image is the same on a phone and on a desktop.
+   */
+  async exportPng(title: string): Promise<void> {
+    const c = this.chart;
+    if (!c) return;
+    const dpr = window.devicePixelRatio || 1;
+    const subtitle = `${c.y.map((i) => columnLabel(c.columns[i]!)).join(", ")} por ${columnLabel(c.columns[c.x]!)}`;
+    const color = (k: number): string => seriesColor(k);
+    let image: HTMLCanvasElement;
+    let height: number;
+    let legend: LegendItem[] = [];
+    let plot: uPlot | null = null;
+    if (c.type === "pie") {
+      ({ image, height } = this.pieCard(c, dpr));
+    } else if (c.type === "bar" && (c.y.length > 1 || c.series !== null)) {
+      ({ image, height, legend } = this.groupedCard(c, dpr));
+    } else {
+      // The same uPlot chart, unpicked, without a cursor, on a detached element.
+      const picked = this.pick;
+      this.pick = null;
+      height = 420;
+      plot = new uPlot(
+        { ...this.opts(c, EXPORT_INNER), height, cursor: { show: false } },
+        this.data(c),
+        document.createElement("div"),
+      );
+      this.pick = picked;
+      await new Promise((done) => requestAnimationFrame(done));
+      image = plot.ctx.canvas;
+      if (c.type === "scatter" && c.series !== null) {
+        const groups = [...new Set(c.rows.map((r) => asText(r[c.series!]!)))];
+        legend = groups.map((g, k) => ({
+          label: roleNames[g] ?? g,
+          color: color(k),
+          draw: SHAPES[k % SHAPES.length]!.draw,
+        }));
+      } else if (c.type === "line" && this.pivot) {
+        legend = this.pivot.groups.map((g, k) => ({ label: roleNames[g] ?? g, color: color(k) }));
+      } else if (c.type === "line" && c.y.length > 1) {
+        legend = c.y.map((i, k) => ({ label: columnLabel(c.columns[i]!), color: color(k) }));
+      }
+    }
+    const card = compose(image, height, dpr, title, subtitle, legend, palette(this));
+    plot?.destroy();
+    await download(card, "cblolz-grafico.png");
+  }
+
+  /** The pie and, beside it, every slice with its value and share. */
+  private pieCard(c: ResolvedChart, dpr: number): { image: HTMLCanvasElement; height: number } {
+    const yi = c.y[0]!;
+    const total = c.rows.reduce((a, r) => a + asNumber(r[yi]!), 0);
+    const size = 360;
+    const height = Math.max(size, c.rows.length * 36);
+    const pie = document.createElement("canvas");
+    this.donut(pie, c, size);
+    const image = document.createElement("canvas");
+    image.width = EXPORT_INNER * dpr;
+    image.height = height * dpr;
+    const g = image.getContext("2d")!;
+    g.scale(dpr, dpr);
+    g.drawImage(pie, 0, 0, size, size);
+    const colors = palette(this);
+    g.textBaseline = "middle";
+    c.rows.forEach((r, i) => {
+      const y = 18 + i * 36;
+      const v = asNumber(r[yi]!);
+      g.fillStyle = this.sliceColor(asText(r[c.x]!), i);
+      g.fillRect(size + 48, y - 7, 14, 14);
+      g.font = `600 20px ${colors.font}`;
+      g.fillStyle = colors.text;
+      g.fillText(asText(r[c.x]!), size + 74, y);
+      g.font = `700 20px ${colors.font}`;
+      g.fillText(`${num(v)} · ${Math.round((v / total) * 100)}%`, size + 400, y);
+    });
+    return { image, height };
+  }
+
+  /** Bars per category and series, every value printed (as the grouped bars on screen). */
+  private groupedCard(
+    c: ResolvedChart,
+    dpr: number,
+  ): { image: HTMLCanvasElement; height: number; legend: LegendItem[] } {
+    const key = c.label ?? c.x;
+    const cats = [...new Set(c.rows.map((r) => asText(r[key]!)))];
+    const groups =
+      c.series !== null
+        ? [...new Set(c.rows.map((r) => asText(r[c.series!]!)))]
+        : c.y.map((i) => columnLabel(c.columns[i]!));
+    const value = (cat: string, k: number): number | null => {
+      const row = c.rows.find(
+        (r) => asText(r[key]!) === cat && (c.series === null || asText(r[c.series]!) === groups[k]),
+      );
+      return row ? asNumber(row[c.series !== null ? c.y[0]! : c.y[k]!]!) : null;
+    };
+    const max = Math.max(1, ...cats.flatMap((cat) => groups.map((_, k) => value(cat, k) ?? 0)));
+    const rowH = groups.length * 22 + 14;
+    const height = cats.length * rowH;
+    const image = document.createElement("canvas");
+    image.width = EXPORT_INNER * dpr;
+    image.height = height * dpr;
+    const g = image.getContext("2d")!;
+    g.scale(dpr, dpr);
+    const colors = palette(this);
+    const labelW = 220;
+    const barW = EXPORT_INNER - labelW - 110;
+    g.textBaseline = "middle";
+    cats.forEach((cat, ci) => {
+      const top = ci * rowH;
+      g.font = `700 18px ${colors.font}`;
+      g.fillStyle = colors.text;
+      g.fillText(roleNames[cat] ?? cat, 0, top + rowH / 2);
+      groups.forEach((_, k) => {
+        const v = value(cat, k);
+        const y = top + 7 + k * 22;
+        g.fillStyle = seriesColor(k);
+        g.fillRect(labelW, y + 2, ((v ?? 0) / max) * barW, 16);
+        g.font = `700 16px ${colors.font}`;
+        g.fillStyle = colors.text;
+        g.fillText(v == null ? "—" : num(v), labelW + ((v ?? 0) / max) * barW + 8, y + 10);
+      });
+    });
+    const legend = groups.map((gr, k) => ({ label: roleNames[gr] ?? gr, color: seriesColor(k) }));
+    return { image, height, legend };
   }
 
   private teardown(): void {
