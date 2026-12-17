@@ -125,7 +125,7 @@ function listBlock(title: string, lines: string[], cls: string): TemplateResult 
 
 /**
  * The answer first (a text, or a sentence and a list), then what was assumed, what limits cut and
- * the rows. "Nova pergunta" goes back to the box (app.ts listens for [data-new-question]).
+ * the rows.
  */
 const CHART_NAMES: Record<string, string> = {
   bar: "barras",
@@ -233,7 +233,6 @@ export function renderAnswer(question: string, response: AskResponse): HTMLEleme
     html`<article class="result" aria-live="polite">
       <div class="result-head">
         <h2 class="result-label">Resposta</h2>
-        <button class="btn-ghost" type="button" data-new-question>Nova pergunta</button>
       </div>
       <p class="result-question">${question}</p>
       <p class="result-answer">${response.answer}</p>

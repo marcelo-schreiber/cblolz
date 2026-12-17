@@ -14,10 +14,10 @@ export function renderReplay(replay: Replay, game: GameRef): HTMLElement {
   const holder = document.createElement("div");
   render(
     html`<section class="replay-view" aria-labelledby="replay-title">
-      <div class="result-head">
-        <h2 class="result-label" id="replay-title">Replay</h2>
-        <button class="btn-ghost" type="button" data-back>Voltar à resposta</button>
-      </div>
+      <h1 class="visually-hidden" id="replay-title">Replay: ${game.label}</h1>
+      <button class="replay-back-link" type="button" data-back>
+        <span aria-hidden="true">←</span> Voltar à resposta
+      </button>
       <cz-replay .t=${start} .label=${game.label}></cz-replay>
     </section>`,
     holder,

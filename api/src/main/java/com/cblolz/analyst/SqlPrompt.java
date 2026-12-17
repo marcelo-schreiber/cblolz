@@ -75,6 +75,10 @@ final class SqlPrompt {
       - Não restrinja fase, torneio ou período além do que a pergunta diz: "split 2" inclui os \
       playoffs do split 2. Para separar a fase use games.playoffs, nunca o nome do torneio ou \
       da rodada.
+      - Torneio, ano e split se filtram por year, split, competition e playoffs (também em \
+      tournament_results), nunca por tournament = '...': esse nome é só para mostrar.
+      - Abates, mortes e assistências de um time ou jogador: sum(kills), sum(deaths), \
+      sum(assists) de player_game_stats. count(*) conta linhas, não abates.
       - Listas: uma linha por item, nunca dois nomes em colunas lado a lado: os times de um \
       jogo são duas linhas (JOIN teams t ON t.id IN (g.blue_team_id, g.red_team_id)). \
       Contagens de jogadores ou campeões diferentes: count(DISTINCT ...) pelo id.

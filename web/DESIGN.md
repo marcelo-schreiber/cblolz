@@ -49,7 +49,7 @@ lives in `src/styles/tokens.css`; `src/styles/main.css` uses only tokens.
   bottom-right). One per area: hero, result, FAQ. Frames are not nested.
 - **Hex button** (`.btn-hex`): the one primary action, a teal-edged hexagon. Focus draws inside the
   shape (clip-path cuts outlines).
-- **Ghost button** (`.btn-ghost`): secondary actions ("Nova pergunta", "Certa", "Errada"), an
+- **Ghost button** (`.btn-ghost`): secondary actions ("Certa", "Errada", "Voltar à resposta"), an
   outlined rectangle with tracked capitals.
 - **Section title** (`.section-title`, `.result-label`): gold, sentence case, a hairline to the right.
 - **Example** (`.example`): an outlined card that asks its question.
@@ -64,9 +64,9 @@ lives in `src/styles/tokens.css`; `src/styles/main.css` uses only tokens.
   game's name beside it), or a "Replay" column of the table when each row is a game.
 - **Replay** (`cz-replay`, PixiJS map + uPlot gold chart): the score bar, both rosters with
   Data Dragon icons, the map, the controls (play, previous/next event, minute slider, speed, the
-  YouTube link) and the gold lead with objective markers. It takes the page's full width
-  (`--replay-max`) under the question; "Voltar à resposta" goes back, focus on the button that
-  opened it.
+  YouTube link) and the gold lead with objective markers. It has its own screen
+  (`#replay-screen`, up to `--replay-max` wide) in place of the page, so it never scrolls
+  sideways; "← Voltar à resposta" brings the page back, focus on the button that opened it.
 - **Chart** (`cz-chart`, uPlot): flat teal bars and lines with a faint wash under a single line,
   every value printed on bars, scatter series told apart by shape as well as color, the pie as SVG
   with a legend that lists every value. Tooltips on hover and tap; never drag-to-zoom.

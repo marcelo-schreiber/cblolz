@@ -89,6 +89,8 @@ export function start(root: ParentNode, options: AppOptions): App {
   const counter = byId<HTMLElement>(root, "counter");
   const result = byId<HTMLElement>(root, "result");
   const resultBand = byId<HTMLElement>(root, "result-band");
+  const replayScreen = byId<HTMLElement>(root, "replay-screen");
+  const page = resultBand.closest<HTMLElement>("main") ?? resultBand;
   const statusBadge = byId<HTMLElement>(root, "server-status");
   const examples = root.querySelectorAll<HTMLButtonElement>("[data-example]");
 
@@ -210,9 +212,14 @@ export function start(root: ParentNode, options: AppOptions): App {
       show(shown);
       return;
     }
-    const element = view.renderReplay(replay, game);
-    show(element, true);
-    element.querySelector<HTMLElement>("[data-back]")?.focus({ preventScroll: true });
+    // The replay takes the screen on its own (three columns and a map need the whole width);
+    // the answer waits behind it, as it was.
+    show(answer.view);
+    replayScreen.replaceChildren(view.renderReplay(replay, game));
+    page.hidden = true;
+    replayScreen.hidden = false;
+    window.scrollTo?.(0, 0);
+    replayScreen.querySelector<HTMLElement>("[data-back]")?.focus({ preventScroll: true });
     backTo = index;
   }
 
@@ -222,8 +229,14 @@ export function start(root: ParentNode, options: AppOptions): App {
   function backToAnswer() {
     if (!current) return;
     generation++;
+    // Taking the replay out of the page stops its playback and frees the map.
+    replayScreen.hidden = true;
+    replayScreen.replaceChildren();
+    page.hidden = false;
     show(current.view);
-    current.view.querySelector<HTMLElement>(`[data-replay="${backTo}"]`)?.focus();
+    const button = current.view.querySelector<HTMLElement>(`[data-replay="${backTo}"]`);
+    button?.scrollIntoView?.({ block: "center" });
+    button?.focus({ preventScroll: true });
   }
 
   async function submit(raw: string) {
@@ -317,14 +330,9 @@ export function start(root: ParentNode, options: AppOptions): App {
       form.requestSubmit();
     }
   });
-  // "Nova pergunta" in an answer goes back to the box (the answer is rendered by render.ts).
-  result.addEventListener("click", (event) => {
+  // The answer's replay buttons, and "Voltar à resposta" (render.ts and replay/view.ts draw them).
+  const onResultClick = (event: Event) => {
     const target = event.target as Element | null;
-    if (target?.closest?.("[data-new-question]")) {
-      input.focus();
-      form.scrollIntoView?.({ behavior: "smooth", block: "center" });
-      return;
-    }
     const replay = target?.closest?.<HTMLElement>("[data-replay]");
     const index = Number(replay?.dataset.replay);
     const game = current?.response.games?.rows[index];
@@ -333,7 +341,9 @@ export function start(root: ParentNode, options: AppOptions): App {
       return;
     }
     if (target?.closest?.("[data-back]")) backToAnswer();
-  });
+  };
+  result.addEventListener("click", onResultClick);
+  replayScreen.addEventListener("click", onResultClick);
   for (const example of examples) {
     example.addEventListener("click", () => {
       input.value = example.dataset.example ?? example.textContent ?? "";
