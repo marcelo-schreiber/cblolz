@@ -508,8 +508,6 @@ class CzApp extends LitElement {
     .hint {
       color: var(--ink-2);
       font-weight: 600;
-      letter-spacing: 0.06em;
-      text-transform: none;
     }
     .ex-t {
       margin-top: 26px;
@@ -724,9 +722,6 @@ class CzApp extends LitElement {
       justify-content: center;
     }
     /* Phones and tablets: the answer first, other questions after it as a plain list. */
-    .hist-t {
-      font-size: 13px;
-    }
     .more {
       margin: 8px 0 0;
       font: 600 14px var(--ui);
