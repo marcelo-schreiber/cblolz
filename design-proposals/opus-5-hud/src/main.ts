@@ -7,7 +7,7 @@ import { LitElement, css, html, nothing, type PropertyValues } from 'lit';
 import { answerById, answers, game } from './core/fixtures';
 import { resolveChart, type ResolvedChart } from './core/chart';
 import { chartIcon } from './icons';
-import { cell, columnLabel } from './core/format';
+import { cell, columnLabel, roleNames } from './core/format';
 import {
   ask,
   demoStates,
@@ -913,6 +913,9 @@ class CzApp extends LitElement {
     window.addEventListener('popstate', () => {
       this.stopQuestion();
       this.view = this.fromUrl();
+      // Back and Forward land on the page's heading, like links do.
+      if (this.view.kind === 'answer') this.focusAnswer = true;
+      else this.focusView = true;
     });
     document.addEventListener('keydown', (e) => this.onKey(e));
     if (this.demo && this.view.kind === 'home') {
@@ -1221,7 +1224,7 @@ class CzApp extends LitElement {
               ? html`<div class="tbl-wrap" tabindex="0" role="region" aria-label="Tabela de dados">
                   <table>
                     <thead><tr>${r.data.columns.map((c, i) => html`<th class=${typeof r.data.rows[0]?.[i] === 'number' ? 'n' : ''} scope="col">${columnLabel(c)}</th>`)}</tr></thead>
-                    <tbody>${r.data.rows.map((row) => html`<tr>${row.map((v) => html`<td class=${typeof v === 'number' ? 'n' : ''}>${cell(v)}</td>`)}</tr>`)}</tbody>
+                    <tbody>${r.data.rows.map((row) => html`<tr>${row.map((v) => html`<td class=${typeof v === 'number' ? 'n' : ''}>${typeof v === 'string' ? (roleNames[v] ?? v) : cell(v)}</td>`)}</tr>`)}</tbody>
                   </table>
                 </div>`
               : html`<p class="nochart">Nenhuma linha: a consulta rodou, mas nada bateu.</p>`}

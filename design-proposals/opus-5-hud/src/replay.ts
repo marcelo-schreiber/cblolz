@@ -58,6 +58,25 @@ function zoneOf(x: number, y: number): string {
   return sum < 14900 ? 'selva azul' : 'selva vermelha';
 }
 
+/** Skip-to-event icons in SVG: a bare ▶ next to "Assistir" read as a second play button. */
+function skipIcon(dir: 1 | -1) {
+  return html`<svg class="skip-ic" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"
+    ><path fill="currentColor" d=${dir > 0 ? 'M2 2l8 6-8 6zM11 2h3v12h-3z' : 'M14 2L6 8l8 6zM2 2h3v12H2z'}
+  /></svg>`;
+}
+
+/** The gold lead every five minutes, in words (the chart's text alternative). */
+const GOLD_SUMMARY = (() => {
+  const parts: string[] = [];
+  for (let m = 5; m * 60 <= duration; m += 5) {
+    const d = goldDiffAt(m * 60);
+    parts.push(`${m} min: ${d === 0 ? 'igual' : `${d > 0 ? game.blue_team : game.red_team} ${signedK(Math.abs(d))}`}`);
+  }
+  const end = goldDiffAt(duration);
+  parts.push(`final: ${end > 0 ? game.blue_team : game.red_team} ${signedK(Math.abs(end))}, vitória da ${game.winner}`);
+  return `Vantagem de ouro: ${parts.join('; ')}.`;
+})();
+
 /** The same areas in the short words casters use, for the compact roster cards. */
 const ZONE_SHORT: Record<string, string> = {
   'base azul': 'base',
@@ -78,13 +97,17 @@ function describe(e: GameEvent): string {
 }
 
 export class CzReplay extends LitElement {
-  static override properties = { t: { type: Number }, playing: { state: true }, speed: { state: true }, nearEvent: { state: true }, spoken: { state: true }, tip: { state: true } };
+  static override properties = { t: { type: Number }, playing: { state: true }, speed: { state: true }, nearEvent: { state: true }, spoken: { state: true }, tip: { state: true }, wide: { state: true } };
   /** The event in focus (hovered marker, or the one a jump, the feed or the list went to). */
   declare nearEvent: GameEvent | null;
   /** Polite announcement for explicit jumps only (never during playback or dragging). */
   declare spoken: string;
   /** The champion under the pointer on the map, in words. */
   declare tip: string;
+  /** Three-column layout (>= 1280 px): the DOM order follows it, so focus follows the screen. */
+  declare wide: boolean;
+  private readonly wideQuery = window.matchMedia('(min-width: 1280px)');
+  private onWide = () => (this.wide = this.wideQuery.matches);
   declare t: number;
   declare playing: boolean;
   declare speed: number;
@@ -169,10 +192,12 @@ export class CzReplay extends LitElement {
           width: 38px;
           height: 38px;
         }
-        :host .its,
         :host .its img {
           min-height: 0;
           height: 18px;
+        }
+        :host .its {
+          min-height: 0;
         }
         :host .its img {
           width: 18px;
@@ -193,13 +218,22 @@ export class CzReplay extends LitElement {
         clip-path: inset(50%);
         white-space: nowrap;
       }
-      /* Under 1280 px the controls stay stuck above the bottom nav (phones) or the screen's edge. */
+      /* Under 1280 px the controls are fixed above the bottom nav (phones) or the screen's edge,
+         with the clock and the lead, and the page keeps room for them at the end. */
       @media (max-width: 1279px) {
+        :host {
+          padding-bottom: 120px;
+        }
         :host .transport {
-          position: sticky;
+          position: fixed;
+          left: 84px;
+          right: 0;
           bottom: 0;
-          z-index: 2;
+          z-index: 8;
           box-shadow: 0 -8px 16px #010a13;
+        }
+        :host .now {
+          display: block;
         }
         :host .bar {
           flex-wrap: wrap;
@@ -217,6 +251,7 @@ export class CzReplay extends LitElement {
       @media (max-width: 760px) {
         :host .transport {
           bottom: 64px;
+          left: 0;
         }
         /* One row of buttons on phones: the arrows keep their names for screen readers. */
         :host .word {
@@ -234,6 +269,28 @@ export class CzReplay extends LitElement {
         background: var(--panel-solid);
         border: 1px solid var(--gold-4);
         padding: 8px 10px;
+      }
+      .now {
+        display: none;
+        margin: 0 0 6px;
+        font: 600 14px/1.2 var(--ui);
+        color: var(--ink-2);
+      }
+      .now b {
+        color: var(--hex);
+      }
+      .winner {
+        margin: 0;
+        padding: 6px 14px;
+        font: 700 18px/1.2 var(--display);
+        color: var(--void);
+        background: var(--gold-2);
+      }
+      .skip-ic {
+        vertical-align: -2px;
+      }
+      .map:focus {
+        outline: none;
       }
       .mini {
         display: none;
@@ -299,7 +356,8 @@ export class CzReplay extends LitElement {
         color: var(--void);
       }
       .stat {
-        font: 600 15px/1 var(--ui);
+        font: 600 14px/1.3 var(--ui);
+        text-align: inherit;
         color: var(--ink-2);
         white-space: nowrap;
       }
@@ -437,8 +495,10 @@ export class CzReplay extends LitElement {
         color: var(--gold-1);
         font-variant-numeric: tabular-nums;
       }
+      /* Six items and the area/CS line can't share 250 px: the line wraps under the items. */
       .its {
         display: flex;
+        flex-wrap: wrap;
         gap: 2px;
         align-items: center;
         min-height: 22px;
@@ -450,6 +510,7 @@ export class CzReplay extends LitElement {
       }
       .its .cs {
         margin-left: auto;
+        white-space: nowrap;
         font: 600 13px var(--ui);
         color: var(--ink-3);
       }
@@ -706,6 +767,17 @@ export class CzReplay extends LitElement {
     this.nearEvent = null;
     this.spoken = '';
     this.tip = '';
+    this.wide = this.wideQuery.matches;
+  }
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    this.wideQuery.addEventListener('change', this.onWide);
+  }
+
+  /** A link may name a minute past the end: the replay stops at the last second. */
+  protected override willUpdate(changed: Map<PropertyKey, unknown>): void {
+    if (changed.has('t') && (this.t > duration || this.t < 0)) this.t = Math.max(0, Math.min(duration, this.t));
   }
 
   /** Moves the time; an event passed along becomes the one shown (and, if asked, announced). */
@@ -720,7 +792,10 @@ export class CzReplay extends LitElement {
     this.seek(ev.t, ev, true);
     if (window.matchMedia('(max-width: 1279px)').matches) {
       const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      this.renderRoot.querySelector('.map')?.scrollIntoView({ block: 'start', behavior: still ? 'auto' : 'smooth' });
+      const map = this.renderRoot.querySelector<HTMLElement>('.map');
+      map?.scrollIntoView({ block: 'start', behavior: still ? 'auto' : 'smooth' });
+      // Focus follows the view, so the next Tab starts from the map, not far below it.
+      map?.focus({ preventScroll: true });
     }
   }
 
@@ -761,8 +836,8 @@ export class CzReplay extends LitElement {
     const diff = goldDiffAt(t);
     const feed = killsUntil(t).slice(-8).reverse();
     const drakes = (l: string[]) => html`<span class="drakes" aria-hidden="true">${l.map((d) => html`<span class="drk d-${d}" title=${dragonNames[d] ?? d}></span>`)}</span>`;
-    const side = (name: string, x: { gold: number; towers: number; dragons: string[] }) =>
-      `${name}: ${num(x.gold)} ouro, ${plural(x.towers, 'torre', 'torres')}, ${plural(x.dragons.length, 'dragão', 'dragões')}${x.dragons.length ? ` (${x.dragons.map((d) => dragonNames[d] ?? d).join(', ')})` : ''}`;
+    const side = (name: string, x: { gold: number; towers: number; dragons: string[]; barons: number }) =>
+      `${name}: ${num(x.gold)} ouro, ${plural(x.towers, 'torre', 'torres')}, ${plural(x.dragons.length, 'dragão', 'dragões')}${x.dragons.length ? ` (${x.dragons.map((d) => dragonNames[d] ?? d).join(', ')})` : ''}, ${plural(x.barons, 'barão', 'barões')}`;
     const nowEvent = this.nearEvent;
     const feedRow = (e: GameEvent) => {
       const k = e.killer ? playerByNick.get(e.killer) : undefined;
@@ -779,10 +854,19 @@ export class CzReplay extends LitElement {
     };
     const roster = (side: 'blue' | 'red', team: string, list: Player[]) =>
       html`<section class="roster ${side}" aria-labelledby="t-${side}"><h2 class="sr" id="t-${side}">${team}</h2>${list.map((p) => this.card(p, kda.get(p.nickname)!, at.get(p.nickname)!))}</section>`;
+    // Not a live region: jumps are announced once by the transport's own region instead.
+    const feedCol = html`<div class="feed-col">
+      <h2 class="feed-title" id="feed-title">Abates <span class="sr">até ${clock(t)}; escolha um para ir ao momento</span></h2>
+      <ol class="feed" aria-labelledby="feed-title">
+        ${feed.length === 0 ? html`<li class="none">Nenhum abate ainda.</li>` : nothing}
+        ${repeat(feed, (e) => `${e.t}-${e.killer}-${e.victim}`, feedRow)}
+      </ol>
+    </div>`;
+    const objectives = (x: { barons: number; grubs: number }) => `${plural(x.barons, 'barão', 'barões')} · ${plural(x.grubs, 'larva', 'larvas')}`;
     return html`
       <div class="hud-top" role="group" aria-label="Placar">
         <div class="team blue">
-          <span class="stat">${num(tally.blue.gold)} ouro · ${plural(tally.blue.towers, 'torre', 'torres')}</span>${drakes(tally.blue.dragons)}<span class="name">${game.blue_team}</span>
+          <span class="stat">${num(tally.blue.gold)} ouro · ${plural(tally.blue.towers, 'torre', 'torres')}<br />${objectives(tally.blue)}</span>${drakes(tally.blue.dragons)}<span class="name">${game.blue_team}</span>
         </div>
         <div class="center">
           <div class="kills"><span class="b">${tally.blue.kills}</span> <span aria-hidden="true">⚔</span><span class="sr">a</span> <span class="r">${tally.red.kills}</span><span class="sr"> em abates</span></div>
@@ -790,20 +874,24 @@ export class CzReplay extends LitElement {
           <div class="lead">${diff === 0 ? 'ouro igual' : `${diff > 0 ? game.blue_team : game.red_team} ${signedK(Math.abs(diff))}`}</div>
         </div>
         <div class="team red">
-          <span class="name">${game.red_team}</span>${drakes(tally.red.dragons)}<span class="stat">${plural(tally.red.towers, 'torre', 'torres')} · ${num(tally.red.gold)} ouro</span>
+          <span class="name">${game.red_team}</span>${drakes(tally.red.dragons)}<span class="stat">${plural(tally.red.towers, 'torre', 'torres')} · ${num(tally.red.gold)} ouro<br />${objectives(tally.red)}</span>
         </div>
         <p class="mini"><span class="b">${side(game.blue_team, tally.blue)}</span><span class="r">${side(game.red_team, tally.red)}</span></p>
         <p class="sr hud-sr">${side(game.blue_team, tally.blue)}. ${side(game.red_team, tally.red)}.</p>
       </div>
+      ${this.wide ? html`${roster('blue', game.blue_team, bluePlayers)}` : nothing}
       <div class="map-cell">
-        <div class="map" role="img" aria-label="Mapa aos ${clock(t)}. Onde cada jogador está aparece no cartão dele, abaixo." @pointermove=${this.onMapPointer} @pointerdown=${this.onMapPointer} @pointerleave=${() => (this.tip = '')}></div>
+        ${t >= duration ? html`<p class="winner">${game.winner} venceu</p>` : nothing}
+        <div class="map" tabindex="-1" role="img" aria-label="Mapa aos ${clock(t)}. Onde cada jogador está aparece no cartão dele." @pointermove=${this.onMapPointer} @pointerdown=${this.onMapPointer} @pointerleave=${() => (this.tip = '')}></div>
         <p class="map-tip" aria-hidden="true">${this.tip || 'Passe o mouse ou toque num campeão para ver quem é.'}</p>
       </div>
+      ${this.wide ? html`${feedCol} ${roster('red', game.red_team, redPlayers)}` : nothing}
       <div class="transport" role="group" aria-label="Controles do replay">
+        <p class="now" aria-hidden="true"><b>${clock(t)}</b> · ${diff === 0 ? 'ouro igual' : `${diff > 0 ? game.blue_team : game.red_team} ${signedK(Math.abs(diff))}`}</p>
         <div class="bar">
           <button class="play" @click=${this.toggle}><span aria-hidden="true">${this.playing ? '❚❚' : '▶'}</span> ${this.playing ? 'Pausar' : 'Assistir'}</button>
-          <button class="step" @click=${() => this.jump(-1)} aria-label="Evento anterior"><span aria-hidden="true">◀</span><span class="word"> Evento</span></button>
-          <button class="step" @click=${() => this.jump(1)} aria-label="Próximo evento"><span class="word">Evento </span><span aria-hidden="true">▶</span></button>
+          <button class="step" @click=${() => this.jump(-1)} aria-label="Evento anterior">${skipIcon(-1)}<span class="word"> Evento</span></button>
+          <button class="step" @click=${() => this.jump(1)} aria-label="Próximo evento"><span class="word">Evento </span>${skipIcon(1)}</button>
           <input
             type="range"
             min="0"
@@ -821,7 +909,8 @@ export class CzReplay extends LitElement {
       </div>
       <section class="timeline" aria-labelledby="tl-t">
         <h2 class="sr" id="tl-t">Linha do tempo</h2>
-        <div class="gold" role="img" aria-label="Diferença de ouro por minuto, com objetivos e abates. Arraste ou toque para mudar o tempo; toque num marcador para ir ao evento. A vantagem no momento é lida no controle de tempo, e os eventos estão na lista abaixo."></div>
+        <div class="gold" role="img" aria-label="Diferença de ouro por minuto, com objetivos e abates. Arraste ou toque para mudar o tempo; toque num marcador para ir ao evento." aria-describedby="gold-sum"></div>
+        <p class="sr" id="gold-sum">${GOLD_SUMMARY}</p>
         <p class="ev-readout">${nowEvent ? `${clock(nowEvent.t)} · ${describe(nowEvent)}` : 'Toque ou arraste no gráfico para ir a um momento.'}</p>
         <ul class="legend" aria-label="Legenda">
           <li><span class="lb">Acima: ${game.blue_team} na frente</span> · <span class="lr">abaixo: ${game.red_team}</span></li>
@@ -836,15 +925,7 @@ export class CzReplay extends LitElement {
           </ol>
         </details>
       </section>
-      <div class="feed-col">
-        <h2 class="feed-title" id="feed-title">Abates <span class="sr">até ${clock(t)}; escolha um para ir ao momento</span></h2>
-        <!-- Quiet while playing or scrubbing: announcing every row at 60x is noise. -->
-        <ol class="feed" aria-live=${this.playing ? 'off' : 'polite'} aria-labelledby="feed-title">
-          ${feed.length === 0 ? html`<li class="none">Nenhum abate ainda.</li>` : nothing}
-          ${repeat(feed, (e) => `${e.t}-${e.killer}-${e.victim}`, feedRow)}
-        </ol>
-      </div>
-      ${roster('blue', game.blue_team, bluePlayers)} ${roster('red', game.red_team, redPlayers)}
+      ${this.wide ? nothing : html`${feedCol} ${roster('blue', game.blue_team, bluePlayers)} ${roster('red', game.red_team, redPlayers)}`}
     `;
   }
 
@@ -961,13 +1042,16 @@ export class CzReplay extends LitElement {
               const lane = e.event_type === 'kill' ? 7 : 19;
               const y = blue ? top - lane * dpr : bot + lane * dpr;
               const color = markColor(e);
-              ctx.globalAlpha = e.t <= this.t ? 1 : 0.3;
+              ctx.globalAlpha = 1;
               ctx.fillStyle = color;
               ctx.strokeStyle = color;
               glyph(ctx, e.event_type, x, y, (e.event_type === 'kill' ? 3.5 : 5) * dpr);
             }
             ctx.globalAlpha = 1;
             const px = u.valToPos(this.t / 60, 'x', true);
+            // What has not happened yet is shaded, inside the plot only: markers keep full contrast.
+            ctx.fillStyle = '#010a1399';
+            ctx.fillRect(px, top, u.bbox.left + u.bbox.width - px, bot - top);
             ctx.strokeStyle = '#0ac8b9';
             ctx.shadowColor = '#0ac8b9';
             ctx.shadowBlur = 10;
@@ -1004,23 +1088,47 @@ export class CzReplay extends LitElement {
       return best;
     };
     const at = (x: number) => u.posToVal(x, 'x') * 60;
+    // Mouse seeks on press. Touch waits: a tap seeks, a horizontal drag scrubs, and a vertical
+    // swipe scrolls the page without moving the time.
     let dragging = false;
-    host.addEventListener('pointerdown', (ev) => {
-      dragging = true;
-      host.setPointerCapture(ev.pointerId);
+    let pending: { x: number; y: number; id: number } | null = null;
+    const press = (ev: PointerEvent) => {
       const p = rel(ev);
       const e = near(p.x, p.y, p.h);
       if (e) this.seek(e.t, e, true);
       else this.seek(at(p.x));
+    };
+    host.addEventListener('pointerdown', (ev) => {
+      if (ev.pointerType === 'mouse') {
+        dragging = true;
+        host.setPointerCapture(ev.pointerId);
+        press(ev);
+      } else pending = { x: ev.clientX, y: ev.clientY, id: ev.pointerId };
     });
     host.addEventListener('pointermove', (ev) => {
+      if (pending) {
+        const dx = Math.abs(ev.clientX - pending.x);
+        const dy = Math.abs(ev.clientY - pending.y);
+        if (dy > 8 && dy > dx) pending = null;
+        else if (dx > 8) {
+          host.setPointerCapture(pending.id);
+          pending = null;
+          dragging = true;
+        }
+      }
       const p = rel(ev);
       if (dragging) this.seek(at(p.x));
-      else this.nearEvent = near(p.x, p.y, p.h);
+      else if (ev.pointerType === 'mouse') this.nearEvent = near(p.x, p.y, p.h);
     });
-    const stop = () => (dragging = false);
-    host.addEventListener('pointerup', stop);
-    host.addEventListener('pointercancel', stop);
+    host.addEventListener('pointerup', (ev) => {
+      if (pending) press(ev);
+      pending = null;
+      dragging = false;
+    });
+    host.addEventListener('pointercancel', () => {
+      pending = null;
+      dragging = false;
+    });
     return u;
   }
 
@@ -1056,6 +1164,7 @@ export class CzReplay extends LitElement {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
+    this.wideQuery.removeEventListener('change', this.onWide);
     cancelAnimationFrame(this.raf);
     this.rift?.destroy();
     this.gold?.destroy();

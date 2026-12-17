@@ -30,6 +30,8 @@ export class CzChart extends LitElement {
   private pick: number | null = null;
   /** Rows in the order of the plotted data (scatter sorts by x). */
   private order: Cell[][] = [];
+  /** A line chart split by a series column: one x per index, one line per group. */
+  private pivot: { xs: number[]; groups: string[]; values: (number | null)[][] } | null = null;
   private plot: uPlot | null = null;
   private rift: PixiRift | null = null;
   private ro: ResizeObserver | null = null;
@@ -115,8 +117,43 @@ export class CzChart extends LitElement {
         color: var(--ink-2);
         border-left-color: var(--line-2);
       }
-      .hbars {
+      .hbars,
+      .gbars {
         margin: 0;
+      }
+      .gb-legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 14px;
+        margin-bottom: 10px;
+        font: 600 14px var(--ui);
+        color: var(--ink-2);
+      }
+      .gbars dl {
+        margin: 0;
+        display: grid;
+        grid-template-columns: minmax(80px, 30%) 1fr auto;
+        gap: 2px 10px;
+        align-items: center;
+        font: 600 15px var(--ui);
+      }
+      .gbars dt {
+        grid-column: 1 / -1;
+        margin-top: 8px;
+        color: var(--gold-1);
+        font-weight: 700;
+      }
+      .gbars dd {
+        display: contents;
+      }
+      .gbars dd .gb {
+        grid-column: 1 / 3;
+        width: 100%;
+        height: 12px;
+      }
+      .gbars dd b {
+        color: var(--gold-1);
+        font-variant-numeric: tabular-nums;
       }
       .hbars ol {
         list-style: none;
@@ -196,6 +233,41 @@ export class CzChart extends LitElement {
     return DRAGON_PT[label] ?? SERIES[i % SERIES.length]!;
   }
 
+  /** Bars for more than one series (two y columns, or a series column): one group per category,
+      every value printed, with a legend. Horizontal, so it works at any width. */
+  private groupedBars(c: ResolvedChart) {
+    const cats = [...new Set(c.rows.map((r) => asText(r[c.label ?? c.x]!)))];
+    const groups = c.series !== null ? [...new Set(c.rows.map((r) => asText(r[c.series!]!)))] : c.y.map((i) => columnLabel(c.columns[i]!));
+    const value = (cat: string, k: number): number | null => {
+      if (c.series !== null) {
+        const row = c.rows.find((r) => asText(r[c.label ?? c.x]!) === cat && asText(r[c.series!]!) === groups[k]);
+        return row ? asNumber(row[c.y[0]!]!) : null;
+      }
+      const row = c.rows.find((r) => asText(r[c.label ?? c.x]!) === cat);
+      return row ? asNumber(row[c.y[k]!]!) : null;
+    };
+    const max = Math.max(1, ...cats.flatMap((cat) => groups.map((_, k) => value(cat, k) ?? 0)));
+    const sw = (k: number) => svg`<rect x="0" y="0" width="10" height="10" fill=${SERIES[k % SERIES.length]} />`;
+    return html`<figure class="gbars">
+      <figcaption class="gb-legend">
+        ${groups.map((g, k) => html`<span><svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true">${sw(k)}</svg> ${roleNames[g] ?? g}</span>`)}
+      </figcaption>
+      <dl>
+        ${cats.map(
+          (cat) => html`<dt>${roleNames[cat] ?? cat}</dt>
+            ${groups.map((g, k) => {
+              const v = value(cat, k);
+              return html`<dd>
+                <span class="sr">${roleNames[g] ?? g}: </span>
+                <svg class="gb" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true">${svg`<rect x="0" y="1" width=${((v ?? 0) / max) * 100} height="8" fill=${SERIES[k % SERIES.length]} />`}</svg>
+                <b>${v == null ? '—' : num(v)}</b>
+              </dd>`;
+            })}`,
+        )}
+      </dl>
+    </figure>`;
+  }
+
   /** Horizontal bars in SVG: every name and value is printed, nothing needs hover. */
   private hbars(c: ResolvedChart) {
     const yi = c.y[0]!;
@@ -255,6 +327,15 @@ export class CzChart extends LitElement {
   }
 
   private show(i: number): void {
+    const c = this.chart;
+    if (c && this.pivot) {
+      const pv = this.pivot;
+      if (i < 0 || i >= pv.xs.length) return;
+      this.pick = i;
+      const parts = pv.groups.map((g, k) => `${roleNames[g] ?? g}: ${pv.values[k]![i] == null ? '—' : num(pv.values[k]![i]!)}`);
+      this.readout = `${columnLabel(c.columns[c.x]!)} ${num(pv.xs[i]!)} · ${parts.join(' · ')}`;
+      return;
+    }
     const row = this.order[i];
     if (!row) return;
     this.pick = i;
@@ -270,6 +351,10 @@ export class CzChart extends LitElement {
     }
     const u = this.plot;
     if (!u) return;
+    if (this.chart?.type === 'scatter') {
+      u.redraw(false, false);
+      return;
+    }
     const x = u.data[0][i]!;
     let y: number | null | undefined = null;
     for (let s = 1; s < u.data.length && y == null; s++) y = u.data[s]![i];
@@ -278,7 +363,7 @@ export class CzChart extends LitElement {
   }
 
   private onKey = (e: KeyboardEvent) => {
-    const n = this.order.length;
+    const n = this.pivot ? this.pivot.xs.length : this.order.length;
     if (n === 0) return;
     const cur = this.pick;
     let i: number;
@@ -308,8 +393,8 @@ export class CzChart extends LitElement {
       const yi = c.y[0]!;
       const total = c.rows.reduce((a, r) => a + asNumber(r[yi]!), 0);
       return html`<div class="donut">
-        <canvas class="pie" role="img" aria-label="Rosca: ${columnLabel(c.columns[yi]!)} por ${columnLabel(c.columns[c.x]!)}"></canvas>
-        <ul>
+        <canvas class="pie" role="img" aria-label="Rosca: ${columnLabel(c.columns[yi]!)} por ${columnLabel(c.columns[c.x]!)}; os valores estão na legenda." aria-describedby="pie-legend"></canvas>
+        <ul id="pie-legend">
           ${c.rows.map(
             (r, i) =>
               html`<li><svg class="sw" viewBox="0 0 12 12" aria-hidden="true">${svg`<rect x="2" y="2" width="8" height="8" transform="rotate(45 6 6)" fill=${this.sliceColor(asText(r[c.x]!), i)} />`}</svg><span>${asText(r[c.x]!)}</span><b>${num(asNumber(r[yi]!))} · ${Math.round((asNumber(r[yi]!) / total) * 100)}%</b></li>`,
@@ -317,6 +402,7 @@ export class CzChart extends LitElement {
         </ul>
       </div>`;
     }
+    if (c.type === 'bar' && (c.y.length > 1 || c.series !== null)) return this.groupedBars(c);
     if (c.type === 'bar' && this.narrow) return this.hbars(c);
     return html`<div class="box" tabindex="0" role="group" aria-roledescription="gráfico" aria-label="Gráfico de ${TYPE_PT[c.type]}: ${c.y.map((i) => columnLabel(c.columns[i]!)).join(', ')} por ${columnLabel(c.columns[c.x]!)}. Use as setas para percorrer; o valor escolhido é lido abaixo." @keydown=${this.onKey}></div>
       ${this.readoutLine()}`;
@@ -329,6 +415,16 @@ export class CzChart extends LitElement {
     const c = this.chart;
     if (!c) return;
     this.order = c.type === 'scatter' ? [...c.rows].sort((a, b) => asNumber(a[c.x]!) - asNumber(b[c.x]!)) : c.rows;
+    this.pivot = null;
+    if (c.type === 'line' && c.series !== null) {
+      const xs = [...new Set(c.rows.map((r) => asNumber(r[c.x]!)))].sort((a, b) => a - b);
+      const groups = [...new Set(c.rows.map((r) => asText(r[c.series!]!)))];
+      const values = groups.map((g) => xs.map((x) => {
+        const row = c.rows.find((r) => asNumber(r[c.x]!) === x && asText(r[c.series!]!) === g);
+        return row ? asNumber(row[c.y[0]!]!) : null;
+      }));
+      this.pivot = { xs, groups, values };
+    }
     if (c.type === 'map') {
       const host = this.renderRoot.querySelector<HTMLElement>('.map')!;
       this.rift = new PixiRift(host);
@@ -344,11 +440,36 @@ export class CzChart extends LitElement {
     if (!box) return; // horizontal bars: plain SVG, nothing to build
     const w = Math.max(200, box.clientWidth);
     this.plot = new uPlot(this.opts(c, w), this.data(c), box);
-    // A tap moves the cursor too (touch screens have no hover).
     const over = this.plot.over;
-    over.addEventListener('pointerdown', (e) => {
-      if (e.pointerType !== 'mouse') this.plot?.setCursor({ left: e.offsetX, top: e.offsetY });
-    });
+    if (c.type === 'scatter') {
+      // Nearest point in both x and y (uPlot's cursor index looks at x only and named the wrong player).
+      const yi = c.y[0]!;
+      const pickAt = (e: PointerEvent) => {
+        const u = this.plot!;
+        let best = -1;
+        let bestD = 24 * 24;
+        this.order.forEach((r, i) => {
+          const dx = u.valToPos(asNumber(r[c.x]!), 'x') - e.offsetX;
+          const dy = u.valToPos(asNumber(r[yi]!), 'y') - e.offsetY;
+          const d = dx * dx + dy * dy;
+          if (d < bestD) {
+            bestD = d;
+            best = i;
+          }
+        });
+        if (best >= 0 && best !== this.pick) {
+          this.show(best);
+          u.redraw(false, false);
+        }
+      };
+      over.addEventListener('pointermove', pickAt);
+      over.addEventListener('pointerdown', pickAt);
+    } else {
+      // A tap moves the cursor too (touch screens have no hover).
+      over.addEventListener('pointerdown', (e) => {
+        if (e.pointerType !== 'mouse') this.plot?.setCursor({ left: e.offsetX, top: e.offsetY });
+      });
+    }
     this.ro = new ResizeObserver(() => this.plot?.setSize({ width: Math.max(200, box.clientWidth), height: 340 }));
     this.ro.observe(box);
   }
@@ -356,6 +477,7 @@ export class CzChart extends LitElement {
   private data(c: ResolvedChart): uPlot.AlignedData {
     const yi = c.y[0]!;
     if (c.type === 'bar') return [c.rows.map((_, i) => i), c.rows.map((r) => asNumber(r[yi]!))];
+    if (c.type === 'line' && this.pivot) return [this.pivot.xs, ...this.pivot.values];
     if (c.type === 'line') return [c.rows.map((r) => asNumber(r[c.x]!)), ...c.y.map((i) => c.rows.map((r) => asNumber(r[i]!)))];
     // scatter: one shared, sorted x; each series has its y where it owns the row, null elsewhere
     const sorted = [...c.rows].sort((a, b) => asNumber(a[c.x]!) - asNumber(b[c.x]!));
@@ -375,10 +497,13 @@ export class CzChart extends LitElement {
       // No drag-to-zoom: it had no visible reset.
       cursor: { points: { size: 8 }, drag: { x: false, y: false, setScale: false } },
       // live: false keeps the legend to names; values go to the readout (no "--" while idle).
-      legend: { show: c.type === 'scatter', live: false },
+      // Shown whenever there are two or more series.
+      legend: { show: c.type === 'scatter' || (c.type === 'line' && (c.y.length > 1 || this.pivot !== null)), live: false },
       hooks: {
         setCursor: [
           (u: uPlot) => {
+            // Scatter picks the nearest point in x and y itself (the cursor index is x only).
+            if (c.type === 'scatter') return;
             const i = u.cursor.idx;
             if (i != null) this.show(i);
           },
@@ -423,9 +548,14 @@ export class CzChart extends LitElement {
         scales: { x: { time: false } },
         axes: [
           { ...AXIS, label: columnLabel(c.columns[c.x]!), labelFont: '600 13px Rajdhani', incrs: WHOLE, values: (_u, s) => s.map((v) => num(v)) },
-          { ...AXIS, values: (_u, s) => s.map((v) => compact(v)) },
+          { ...AXIS, label: c.y.length === 1 ? columnLabel(c.columns[c.y[0]!]!) : undefined, labelFont: '600 13px Rajdhani', values: (_u, s) => s.map((v) => compact(v)), size: 60 },
         ],
-        series: [{}, ...c.y.map((i, k) => ({ label: columnLabel(c.columns[i]!), stroke: SERIES[k], width: 2.5, fill: k === 0 ? '#0ac8b922' : undefined, points: { show: false } }))],
+        series: [
+          {},
+          ...(this.pivot
+            ? this.pivot.groups.map((g, k) => ({ label: roleNames[g] ?? g, stroke: SERIES[k % SERIES.length], width: 2.5, points: { show: false }, spanGaps: true }))
+            : c.y.map((i, k) => ({ label: columnLabel(c.columns[i]!), stroke: SERIES[k % SERIES.length], width: 2.5, fill: k === 0 && c.y.length === 1 ? '#0ac8b922' : undefined, points: { show: false } }))),
+        ],
       };
     }
     const groups = c.series === null ? [columnLabel(c.columns[yi]!)] : [...new Set(c.rows.map((r) => asText(r[c.series!]!)))];
@@ -437,6 +567,27 @@ export class CzChart extends LitElement {
         { ...AXIS, label: columnLabel(c.columns[yi]!), labelFont: '600 13px Rajdhani', values: (_u, s) => s.map((v) => compact(v)), size: 60 },
       ],
       series: [{ label: columnLabel(c.columns[c.x]!) }, ...groups.map((g, k) => ({ label: roleNames[g] ?? g, stroke: SERIES[k % SERIES.length], fill: SERIES[k % SERIES.length], paths: () => null, points: { show: true, size: 8, fill: SERIES[k % SERIES.length], stroke: '#010a13' } }))],
+      // No crosshair or snapped points: the picked point gets a ring instead (see the hook).
+      cursor: { x: false, y: false, points: { show: false }, drag: { x: false, y: false, setScale: false } },
+      hooks: {
+        ...base.hooks,
+        draw: [
+          (u: uPlot) => {
+            const row = this.pick === null ? undefined : this.order[this.pick];
+            if (!row) return;
+            const dpr = window.devicePixelRatio || 1;
+            const x = u.valToPos(asNumber(row[c.x]!), 'x', true);
+            const y = u.valToPos(asNumber(row[yi]!), 'y', true);
+            u.ctx.save();
+            u.ctx.strokeStyle = '#f0e6d2';
+            u.ctx.lineWidth = 2.5 * dpr;
+            u.ctx.beginPath();
+            u.ctx.arc(x, y, 8 * dpr, 0, Math.PI * 2);
+            u.ctx.stroke();
+            u.ctx.restore();
+          },
+        ],
+      },
     };
   }
 
