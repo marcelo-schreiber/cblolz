@@ -749,7 +749,8 @@ export class CzChart extends LitElement {
     ];
   }
 
-  private opts(c: ResolvedChart, width: number): uPlot.Options {
+  /** @param narrow the phone variant (the export always draws the wide one) */
+  private opts(c: ResolvedChart, width: number, narrow = this.narrow): uPlot.Options {
     const yi = c.y[0]!;
     const base = {
       width,
@@ -845,13 +846,11 @@ export class CzChart extends LitElement {
           // On narrow screens the y title is a caption above the chart (a rotated title ate the plot).
           {
             ...AXIS,
-            ...(c.y.length === 1 && !this.narrow
-              ? { label: columnLabel(c.columns[c.y[0]!]!) }
-              : {}),
+            ...(c.y.length === 1 && !narrow ? { label: columnLabel(c.columns[c.y[0]!]!) } : {}),
             labelFont: "600 13px Rajdhani, sans-serif",
             ...this.wholeY(c),
             values: (_u, s) => s.map((v) => compact(v)),
-            size: this.narrow ? 44 : 60,
+            size: narrow ? 44 : 60,
           },
         ],
         series: [
@@ -920,7 +919,7 @@ export class CzChart extends LitElement {
         draw: [
           (u: uPlot) => {
             const dpr = window.devicePixelRatio || 1;
-            const r = (this.narrow ? 6 : 5) * dpr;
+            const r = (narrow ? 6 : 5) * dpr;
             u.ctx.save();
             u.ctx.lineWidth = 1.5 * dpr;
             u.ctx.strokeStyle = "#010a13";
@@ -990,45 +989,53 @@ export class CzChart extends LitElement {
   async exportPng(title: string): Promise<void> {
     const c = this.chart;
     if (!c) return;
-    const dpr = window.devicePixelRatio || 1;
+    // At most 2x: a phone's 3x would pass the canvas size limit of some browsers (iOS ~16.7M
+    // pixels) on a tall card, and the file would come out empty.
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const subtitle = `${c.y.map((i) => columnLabel(c.columns[i]!)).join(", ")} por ${columnLabel(c.columns[c.x]!)}`;
     const color = (k: number): string => seriesColor(k);
     let image: HTMLCanvasElement;
     let height: number;
     let legend: LegendItem[] = [];
     let plot: uPlot | null = null;
-    if (c.type === "pie") {
-      ({ image, height } = this.pieCard(c, dpr));
-    } else if (c.type === "bar" && (c.y.length > 1 || c.series !== null)) {
-      ({ image, height, legend } = this.groupedCard(c, dpr));
-    } else {
-      // The same uPlot chart, unpicked, without a cursor, on a detached element.
-      const picked = this.pick;
-      this.pick = null;
-      height = 420;
-      plot = new uPlot(
-        { ...this.opts(c, EXPORT_INNER), height, cursor: { show: false } },
-        this.data(c),
-        document.createElement("div"),
-      );
-      this.pick = picked;
-      await new Promise((done) => requestAnimationFrame(done));
-      image = plot.ctx.canvas;
-      if (c.type === "scatter" && c.series !== null) {
-        const groups = [...new Set(c.rows.map((r) => asText(r[c.series!]!)))];
-        legend = groups.map((g, k) => ({
-          label: roleNames[g] ?? g,
-          color: color(k),
-          draw: SHAPES[k % SHAPES.length]!.draw,
-        }));
-      } else if (c.type === "line" && this.pivot) {
-        legend = this.pivot.groups.map((g, k) => ({ label: roleNames[g] ?? g, color: color(k) }));
-      } else if (c.type === "line" && c.y.length > 1) {
-        legend = c.y.map((i, k) => ({ label: columnLabel(c.columns[i]!), color: color(k) }));
+    // uPlot draws after its constructor and the scatter hook reads the pick then: it stays
+    // cleared until the card is composed, and comes back whatever happens.
+    const picked = this.pick;
+    let card: HTMLCanvasElement;
+    try {
+      if (c.type === "pie") {
+        ({ image, height } = this.pieCard(c, dpr));
+      } else if (c.type === "bar" && (c.y.length > 1 || c.series !== null)) {
+        ({ image, height, legend } = this.groupedCard(c, dpr));
+      } else {
+        // The same uPlot chart, wide variant, unpicked, without a cursor, on a detached element.
+        this.pick = null;
+        height = 420;
+        plot = new uPlot(
+          { ...this.opts(c, EXPORT_INNER, false), height, cursor: { show: false } },
+          this.data(c),
+          document.createElement("div"),
+        );
+        await new Promise((done) => requestAnimationFrame(done));
+        image = plot.ctx.canvas;
+        if (c.type === "scatter" && c.series !== null) {
+          const groups = [...new Set(c.rows.map((r) => asText(r[c.series!]!)))];
+          legend = groups.map((g, k) => ({
+            label: roleNames[g] ?? g,
+            color: color(k),
+            draw: SHAPES[k % SHAPES.length]!.draw,
+          }));
+        } else if (c.type === "line" && this.pivot) {
+          legend = this.pivot.groups.map((g, k) => ({ label: roleNames[g] ?? g, color: color(k) }));
+        } else if (c.type === "line" && c.y.length > 1) {
+          legend = c.y.map((i, k) => ({ label: columnLabel(c.columns[i]!), color: color(k) }));
+        }
       }
+      card = compose(image, height, dpr, title, subtitle, legend, palette(this));
+    } finally {
+      this.pick = picked;
+      plot?.destroy();
     }
-    const card = compose(image, height, dpr, title, subtitle, legend, palette(this));
-    plot?.destroy();
     await download(card, "cblolz-grafico.png");
   }
 
