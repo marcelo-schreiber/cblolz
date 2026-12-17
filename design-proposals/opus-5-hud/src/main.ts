@@ -644,10 +644,15 @@ class CzApp extends LitElement {
       max-width: 90ch;
     }
     /* ---------- answer ---------- */
+    /* minmax(0, 1fr): a wide table scrolls inside its box instead of widening the page. */
     .answer {
       display: grid;
       gap: 18px;
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .result,
+    .history-nav {
+      min-width: 0;
     }
     /* The result comes first in the DOM (and the tab order); on wide screens the other
        questions sit in the left column. */
@@ -1031,6 +1036,7 @@ class CzApp extends LitElement {
   }
 
   private onKey(e: KeyboardEvent): void {
+    if (e.altKey || e.ctrlKey || e.metaKey) return; // browser shortcuts (Alt+← is Back)
     if (e.key === 'Escape' && this.menu) {
       this.menu = false;
       this.renderRoot.querySelector<HTMLElement>('.menu-btn')?.focus();
@@ -1134,6 +1140,7 @@ class CzApp extends LitElement {
 
   /** Tabs pattern: arrows move between enabled tabs and select them. */
   private onTabKey = (e: KeyboardEvent, hasChart: boolean) => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return; // browser shortcuts (Alt+← is Back)
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key) || !hasChart) return;
     e.preventDefault();
     this.tab = e.key === 'Home' ? 'chart' : e.key === 'End' ? 'data' : this.tab === 'chart' ? 'data' : 'chart';

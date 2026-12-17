@@ -862,6 +862,7 @@ export class CzReplay extends LitElement {
 
   /** The slider moves by minutes: arrows 1 min, Page Up/Down 5 min. */
   private onSlideKey = (e: KeyboardEvent) => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return; // browser shortcuts (Alt+← is Back)
     const step = { ArrowRight: 60, ArrowUp: 60, ArrowLeft: -60, ArrowDown: -60, PageUp: 300, PageDown: -300 }[e.key];
     if (step !== undefined) {
       e.preventDefault();
@@ -1216,6 +1217,7 @@ export class CzReplay extends LitElement {
 
   /** Keyboard: space plays/pauses, arrows move a minute (wired by the app). */
   key(e: KeyboardEvent): boolean {
+    if (e.altKey || e.ctrlKey || e.metaKey) return false; // browser shortcuts (Alt+← is Back)
     if (e.key === ' ') this.toggle();
     else if (e.key === 'ArrowRight') this.t = Math.min(duration, this.t + 60);
     else if (e.key === 'ArrowLeft') this.t = Math.max(0, this.t - 60);

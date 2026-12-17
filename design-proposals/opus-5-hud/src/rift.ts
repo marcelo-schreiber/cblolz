@@ -37,8 +37,10 @@ export class PixiRift {
     this.started = true;
     // Destroyed while init was running: nobody else will free the app, so do it here.
     if (this.destroyed) return this.release();
-    this.app.canvas.setAttribute('role', 'img');
-    this.app.canvas.setAttribute('aria-label', this.host.getAttribute('aria-label') ?? 'Mapa');
+    // The host carries the label; the canvas is decoration for assistive tech.
+    this.app.canvas.setAttribute('aria-hidden', 'true');
+    // Pixi sets touch-action: none, which stops a swipe on a phone-sized map from scrolling.
+    this.app.canvas.style.touchAction = 'pan-y';
     this.host.append(this.app.canvas);
     const urls = [mapImage, ...players.map((p) => championImage(p.ddragon_key) ?? '')];
     const tex = (await Assets.load(urls)) as Record<string, Texture>;

@@ -367,6 +367,7 @@ export class CzChart extends LitElement {
   }
 
   private onKey = (e: KeyboardEvent) => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return; // browser shortcuts (Alt+← is Back)
     const n = this.pivot ? this.pivot.xs.length : this.order.length;
     if (n === 0) return;
     const cur = this.pick;
