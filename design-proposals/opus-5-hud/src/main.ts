@@ -679,7 +679,7 @@ class CzApp extends LitElement {
        questions sit in the left column. */
     @media (min-width: 1100px) {
       .answer {
-        grid-template-columns: 340px minmax(0, 1fr);
+        grid-template-columns: 400px minmax(0, 1fr);
       }
       .result {
         grid-column: 2;
@@ -781,9 +781,16 @@ class CzApp extends LitElement {
       font-size: 14px;
       color: var(--ink-2);
     }
+    /* A small diamond at the text's size (the glyph was larger than the line). */
     .notes li::before {
-      content: '◆ ';
-      color: var(--gold-3);
+      content: '';
+      display: inline-block;
+      width: 5px;
+      height: 5px;
+      margin: 0 9px 2px 2px;
+      background: var(--gold-3);
+      transform: rotate(45deg);
+      vertical-align: middle;
     }
     .tabs {
       display: flex;
@@ -1261,7 +1268,6 @@ class CzApp extends LitElement {
             const fx = answerById(ex.id)!;
             return html`<li>
               <button class="mission" type="button" @click=${() => this.fillQuestion(fx.question)}>
-                <span class="g">${chartIcon(fx.chartHint?.type)}</span>
                 <b>${fx.question}</b>
                 <small>${TYPE[fx.chartHint?.type ?? ''] ?? 'Texto'}</small>
               </button>
