@@ -2,7 +2,7 @@
 
 [![Netlify Status](https://api.netlify.com/api/v1/badges/429a040a-2fee-4174-b945-d2a1530e2fae/deploy-status)](https://app.netlify.com/projects/cblolz/deploys)
 
-**A pocket CBLOL analyst.** Ask in Portuguese, get a short answer, the assumptions behind it and the data.
+**LLM CBLOL analyst** Ask in Portuguese, get a short answer and graphs.
 
 > **"Qual foi o first blood mais rápido de 2026?"**
 > O first blood mais rápido de 2026 foi do CarioK, pela paiN Gaming, aos 42 segundos de jogo, na CBLOL Cup 2026.
@@ -15,7 +15,7 @@ An LLM turns the question into SQL; the app validates it and runs it on a read-o
 - Qual a taxa de vitória de quem tinha 5 mil de ouro de vantagem aos 15 minutos em 2026?
 - Quem mais morreu antes dos 10 minutos em 2024?
 
-**Data today:** 1,269 games: CBLOL 2022–2024, LTA South 2025 (that year's CBLOL), CBLOL 2026 (Cup, splits and playoffs) and the promotion series for 2026 and 2027, with titles and final placings, individual awards (some tournaments only) and each player's team history. **Next:** every CBLOL from 2016 on ([roadmap](CLAUDE.md#roadmap)).
+**Data today:** 1,269 games: CBLOL 2022–2024, LTA South 2025, CBLOL 2026 (Cup, splits and playoffs) and the promotion series for 2026 and 2027, with titles and final placings, individual awards (some tournaments only) and each player's team history.
 
 | Per game | What's stored |
 | --- | --- |
