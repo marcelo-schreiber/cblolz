@@ -181,7 +181,11 @@ public final class QueryWorker {
 
   private static Response answer(QueryEngine engine, Request request) {
     try {
-      return new Response(request.id(), engine.run(request.sql()), null, peakRssKb());
+      QueryResult result =
+          request.fixed() == null
+              ? engine.run(request.sql())
+              : engine.runFixed(FixedQuery.valueOf(request.fixed()), request.argument());
+      return new Response(request.id(), result, null, peakRssKb());
     } catch (QueryException e) {
       return new Response(request.id(), null, Failure.of(e), peakRssKb());
     } catch (RuntimeException e) {

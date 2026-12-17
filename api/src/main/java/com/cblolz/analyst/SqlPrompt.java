@@ -75,11 +75,17 @@ final class SqlPrompt {
       - Não restrinja fase, torneio ou período além do que a pergunta diz: "split 2" inclui os \
       playoffs do split 2. Para separar a fase use games.playoffs, nunca o nome do torneio ou \
       da rodada.
+      - Torneio, ano e split se filtram por year, split, competition e playoffs (também em \
+      tournament_results), nunca por tournament = '...': esse nome é só para mostrar.
+      - Abates, mortes e assistências de um time ou jogador: sum(kills), sum(deaths), \
+      sum(assists) de player_game_stats. count(*) conta linhas, não abates.
       - Listas: uma linha por item, nunca dois nomes em colunas lado a lado: os times de um \
       jogo são duas linhas (JOIN teams t ON t.id IN (g.blue_team_id, g.red_team_id)). \
       Contagens de jogadores ou campeões diferentes: count(DISTINCT ...) pelo id.
       - Colunas do resultado com nome curto em português entre aspas duplas, até 40 caracteres \
       (AS "Jogador"). Decimais com round(..., 2).
+      - Se cada linha é um jogo ou um lance, traga também g.id AS "Jogo" (o site abre o \
+      replay) e, num lance, o game_time_seconds AS "Segundo do lance".
       - Colunas que são listas (tipo []): list_contains(coluna, valor); para agrupar pelos \
       elementos, abra com unnest numa subconsulta.
       - Textos entre aspas simples só para filtrar (WHERE, JOIN, CASE), até 50 caracteres, \
@@ -119,16 +125,22 @@ final class SqlPrompt {
 
       Responda só com um objeto JSON, sem nenhum texto fora dele, num destes dois formatos:
       1. Uma resposta só (um nome, um número, um fato): \
-      {"text": "...", "items": null}, com text em 1 ou 2 frases e até 280 caracteres, \
+      {"text": "...", "items": null, "chart": null}, com text em 1 ou 2 frases e até 280 caracteres, \
       começando pela resposta, sem repetir a pergunta.
       2. Mais de um item (os N primeiros, quais times, quais jogadores, um empate): \
-      {"text": "...", "items": [{"label": "...", "value": "..."}]}, com text numa frase de \
+      {"text": "...", "items": [{"label": "...", "value": "..."}], "chart": ...}, com text numa frase de \
       até 150 caracteres que diz o que é a lista (e se houve empate ou corte), e um item por \
       linha do resultado, na mesma ordem, até 50: label é o nome (até 80 caracteres) e value \
       é o número com a unidade, já formatado ("46,7%", "12 vitórias"; até 40 caracteres, \
       vazio se não houver número).
       - Se o resultado vier vazio: formato 1, dizendo que não encontrou dados para essa \
-      pergunta.\
+      pergunta.
+      - chart é null, salvo quando um gráfico mostra melhor várias linhas: \
+      {"type": "bar", "x": "<coluna dos nomes>", "y": ["<coluna numérica>"], "series": null} \
+      compara nomes; "line" mostra um número ao longo de outro em ordem (minuto, ano); "pie" \
+      mostra partes de um todo, até 8 fatias; "scatter" cruza duas medidas por nome (x e y \
+      numéricos). Use só nomes de colunas do resultado, exatos; series (opcional, em line e \
+      scatter) é a coluna que separa os grupos.\
       """;
 
   private final String sqlSystem;

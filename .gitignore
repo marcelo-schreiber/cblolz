@@ -33,3 +33,6 @@ security/
 
 # Front-end (web/)
 node_modules/
+
+# unslop-anything review notes (local)
+.unslop-anything/

@@ -2,11 +2,20 @@
  * The page's behaviour: the server's status (Render's free plan sleeps, and its worker can be
  * restarting), the question form, the waits the API asks for, and the result area.
  */
-import { ask, type AskError, type ServerStatus } from "./api";
+import {
+  ask,
+  fetchReplay,
+  type AskError,
+  type AskResponse,
+  type GameRef,
+  type ServerStatus,
+} from "./api";
 import { MAX_QUESTION_LENGTH } from "./config";
 import { renderFeedback, sendFeedback } from "./feedback";
 import { formatWait } from "./format";
-import { renderAnswer, renderError, renderLoading } from "./render";
+import { clearHistory, loadHistory, saveAnswer, type SavedAnswer } from "./history";
+import { renderAnswer, renderBack, renderError, renderHistory, renderLoading } from "./render";
+import { parseReplay } from "./replay/parse";
 import { badgeFor, createServerMonitor, type ShownStatus } from "./server";
 
 export interface AppOptions {
@@ -81,8 +90,14 @@ export function start(root: ParentNode, options: AppOptions): App {
   const counter = byId<HTMLElement>(root, "counter");
   const result = byId<HTMLElement>(root, "result");
   const resultBand = byId<HTMLElement>(root, "result-band");
+  const replayScreen = byId<HTMLElement>(root, "replay-screen");
+  const page = resultBand.closest<HTMLElement>("main") ?? resultBand;
   const statusBadge = byId<HTMLElement>(root, "server-status");
   const examples = root.querySelectorAll<HTMLButtonElement>("[data-example]");
+  const examplesBlock = byId<HTMLElement>(root, "examples");
+  const historyBlock = byId<HTMLElement>(root, "history");
+  const historyList = byId<HTMLElement>(root, "history-list");
+  let saved: SavedAnswer[] = loadHistory();
 
   const delays = { ...DEFAULT_DELAYS, ...options.pollDelayMs };
   const wakeTimeoutMs = options.wakeTimeoutMs ?? 120_000;
@@ -121,6 +136,24 @@ export function start(root: ParentNode, options: AppOptions): App {
     button.disabled = state.disabled;
     button.textContent = state.label;
     for (const example of examples) example.disabled = state.disabled;
+    // A saved answer costs nothing, so only a question running holds it back.
+    showHistory();
+  }
+
+  /** The visitor's own questions in place of the examples, once there are any. */
+  function showHistory() {
+    examplesBlock.hidden = saved.length > 0;
+    historyBlock.hidden = saved.length === 0;
+    renderHistory(historyList, saved, busy);
+  }
+
+  function openSaved(entry: SavedAnswer) {
+    generation++;
+    input.value = entry.question;
+    updateCounter();
+    const view = renderAnswer(entry.question, entry.response, true);
+    current = { response: entry.response, view };
+    show(view, true);
   }
 
   function startCooldown(seconds: number) {
@@ -150,7 +183,7 @@ export function start(root: ParentNode, options: AppOptions): App {
     }
   }
 
-  function showLoading(question: string, phase: "waking" | "asking"): () => void {
+  function showLoading(question: string, phase: "waking" | "asking" | "replay"): () => void {
     const view = renderLoading(question, phase);
     show(view, true);
     const startedAt = Date.now();
@@ -176,6 +209,59 @@ export function start(root: ParentNode, options: AppOptions): App {
     }
   }
 
+  /** The answer on screen, to open its games and to come back to from a replay. */
+  let current: { response: AskResponse; view: HTMLElement } | null = null;
+  /** Bumped by every new view: a replay that loads after the visitor moved on is dropped. */
+  let generation = 0;
+
+  async function openReplay(game: GameRef, index: number) {
+    const answer = current;
+    if (!answer) return;
+    const mine = ++generation;
+    const stopLoading = showLoading(game.label, "replay");
+    const [outcome, view] = await Promise.all([
+      fetchReplay(game.id, call),
+      import("./replay/view").catch(() => null),
+    ]);
+    stopLoading();
+    if (stopped || mine !== generation) return;
+    const replay = outcome.ok ? parseReplay(outcome.body) : null;
+    if (!outcome.ok || replay === null || view === null) {
+      const error = outcome.ok
+        ? { kind: "network" as const, code: "BAD_RESPONSE", message: "Não consegui abrir o jogo." }
+        : outcome.error;
+      const shown = renderError(error);
+      shown.append(renderBack());
+      show(shown);
+      return;
+    }
+    // The replay takes the screen on its own (three columns and a map need the whole width);
+    // the answer waits behind it, as it was.
+    show(answer.view);
+    replayScreen.replaceChildren(view.renderReplay(replay, game));
+    page.hidden = true;
+    replayScreen.hidden = false;
+    window.scrollTo?.(0, 0);
+    replayScreen.querySelector<HTMLElement>("[data-back]")?.focus({ preventScroll: true });
+    backTo = index;
+  }
+
+  /** Which replay button to give focus back to. */
+  let backTo = 0;
+
+  function backToAnswer() {
+    if (!current) return;
+    generation++;
+    // Taking the replay out of the page stops its playback and frees the map.
+    replayScreen.hidden = true;
+    replayScreen.replaceChildren();
+    page.hidden = false;
+    show(current.view);
+    const button = current.view.querySelector<HTMLElement>(`[data-replay="${backTo}"]`);
+    button?.scrollIntoView?.({ block: "center" });
+    button?.focus({ preventScroll: true });
+  }
+
   async function submit(raw: string) {
     const question = raw.trim();
     if (busy || Date.now() < cooldownUntil) return;
@@ -194,6 +280,8 @@ export function start(root: ParentNode, options: AppOptions): App {
       return;
     }
     busy = true;
+    generation++;
+    current = null;
     updateButton();
     rememberInUrl(question);
     try {
@@ -233,6 +321,8 @@ export function start(root: ParentNode, options: AppOptions): App {
             ),
           );
         }
+        current = { response: outcome.response, view };
+        saved = saveAnswer(question, outcome.response);
         show(view);
       } else {
         showError(outcome.error);
@@ -263,6 +353,30 @@ export function start(root: ParentNode, options: AppOptions): App {
       event.preventDefault();
       form.requestSubmit();
     }
+  });
+  // The answer's replay buttons, and "Voltar à resposta" (render.ts and replay/view.ts draw them).
+  const onResultClick = (event: Event) => {
+    const target = event.target as Element | null;
+    const replay = target?.closest?.<HTMLElement>("[data-replay]");
+    const index = Number(replay?.dataset.replay);
+    const game = current?.response.games?.rows[index];
+    if (replay && game) {
+      void openReplay(game, index);
+      return;
+    }
+    if (target?.closest?.("[data-back]")) backToAnswer();
+  };
+  result.addEventListener("click", onResultClick);
+  replayScreen.addEventListener("click", onResultClick);
+  historyList.addEventListener("click", (event) => {
+    const button = (event.target as Element | null)?.closest?.<HTMLElement>("[data-history]");
+    const entry = saved[Number(button?.dataset.history)];
+    if (button && entry && !busy) openSaved(entry);
+  });
+  byId<HTMLButtonElement>(root, "history-clear").addEventListener("click", () => {
+    clearHistory();
+    saved = [];
+    showHistory();
   });
   for (const example of examples) {
     example.addEventListener("click", () => {

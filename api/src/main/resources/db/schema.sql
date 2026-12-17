@@ -477,3 +477,20 @@ COMMENT ON COLUMN player_teams.team_name IS 'Time, como se chamava.';
 COMMENT ON COLUMN player_teams.organization IS 'Clube, como teams.organization.';
 COMMENT ON COLUMN player_teams.joined_on IS 'Entrada.';
 COMMENT ON COLUMN player_teams.left_on IS 'Saída. NULL: ainda está.';
+
+-- Not for the LLM: the media schema stays out of the prompt and the validator (both read only
+-- main), so no link can reach an answer. Read by fixed, non-LLM queries (the replay).
+CREATE SCHEMA media;
+CREATE TABLE media.game_vods (
+  game_id VARCHAR PRIMARY KEY,
+  vod_url VARCHAR,
+  game_start_url VARCHAR,
+  draft_url VARCHAR,
+  postgame_url VARCHAR
+);
+COMMENT ON TABLE media.game_vods IS 'YouTube links per game, from Leaguepedia MatchScheduleGame; only https YouTube links are kept. Not shown to the LLM.';
+COMMENT ON COLUMN media.game_vods.game_id IS 'games.id.';
+COMMENT ON COLUMN media.game_vods.vod_url IS 'Vod: a video of this game (older years).';
+COMMENT ON COLUMN media.game_vods.game_start_url IS 'VodGameStart: the broadcast at the game start, t in seconds.';
+COMMENT ON COLUMN media.game_vods.draft_url IS 'VodPB: the broadcast at the draft.';
+COMMENT ON COLUMN media.game_vods.postgame_url IS 'VodPostgame: the broadcast after the game.';

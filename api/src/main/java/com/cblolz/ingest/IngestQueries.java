@@ -83,7 +83,9 @@ final class IngestQueries {
                     "MatchScheduleGame=MSG",
                     "MSG.GameId, MSG.MatchId, MSG.OverviewPage, MSG.N_GameInMatch=NGameInMatch,"
                         + " MSG.Blue, MSG.Red, MSG.Winner, MSG.MVP, MSG.IsRemake,"
-                        + " MSG.IsChronobreak, MSG.FF, MSG.RiotPlatformGameId")
+                        + " MSG.IsChronobreak, MSG.FF, MSG.RiotPlatformGameId,"
+                        // YouTube links for the replay (not for the LLM): see media.game_vods.
+                        + " MSG.Vod, MSG.VodGameStart, MSG.VodPB, MSG.VodPostgame")
                 .withWhere(in("MSG.OverviewPage", overviewPages))
                 .withOrderBy("MSG.GameId")),
         new NamedQuery(

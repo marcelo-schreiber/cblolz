@@ -118,6 +118,8 @@ public final class Transformer {
     // Tournament page to what results and awards need to know about it, filled from its games.
     private final Map<String, HistoryRows.Tournament> playedTournaments = new TreeMap<>();
     private final List<Row> games = new ArrayList<>();
+    private final List<Row> vods = new ArrayList<>();
+    private int droppedVodLinks;
     private final List<Row> teamStats = new ArrayList<>();
     private final List<Row> playerStats = new ArrayList<>();
     private final List<Row> picksBans = new ArrayList<>();
@@ -164,6 +166,7 @@ public final class Transformer {
       db.insert(ItemSales.TABLE, itemSales);
       db.insert(LevelUps.TABLE, levelUps);
       db.insert(SpellCasts.TABLE, spellCasts);
+      db.insert(Tables.GameVods.TABLE, vods);
       writeHistory(db);
       db.appendTableComment(Games.TABLE, TournamentPages.coverage(coverage));
     }
@@ -399,6 +402,8 @@ public final class Transformer {
           raw.cargo("postgame_metadata").stream()
               .collect(Collectors.groupingBy(row -> row.get("GameId")));
       Map<String, Map<String, String>> drafts = index(raw.cargo("picks_and_bans"), "GameId");
+      Map<String, Map<String, String>> schedule =
+          index(raw.cargo("match_schedule_games"), "GameId");
       Map<String, List<Map<String, String>>> scoreboard =
           raw.cargo("scoreboard_players").stream()
               .collect(Collectors.groupingBy(row -> row.get("GameId")));
@@ -419,17 +424,50 @@ public final class Transformer {
               required(drafts, gameId, "picks and bans"),
               raw.game(id),
               raw.timeline(id));
+          addVods(id, schedule.get(gameId));
         } catch (RuntimeException e) {
           throw new IllegalStateException("Game " + id + " (" + gameId + "): " + e.getMessage(), e);
         }
       }
       stages.checkAllUsed();
       log.info(
+          "VOD links: {} games with at least one, {} non-YouTube links dropped",
+          vods.size(),
+          droppedVodLinks);
+      log.info(
           "Left out: {} monster kills no team got (killer team 300), {} purchases without a buyer,"
               + " {} sale undos without a sale",
           unclaimedMonsters,
           purchasesWithoutBuyer,
           unmatchedSaleUndos);
+    }
+
+    /** The game's YouTube links, if any; other links are dropped and counted. */
+    private void addVods(String id, Map<String, String> schedule) {
+      if (schedule == null) {
+        return;
+      }
+      String[] fields = {"Vod", "VodGameStart", "VodPB", "VodPostgame"};
+      String[] links = new String[fields.length];
+      boolean any = false;
+      for (int i = 0; i < fields.length; i++) {
+        String value = schedule.get(fields[i]);
+        if (VodLinks.dropped(value)) {
+          droppedVodLinks++;
+        }
+        links[i] = VodLinks.youtube(value);
+        any |= links[i] != null;
+      }
+      if (!any) {
+        return;
+      }
+      Row row = Tables.GameVods.TABLE.row();
+      row.set(Tables.GameVods.GAME_ID, id);
+      row.set(Tables.GameVods.VOD_URL, links[0]);
+      row.set(Tables.GameVods.GAME_START_URL, links[1]);
+      row.set(Tables.GameVods.DRAFT_URL, links[2]);
+      row.set(Tables.GameVods.POSTGAME_URL, links[3]);
+      vods.add(row);
     }
 
     private void addGame(

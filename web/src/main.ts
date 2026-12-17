@@ -1,6 +1,7 @@
-import "@fontsource-variable/inter-tight/wght.css";
-import "@fontsource-variable/inter/wght.css";
-import "@fontsource-variable/jetbrains-mono/wght.css";
+import "@fontsource-variable/cinzel/wght.css";
+import "@fontsource/rajdhani/500.css";
+import "@fontsource/rajdhani/600.css";
+import "@fontsource/rajdhani/700.css";
 import "./styles/tokens.css";
 import "./styles/main.css";
 

@@ -35,6 +35,29 @@ public final class SafeQueryExecutor implements SqlExecutor, AutoCloseable {
   public QueryResult run(String sql) {
     // Cheap checks here too, so a huge text never crosses to the worker.
     SqlValidator.checkLength(sql, limits.maxSqlLength());
+    acquire();
+    try {
+      return worker.query(sql);
+    } finally {
+      slots.release();
+    }
+  }
+
+  /** One of the app's own queries, in the same worker and slots as generated SQL. */
+  @Override
+  public QueryResult runFixed(FixedQuery query, String argument) {
+    if (argument == null || argument.length() > 64) {
+      throw new IllegalArgumentException("Bad argument for " + query);
+    }
+    acquire();
+    try {
+      return worker.fixed(query, argument);
+    } finally {
+      slots.release();
+    }
+  }
+
+  private void acquire() {
     boolean acquired;
     try {
       acquired = slots.tryAcquire(limits.busyWait().toMillis(), TimeUnit.MILLISECONDS);
@@ -45,11 +68,6 @@ public final class SafeQueryExecutor implements SqlExecutor, AutoCloseable {
     if (!acquired) {
       log.warn("No free query slot after {}", limits.busyWait());
       throw new QueryFailedException(Kind.BUSY, QueryProblem.of(QueryProblem.Code.NO_SLOT), null);
-    }
-    try {
-      return worker.query(sql);
-    } finally {
-      slots.release();
     }
   }
 

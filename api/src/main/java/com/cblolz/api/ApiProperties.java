@@ -27,6 +27,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param questionWait how long a question waits for a free slot before a 503 BUSY
  * @param probePerMinute requests per client per minute to {@code /api/status} and {@code
  *     /actuator/health} (cheap, but not unlimited: BB-001)
+ * @param replayPerMinute replays per client per minute ({@code /api/games/{id}/replay}: no LLM, but
+ *     each new game costs the worker six queries)
  */
 @ConfigurationProperties(prefix = "api")
 public record ApiProperties(
@@ -41,7 +43,8 @@ public record ApiProperties(
     int maxBodyBytes,
     int maxConcurrentQuestions,
     Duration questionWait,
-    int probePerMinute) {
+    int probePerMinute,
+    int replayPerMinute) {
 
   public ApiProperties {
     Objects.requireNonNull(clientIp, "api.client-ip");
@@ -65,6 +68,7 @@ public record ApiProperties(
         || maxBodyBytes < 64
         || maxConcurrentQuestions < 1
         || probePerMinute < 1
+        || replayPerMinute < 1
         || questionWait.isNegative()) {
       throw new IllegalArgumentException("api.* limits must be positive (per-hour >= per-minute)");
     }

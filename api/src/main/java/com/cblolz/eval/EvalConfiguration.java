@@ -10,7 +10,9 @@ import com.cblolz.analyst.LlmClient.Mode;
 import com.cblolz.analyst.LlmProperties;
 import com.cblolz.analyst.LlmProperties.Thinking;
 import com.cblolz.analyst.SpringAiLlmClient;
+import com.cblolz.query.QueryResult;
 import com.cblolz.query.SqlExecutor;
+import com.cblolz.replay.GameCatalog;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.PrintStream;
 import java.nio.file.Path;
@@ -18,6 +20,7 @@ import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
+import java.util.function.UnaryOperator;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -47,8 +50,24 @@ class EvalConfiguration {
 
   @Bean
   ApplicationRunner evalRunner(
-      EvalProperties eval, LlmProperties llm, SqlExecutor executor, ObjectMapper json) {
-    return args -> run(eval, llm, executor, json, SpringAiLlmClient::new, System.out);
+      EvalProperties eval,
+      LlmProperties llm,
+      SqlExecutor executor,
+      ObjectMapper json,
+      GameCatalog games) {
+    return args ->
+        run(eval, llm, executor, json, SpringAiLlmClient::new, System.out, games::withNames);
+  }
+
+  static EvalReport run(
+      EvalProperties eval,
+      LlmProperties llm,
+      SqlExecutor executor,
+      ObjectMapper json,
+      Function<LlmProperties, LlmClient> clients,
+      PrintStream out)
+      throws Exception {
+    return run(eval, llm, executor, json, clients, out, UnaryOperator.identity());
   }
 
   /**
@@ -61,7 +80,8 @@ class EvalConfiguration {
       SqlExecutor executor,
       ObjectMapper json,
       Function<LlmProperties, LlmClient> clients,
-      PrintStream out)
+      PrintStream out,
+      UnaryOperator<QueryResult> forWriter)
       throws Exception {
     List<EvalItem> items =
         select(EvalDataset.load(eval.dataset()), eval.subsets(), eval.categories(), eval.ids());
@@ -84,7 +104,8 @@ class EvalConfiguration {
                   executor,
                   properties,
                   budget,
-                  json)));
+                  json,
+                  forWriter)));
     }
     EvalReport report;
     try {

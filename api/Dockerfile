@@ -16,9 +16,9 @@ ARG JDK_IMAGE=eclipse-temurin:25-jdk-noble@sha256:e1a6ad3d4280bd8c0e501c240b51c8
 ARG JRE_IMAGE=eclipse-temurin:25-jre-noble@sha256:22979b66470fe2b26bfe2716793388ddcc131cc6965772f1d0383c8154138fdd
 
 # The raw snapshot the database is built from: bump with a new Release (and DATA_TAG in evals.yml).
-ARG DATA_TAG=data-cblol-v3
+ARG DATA_TAG=data-cblol-v4
 ARG DATA_FILE=raw-cblol.tar.zst
-ARG DATA_SHA256=b990481cc67553e17bff14246a0b4fe4dcdcd2dc1c085de10883c24b060958b0
+ARG DATA_SHA256=42083947d40aa57ad3351e9f4822674996da5aa3a64beaeeb0cdf81a7ddec5de
 ARG DATA_URL=https://github.com/marcelo-schreiber/cblolz/releases/download
 
 # --- The jar --------------------------------------------------------------------------------------
@@ -94,8 +94,9 @@ RUN mkdir /out \
 # --- The image ------------------------------------------------------------------------------------
 FROM ${JRE_IMAGE}
 # - tini as PID 1: reaps processes and passes signals on to the app.
-# - libc6, libc-bin and locales are named so that apt brings them to the archive's current fix when
-#   the pinned base image is older than a glibc security update (a no-op once it is not).
+# - libc6, libc-bin and locales (glibc), login and passwd (shadow-utils, CVE-2026-150246) are named
+#   so that apt brings them to the archive's current fix when the pinned base image is older than a
+#   security update (a no-op once it is not).
 # - No setuid or setgid program left in the image.
 # - java and tini execute-only (0711): Linux makes a process that runs a program it may not read
 #   non-dumpable, so no other process of its user (the worker, running native code after a DuckDB
@@ -104,7 +105,7 @@ FROM ${JRE_IMAGE}
 #   this for tini: hence the entrypoint, which keeps the keys out of every environment.)
 RUN set -eux \
  && apt-get update \
- && apt-get install -y --no-install-recommends tini libc6 libc-bin locales \
+ && apt-get install -y --no-install-recommends tini libc6 libc-bin locales login passwd \
  && rm -rf /var/lib/apt/lists/* \
  && groupadd --system --gid 10001 cblolz \
  && useradd --system --uid 10001 --gid cblolz --home-dir /nonexistent --no-create-home \

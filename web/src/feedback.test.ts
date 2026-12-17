@@ -14,6 +14,8 @@ const RESPONSE: AskResponse = {
   assumptions: ["Split 2 inclui os playoffs."],
   data: { columns: ["Jogador", "First bloods"], rows: [["Tinowns", 9]] },
   notes: [],
+  chart: null,
+  games: null,
 };
 
 describe("feedbackPayload", () => {

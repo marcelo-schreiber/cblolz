@@ -1,13 +1,20 @@
 /**
- * The result area. Everything the API returns (the answer, the SQL, the rows) was written by an LLM
- * and may hold anything, so it only ever reaches the page as text: textContent, never innerHTML.
+ * The result area. Everything the API returns (the answer, the rows, the assumptions) was written by
+ * an LLM and may hold anything, so it only ever reaches the page as text: lit-html escapes every
+ * interpolated value (it sets text, never HTML), and nothing here uses unsafeHTML.
  */
-import type { AnswerData, AnswerItem, AskError, AskResponse } from "./api";
+import { html, nothing, render, type TemplateResult } from "lit";
+import type { AnswerData, AnswerItem, AskError, AskResponse, GameRef } from "./api";
+import type { SavedAnswer } from "./history";
+import { clock } from "./chart/chart-format";
+import type { CzChart } from "./chart/chart-element";
+import "./chart/chart-element";
+import { resolveChart, type ResolvedChart } from "./chart/resolve";
 import { columnLabel, formatCell, formatWait, isNumericColumn } from "./format";
 
 type Child = Node | string | null | undefined | false;
 
-/** A new element with classes, text-only children and plain attributes. */
+/** A new element with classes, text-only children and plain attributes (used by feedback.ts). */
 export function h(
   tag: string,
   props: { class?: string; text?: string; attrs?: Record<string, string> } = {},
@@ -32,88 +39,243 @@ export function h(
   return element;
 }
 
-export function renderTable(data: AnswerData): HTMLElement {
-  const numeric = data.columns.map((_, i) => isNumericColumn(data.rows, i));
-  const head = h(
-    "tr",
-    {},
-    ...data.columns.map((column, i) =>
-      h("th", {
-        class: numeric[i] ? "num" : "",
-        text: columnLabel(column),
-        attrs: { scope: "col" },
-      }),
-    ),
-  );
-  const body = data.rows.map((row) =>
-    h(
-      "tr",
-      {},
-      ...data.columns.map((_, i) =>
-        h("td", { class: numeric[i] ? "num" : "", text: formatCell(row[i]) }),
-      ),
-    ),
-  );
-  return h(
-    "div",
-    { class: "table-wrap", attrs: { tabindex: "0", role: "region", "aria-label": "Dados" } },
-    h("table", { class: "data-table" }, h("thead", {}, head), h("tbody", {}, ...body)),
-  );
+/** Renders a template and returns its single top element. */
+function toElement(template: TemplateResult): HTMLElement {
+  const holder = document.createElement("div");
+  render(template, holder);
+  const element = holder.firstElementChild;
+  if (!(element instanceof HTMLElement)) {
+    throw new Error("A view must have one top element");
+  }
+  return element;
 }
 
-function disclosure(label: string, content: Node, open = false): HTMLElement {
-  const details = h(
-    "details",
-    { class: "disclosure" },
-    h("summary", { class: "mono-label", text: label }),
-    h("div", { class: "disclosure-body" }, content),
-  );
-  (details as HTMLDetailsElement).open = open;
-  return details;
+/** "Assistir ao jogo", or "Assistir ao lance (m:ss)" when the row is about a play. */
+function replayLabel(game: GameRef): string {
+  return game.t === null ? "Assistir ao jogo" : `Assistir ao lance (${clock(game.t)})`;
+}
+
+/** The button that opens the replay of row `index`'s game (app.ts listens for it). */
+function replayButton(game: GameRef, index: number, short: boolean): TemplateResult {
+  const text = short
+    ? game.t === null
+      ? "Assistir"
+      : `Lance ${clock(game.t)}`
+    : replayLabel(game);
+  return html`<button
+    class="btn-replay"
+    type="button"
+    data-replay=${index}
+    aria-label=${`${replayLabel(game)}: ${game.label}`}
+  >
+    ${text}
+  </button>`;
+}
+
+/** @param games when the rows are games: a last column with a replay button per row */
+function tableTemplate(data: AnswerData, games: GameRef[] | null = null): TemplateResult {
+  const numeric = data.columns.map((_, i) => isNumericColumn(data.rows, i));
+  const cls = (i: number) => (numeric[i] ? "num" : "");
+  return html`<div class="table-wrap" tabindex="0" role="region" aria-label="Dados">
+    <table class="data-table">
+      <thead>
+        <tr>
+          ${data.columns.map((c, i) => html`<th class=${cls(i)} scope="col">${columnLabel(c)}</th>`)}
+          ${games ? html`<th scope="col">Replay</th>` : nothing}
+        </tr>
+      </thead>
+      <tbody>
+        ${data.rows.map(
+          (row, r) =>
+            html`<tr>
+              ${data.columns.map((_, i) => html`<td class=${cls(i)}>${formatCell(row[i])}</td>`)}
+              ${games?.[r] ? html`<td>${replayButton(games[r], r, true)}</td>` : nothing}
+            </tr>`,
+        )}
+      </tbody>
+    </table>
+  </div>`;
 }
 
 /** A list answer: one line per item, the name on the left and its number on the right. */
-function renderItems(items: AnswerItem[]): HTMLElement {
-  return h(
-    "ol",
-    { class: "answer-list" },
-    ...items.map((item) =>
-      h(
-        "li",
-        {},
-        h("span", { class: "answer-label", text: item.label }),
-        item.value ? h("span", { class: "answer-value", text: item.value }) : null,
-      ),
-    ),
-  );
+function itemsTemplate(items: AnswerItem[]): TemplateResult {
+  return html`<ol class="answer-list">
+    ${items.map(
+      (item) =>
+        html`<li>
+          <span class="answer-label">${item.label}</span>${
+            item.value ? html`<span class="answer-value">${item.value}</span>` : nothing
+          }
+        </li>`,
+    )}
+  </ol>`;
 }
 
-/** The answer (a text, or a sentence and a list), its rows, what limits cut and the assumptions. */
-export function renderAnswer(question: string, response: AskResponse): HTMLElement {
-  const parts: Child[] = [
-    h("h2", { class: "result-question", text: question }),
-    h("p", { class: "result-answer", text: response.answer }),
-  ];
-  if (response.items.length > 0) {
-    parts.push(renderItems(response.items));
-  }
-  if (response.notes.length > 0) {
-    parts.push(
-      h("ul", { class: "result-notes" }, ...response.notes.map((note) => h("li", { text: note }))),
-    );
-  }
-  if (response.data && response.data.columns.length > 0 && response.data.rows.length > 0) {
-    parts.push(h("div", { class: "result-data" }, renderTable(response.data)));
-  }
-  if (response.assumptions.length > 0) {
-    parts.push(
-      disclosure(
-        "Suposições",
-        h("ul", { class: "assumptions" }, ...response.assumptions.map((a) => h("li", { text: a }))),
-      ),
-    );
-  }
-  return h("article", { class: "result", attrs: { "aria-live": "polite" } }, ...parts);
+function listBlock(title: string, lines: string[], cls: string): TemplateResult | typeof nothing {
+  if (lines.length === 0) return nothing;
+  return html`<section class="result-block">
+    <h3 class="result-sub">${title}</h3>
+    <ul class=${cls}>
+      ${lines.map((line) => html`<li>${line}</li>`)}
+    </ul>
+  </section>`;
+}
+
+/**
+ * The answer first (a text, or a sentence and a list), then what was assumed, what limits cut and
+ * the rows.
+ */
+const CHART_NAMES: Record<string, string> = {
+  bar: "barras",
+  line: "linha",
+  pie: "pizza",
+  scatter: "dispersão",
+};
+
+/**
+ * "Gráfico" and "Dados" as tabs (the APG tabs pattern: arrows, Home and End move between them).
+ * The chart element draws the rows; the table is the same rows as text.
+ */
+function chartAndData(
+  question: string,
+  chart: ResolvedChart,
+  data: AnswerData,
+  games: GameRef[] | null,
+): TemplateResult {
+  // The question titles the image (CzChart.exportPng draws it as text on a canvas).
+  const onDownload = (event: Event) => {
+    const panel = (event.currentTarget as Element).closest('[role="tabpanel"]');
+    void panel?.querySelector<CzChart>("cz-chart")?.exportPng(question);
+  };
+  const select = (root: Element, which: string, focus: boolean) => {
+    for (const tab of root.querySelectorAll<HTMLButtonElement>('[role="tab"]')) {
+      const on = tab.dataset.tab === which;
+      tab.setAttribute("aria-selected", String(on));
+      tab.tabIndex = on ? 0 : -1;
+      if (on && focus) tab.focus();
+    }
+    for (const panel of root.querySelectorAll<HTMLElement>('[role="tabpanel"]')) {
+      panel.hidden = panel.dataset.tab !== which;
+    }
+  };
+  const onClick = (event: Event) => {
+    const tab = (event.target as Element).closest<HTMLElement>('[role="tab"]');
+    const root = (event.currentTarget as Element).closest(".result-tabs");
+    if (tab?.dataset.tab && root) select(root, tab.dataset.tab, false);
+  };
+  const onKey = (event: KeyboardEvent) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    const root = (event.currentTarget as Element).closest(".result-tabs");
+    const keys: Record<string, string> = {
+      ArrowLeft: "toggle",
+      ArrowRight: "toggle",
+      Home: "chart",
+      End: "data",
+    };
+    const action = keys[event.key];
+    if (!action || !root) return;
+    event.preventDefault();
+    const current = root.querySelector<HTMLElement>('[aria-selected="true"]')?.dataset.tab;
+    select(root, action === "toggle" ? (current === "chart" ? "data" : "chart") : action, true);
+  };
+  return html`<section class="result-block result-tabs">
+    <div class="tabs" role="tablist" aria-label="Ver como" @click=${onClick} @keydown=${onKey}>
+      <button
+        role="tab"
+        type="button"
+        id="tab-chart"
+        data-tab="chart"
+        aria-controls="panel-chart"
+        aria-selected="true"
+        tabindex="0"
+      >
+        Gráfico de ${CHART_NAMES[chart.type] ?? "dados"}
+      </button>
+      <button
+        role="tab"
+        type="button"
+        id="tab-data"
+        data-tab="data"
+        aria-controls="panel-data"
+        aria-selected="false"
+        tabindex="-1"
+      >
+        Dados (${data.rows.length})
+      </button>
+    </div>
+    <div role="tabpanel" id="panel-chart" data-tab="chart" aria-labelledby="tab-chart">
+      <div class="chart-actions">
+        <button class="btn-ghost" type="button" data-download @click=${onDownload}>
+          Baixar imagem
+        </button>
+      </div>
+      <cz-chart .chart=${chart}></cz-chart>
+    </div>
+    <div role="tabpanel" id="panel-data" data-tab="data" aria-labelledby="tab-data" hidden>
+      ${tableTemplate(data, games)}
+    </div>
+  </section>`;
+}
+
+/** The rows without the column of game ids: the replay buttons stand for it. */
+function withoutGameColumn(data: AnswerData | null, column: string | undefined): AnswerData | null {
+  if (data === null || column === undefined) return data;
+  const at = data.columns.indexOf(column);
+  if (at < 0) return data;
+  return {
+    columns: data.columns.filter((_, i) => i !== at),
+    rows: data.rows.map((row) => row.filter((_, i) => i !== at)),
+  };
+}
+
+/** @param saved the answer comes from this browser's history, not from the API just now */
+export function renderAnswer(question: string, response: AskResponse, saved = false): HTMLElement {
+  const games = response.games;
+  const data = withoutGameColumn(response.data, games?.column);
+  const hasRows = data !== null && data.columns.length > 0 && data.rows.length > 0;
+  const chart = hasRows ? resolveChart(response.chart, data) : null;
+  // One game (a play, or several rows of the same game): one button under the answer. Several
+  // games: a button on each row of the table.
+  const single = games !== null && new Set(games.rows.map((g) => g.id)).size === 1;
+  const rowGames = games !== null && !single ? games.rows : null;
+  const first = games?.rows[0];
+  return toElement(
+    html`<article class="result" aria-live="polite">
+      <div class="result-head">
+        <h2 class="result-label">Resposta</h2>
+      </div>
+      <p class="result-question">${question}</p>
+      ${
+        saved
+          ? html`<p class="result-saved">
+              Resposta guardada neste navegador. Pergunte de novo para atualizar.
+            </p>`
+          : nothing
+      }
+      <p class="result-answer">${response.answer}</p>
+      ${
+        single && first
+          ? html`<p class="replay-open">
+              ${replayButton(games.rows.length === 1 ? first : { ...first, t: null }, 0, false)}
+              <span class="replay-game">${first.label}</span>
+            </p>`
+          : nothing
+      }
+      ${response.items.length > 0 && chart === null ? itemsTemplate(response.items) : nothing}
+      ${listBlock("Suposições", response.assumptions, "assumptions")}
+      ${listBlock("Observações", response.notes, "result-notes")}
+      ${
+        chart && data
+          ? chartAndData(question, chart, data, rowGames)
+          : hasRows
+            ? html`<section class="result-block result-data">
+                <h3 class="result-sub">Dados (${data.rows.length})</h3>
+                ${tableTemplate(data, rowGames)}
+              </section>`
+            : nothing
+      }
+    </article>`,
+  );
 }
 
 const ERROR_TITLES: Record<string, string> = {
@@ -129,31 +291,66 @@ const ERROR_TITLES: Record<string, string> = {
 };
 
 export function renderError(error: AskError): HTMLElement {
-  return h(
-    "article",
-    { class: "result result-error", attrs: { role: "alert" } },
-    h("h2", { class: "result-question", text: ERROR_TITLES[error.code] ?? "Algo deu errado" }),
-    h("p", { class: "result-answer", text: error.message }),
-    error.retryAfterSeconds !== undefined
-      ? h("p", {
-          class: "mono-label result-wait",
-          text: `Tente de novo em ${formatWait(error.retryAfterSeconds)}`,
-        })
-      : null,
+  const waits = error.retryAfterSeconds !== undefined;
+  return toElement(
+    html`<article class="result result-state result-error ${waits ? "waits" : ""}" role="alert">
+      <h2 class="result-title">${ERROR_TITLES[error.code] ?? "Algo deu errado"}</h2>
+      <p class="result-answer">${error.message}</p>
+      ${
+        waits
+          ? html`<p class="result-wait">
+              Tente de novo em <span class="timer">${formatWait(error.retryAfterSeconds!)}</span>
+            </p>`
+          : nothing
+      }
+    </article>`,
   );
 }
 
 /** While the question runs, with the time so far. */
-export function renderLoading(question: string, phase: "waking" | "asking"): HTMLElement {
-  return h(
-    "article",
-    { class: "result result-loading", attrs: { "aria-busy": "true" } },
-    h("h2", { class: "result-question", text: question }),
-    h("div", { class: "loading-bar", attrs: { "aria-hidden": "true" } }, h("span")),
-    h("p", {
-      class: "mono-label muted",
-      text: phase === "waking" ? "Acordando o servidor (até 1 min)" : "Consultando",
-    }),
-    h("p", { class: "mono-label muted", attrs: { "data-elapsed": "" }, text: "0 s" }),
+const LOADING: Record<"waking" | "asking" | "replay", { title: string; hint: string }> = {
+  waking: {
+    title: "Acordando o servidor",
+    hint: "O servidor gratuito dorme quando ninguém usa (até 1 min).",
+  },
+  asking: { title: "Procurando a resposta", hint: "Costuma levar uns 10 s." },
+  replay: { title: "Carregando o jogo", hint: "Costuma levar uns segundos." },
+};
+
+/** While the question (or a replay) loads, with the time so far. */
+export function renderLoading(
+  question: string,
+  phase: "waking" | "asking" | "replay",
+): HTMLElement {
+  return toElement(
+    html`<article class="result result-state result-loading" aria-busy="true">
+      <div class="ring" aria-hidden="true"></div>
+      <h2 class="result-title">${LOADING[phase].title}</h2>
+      <p class="result-question">${question}</p>
+      <p class="timer" data-elapsed aria-hidden="true">0 s</p>
+      <p class="result-hint">${LOADING[phase].hint}</p>
+    </article>`,
+  );
+}
+
+/** "Voltar à resposta": the way back from a replay, or from a replay that did not load. */
+export function renderBack(): HTMLElement {
+  return toElement(
+    html`<button class="btn-ghost replay-back" type="button" data-back>Voltar à resposta</button>`,
+  );
+}
+
+/** The questions this browser asked, as cards like the examples (their text is the visitor's). */
+export function renderHistory(list: HTMLElement, saved: SavedAnswer[], disabled: boolean): void {
+  render(
+    html`${saved.map(
+      (s, i) =>
+        html`<li>
+          <button class="example" type="button" data-history=${i} ?disabled=${disabled}>
+            <span class="example-text">${s.question}</span>
+          </button>
+        </li>`,
+    )}`,
+    list,
   );
 }

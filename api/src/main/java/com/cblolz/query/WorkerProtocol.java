@@ -123,7 +123,20 @@ final class WorkerProtocol {
       String detail,
       String classData) {}
 
-  record Request(long id, String sql) {}
+  /**
+   * Generated SQL ({@code sql}), or one of the app's own queries by name ({@code fixed}) with its
+   * argument: the worker looks the SQL up, so no text of the request becomes SQL.
+   */
+  record Request(long id, String sql, String fixed, String argument) {
+
+    Request(long id, String sql) {
+      this(id, sql, null, null);
+    }
+
+    static Request fixed(long id, FixedQuery query, String argument) {
+      return new Request(id, null, query.name(), argument);
+    }
+  }
 
   /** Exactly one of {@code result} and {@code error}. */
   record Response(long id, QueryResult result, Failure error, long peakRssKb) {}

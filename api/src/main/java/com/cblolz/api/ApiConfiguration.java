@@ -1,6 +1,8 @@
 package com.cblolz.api;
 
 import com.cblolz.analyst.DailyBudget;
+import com.cblolz.query.SqlExecutor;
+import com.cblolz.replay.ReplayService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
@@ -47,6 +49,25 @@ class ApiConfiguration {
     registration.addUrlPatterns("/api/status", "/actuator/health", "/actuator/health/*");
     registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 1);
     return registration;
+  }
+
+  /** The replay has no LLM cost, but each new game costs the worker six queries. */
+  @Bean
+  FilterRegistrationBean<ProbeRateLimitFilter> replayRateLimitFilter(
+      ApiProperties properties, ObjectMapper json) {
+    FilterRegistrationBean<ProbeRateLimitFilter> registration =
+        new FilterRegistrationBean<>(
+            new ProbeRateLimitFilter(
+                properties, properties.replayPerMinute(), json, System::nanoTime));
+    registration.addUrlPatterns("/api/games/*");
+    registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 1);
+    return registration;
+  }
+
+  /** The last 12 replays asked stay in memory (~100 KB each). */
+  @Bean
+  ReplayService replayService(SqlExecutor executor, ObjectMapper json) {
+    return new ReplayService(executor, json, 12);
   }
 
   @Bean

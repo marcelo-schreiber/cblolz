@@ -546,6 +546,20 @@ final class Tables {
     private PlayerTeams() {}
   }
 
+  /** {@code media.game_vods}: YouTube links per game, outside the LLM's schema. */
+  static final class GameVods {
+    static final Column<String> GAME_ID = varchar("game_id");
+    static final Column<String> VOD_URL = varchar("vod_url", true);
+    static final Column<String> GAME_START_URL = varchar("game_start_url", true);
+    static final Column<String> DRAFT_URL = varchar("draft_url", true);
+    static final Column<String> POSTGAME_URL = varchar("postgame_url", true);
+
+    static final Table TABLE =
+        new Table("media", "game_vods", GAME_ID, VOD_URL, GAME_START_URL, DRAFT_URL, POSTGAME_URL);
+
+    private GameVods() {}
+  }
+
   /** Every table, in the order they are written. */
   static final List<Table> ALL =
       List.of(
@@ -565,5 +579,6 @@ final class Tables {
           SpellCasts.TABLE,
           TournamentResults.TABLE,
           Awards.TABLE,
-          PlayerTeams.TABLE);
+          PlayerTeams.TABLE,
+          GameVods.TABLE);
 }

@@ -74,13 +74,25 @@ final class WorkerProcess implements AutoCloseable {
     this.command = List.copyOf(command);
     this.hardTimeout = hardTimeout;
     // JSON escaping can make a cut text up to 6x longer; the schema rides on the ready line.
-    this.maxResponseLine = properties.maxResponseBytes() * 8 + (1 << 20);
+    this.maxResponseLine =
+        Math.max(properties.maxResponseBytes(), FixedQuery.MAX_BYTES) * 8 + (1 << 20);
   }
 
   /** Runs one query in the worker, starting one first if needed. */
   QueryResult query(String sql) {
-    Running worker = running();
     long id = ids.incrementAndGet();
+    return call(new Request(id, sql), sql);
+  }
+
+  /** Runs one of the app's own queries in the worker. */
+  QueryResult fixed(FixedQuery query, String argument) {
+    long id = ids.incrementAndGet();
+    return call(Request.fixed(id, query, argument), query.name());
+  }
+
+  private QueryResult call(Request request, String sql) {
+    Running worker = running();
+    long id = request.id();
     CompletableFuture<Response> response = new CompletableFuture<>();
     worker.pending.put(id, response);
     try {
@@ -88,7 +100,7 @@ final class WorkerProcess implements AutoCloseable {
         throw killedByOther();
       }
       try {
-        worker.send(WorkerProtocol.write(new Request(id, sql)));
+        worker.send(WorkerProtocol.write(request));
       } catch (IOException e) {
         // The worker is dying; the reader fails this query when its output ends.
         log.debug("Cannot write to query worker: {}", e.getMessage());

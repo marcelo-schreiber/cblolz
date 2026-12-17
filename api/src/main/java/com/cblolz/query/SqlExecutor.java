@@ -15,6 +15,15 @@ public interface SqlExecutor {
   QueryResult run(String sql);
 
   /**
+   * Runs one of the app's own queries with {@code argument} bound (never LLM text as SQL).
+   *
+   * @throws QueryFailedException as {@link #run}
+   */
+  default QueryResult runFixed(FixedQuery query, String argument) {
+    throw new UnsupportedOperationException("No fixed queries here");
+  }
+
+  /**
    * @throws QueryFailedException of kind UNAVAILABLE if the database cannot be opened
    */
   DatabaseSchema schema();

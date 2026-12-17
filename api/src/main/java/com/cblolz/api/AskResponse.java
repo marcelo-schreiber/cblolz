@@ -1,37 +1,45 @@
 package com.cblolz.api;
 
 import com.cblolz.analyst.Answer;
+import com.cblolz.analyst.Chart;
 import com.cblolz.analyst.QueryFeedback;
 import com.cblolz.query.QueryResult;
+import com.cblolz.replay.AnswerGames;
 import java.util.List;
 
 /**
  * Body of a successful {@code POST /api/ask}: a short text, or a sentence ({@code answer}) and a
  * list of {@code items}; the assumptions; and the rows. {@code data} is null when the data cannot
  * answer the question ({@code answer} then says what is missing). {@code notes} says, in
- * Portuguese, what a limit cut from the result. The SQL, cost and tokens stay on the server.
+ * Portuguese, what a limit cut from the result. {@code chart} names columns of the rows to draw;
+ * {@code games} says which game each row is about (from the rows, never from the LLM), so the site
+ * can open its replay. The SQL, cost and tokens stay on the server.
  */
 public record AskResponse(
     String answer,
     List<Answer.Item> items,
     List<String> assumptions,
     Data data,
-    List<String> notes) {
+    List<String> notes,
+    Chart chart,
+    AnswerGames games) {
 
   /** The rows of the query, with the column names. */
   public record Data(List<String> columns, List<List<Object>> rows) {}
 
-  static AskResponse of(Answer answer) {
+  static AskResponse of(Answer answer, AnswerGames games) {
     QueryResult result = answer.data();
     if (result == null) {
       return new AskResponse(
-          answer.answer(), answer.items(), answer.assumptions(), null, List.of());
+          answer.answer(), answer.items(), answer.assumptions(), null, List.of(), null, null);
     }
     return new AskResponse(
         answer.answer(),
         answer.items(),
         answer.assumptions(),
         new Data(result.columns().stream().map(QueryResult.Column::name).toList(), result.rows()),
-        result.truncations().stream().sorted().map(QueryFeedback::note).toList());
+        result.truncations().stream().sorted().map(QueryFeedback::note).toList(),
+        answer.chart(),
+        games);
   }
 }
