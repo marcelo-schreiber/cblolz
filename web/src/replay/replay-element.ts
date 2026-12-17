@@ -222,8 +222,13 @@ export class CzReplay extends LitElement {
         .map-cell {
           grid-area: map;
         }
+        /* Beside the map the kill list stretches to its row but never sizes it (contain: size):
+           new kills would otherwise grow the row and push the chart down. The newest are on
+           top; older ones scroll inside it. */
         .feed-col {
           grid-area: feed;
+          contain: size;
+          overflow-y: auto;
         }
         .roster.blue {
           grid-area: blue;
@@ -363,8 +368,13 @@ export class CzReplay extends LitElement {
         .map-cell {
           grid-area: map;
         }
+        /* Beside the map the kill list stretches to its row but never sizes it (contain: size):
+           new kills would otherwise grow the row and push the chart down. The newest are on
+           top; older ones scroll inside it. */
         .feed-col {
           grid-area: feed;
+          contain: size;
+          overflow-y: auto;
         }
         .timeline {
           grid-area: tl;
@@ -419,18 +429,21 @@ export class CzReplay extends LitElement {
         color: var(--color-void);
         background: var(--color-gold-2);
       }
+      /* The way to the real broadcast: filled in the action color, the one solid control. */
       .vod {
         font: 700 14px/1 var(--font-ui);
         letter-spacing: 0.08em;
         text-transform: uppercase;
-        color: var(--color-gold-1);
+        color: var(--color-void);
+        background: var(--color-hex);
         text-decoration: none;
-        border: 1px solid var(--color-edge);
-        padding: 9px 12px;
+        border: 1px solid var(--color-hex);
+        padding: 9px 16px;
         white-space: nowrap;
       }
       .vod:hover {
-        border-color: var(--color-gold-3);
+        background: var(--color-ink);
+        border-color: var(--color-ink);
       }
       .skip-ic {
         vertical-align: -2px;
@@ -617,9 +630,12 @@ export class CzReplay extends LitElement {
         margin-left: 4px;
         vertical-align: 2px;
       }
+      /* Only as tall as the portrait: a card whose items wrap to two lines grows, and the level
+         badge must stay on the portrait's corner, not at the bottom of the card. */
       .face {
         position: relative;
         grid-row: span 2;
+        align-self: start;
       }
       .face img {
         width: 48px;
@@ -821,10 +837,20 @@ export class CzReplay extends LitElement {
         border-color: var(--color-hex);
         color: var(--color-hex);
       }
+      /* Both labels share one cell, the hidden one invisible: the button is always as wide as
+         the longer one, so switching never moves the bar. */
       .play {
+        display: inline-grid;
         white-space: nowrap;
-        min-width: 7em;
         border-color: var(--color-hex);
+      }
+      .play-l {
+        grid-area: 1 / 1;
+        justify-self: center;
+      }
+      .play-l[hidden] {
+        display: inline;
+        visibility: hidden;
       }
       input[type="range"] {
         flex: 1;
@@ -856,12 +882,21 @@ export class CzReplay extends LitElement {
           font-size: 13px;
         }
       }
+      /* The event readout has its own slot on one line, empty or not, so naming an event never
+         pushes the chart down. */
       .tl-head {
-        display: flex;
-        flex-wrap: wrap;
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
         align-items: baseline;
-        justify-content: space-between;
         gap: 2px 16px;
+      }
+      @media (max-width: 760px) {
+        .tl-head {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .ev-readout {
+          text-align: start;
+        }
       }
       .tl-t {
         margin: 0 0 2px;
@@ -887,6 +922,10 @@ export class CzReplay extends LitElement {
       .ev-readout {
         margin: 2px 0;
         min-height: 1.4em;
+        text-align: end;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
         font: 600 14px/1.4 var(--font-ui);
         color: var(--color-gold-1);
       }
@@ -1206,8 +1245,11 @@ export class CzReplay extends LitElement {
         </p>
         <div class="bar">
           <button class="play" @click=${this.toggle}>
-            <span aria-hidden="true">${this.playing ? "❚❚" : "▶"}</span>
-            ${this.playing ? "Pausar" : "Assistir"}
+            <span class="play-l" ?hidden=${this.playing}
+              ><span aria-hidden="true">▶</span> Assistir</span
+            ><span class="play-l" ?hidden=${!this.playing}
+              ><span aria-hidden="true">❚❚</span> Pausar</span
+            >
           </button>
           <button class="step" @click=${() => this.jump(-1)} aria-label="Evento anterior">
             ${skipIcon(-1)}<span class="word"> Evento</span>
@@ -1241,13 +1283,18 @@ export class CzReplay extends LitElement {
                   target="_blank"
                   rel="noopener"
                   title="Abre a transmissão neste momento; pausas no jogo podem deslocar alguns segundos"
-                  >YouTube<span class="word"> neste momento</span> <span aria-hidden="true">↗</span
-                  ><span class="sr"> (abre em nova aba)</span></a
+                  >YouTube <span aria-hidden="true">↗</span
+                  ><span class="sr"> neste momento (abre em nova aba)</span></a
                 >`
               : game.vod_url
-                ? html`<a class="vod" href=${game.vod_url} target="_blank" rel="noopener"
-                    >Assistir no YouTube <span aria-hidden="true">↗</span
-                    ><span class="sr"> (abre em nova aba)</span></a
+                ? html`<a
+                    class="vod"
+                    href=${game.vod_url}
+                    target="_blank"
+                    rel="noopener"
+                    title="Abre o vídeo do jogo"
+                    >YouTube <span aria-hidden="true">↗</span
+                    ><span class="sr"> (vídeo do jogo, abre em nova aba)</span></a
                   >`
                 : nothing
           }

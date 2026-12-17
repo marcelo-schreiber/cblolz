@@ -94,8 +94,9 @@ RUN mkdir /out \
 # --- The image ------------------------------------------------------------------------------------
 FROM ${JRE_IMAGE}
 # - tini as PID 1: reaps processes and passes signals on to the app.
-# - libc6, libc-bin and locales are named so that apt brings them to the archive's current fix when
-#   the pinned base image is older than a glibc security update (a no-op once it is not).
+# - libc6, libc-bin and locales (glibc), login and passwd (shadow-utils, CVE-2026-150246) are named
+#   so that apt brings them to the archive's current fix when the pinned base image is older than a
+#   security update (a no-op once it is not).
 # - No setuid or setgid program left in the image.
 # - java and tini execute-only (0711): Linux makes a process that runs a program it may not read
 #   non-dumpable, so no other process of its user (the worker, running native code after a DuckDB
@@ -104,7 +105,7 @@ FROM ${JRE_IMAGE}
 #   this for tini: hence the entrypoint, which keeps the keys out of every environment.)
 RUN set -eux \
  && apt-get update \
- && apt-get install -y --no-install-recommends tini libc6 libc-bin locales \
+ && apt-get install -y --no-install-recommends tini libc6 libc-bin locales login passwd \
  && rm -rf /var/lib/apt/lists/* \
  && groupadd --system --gid 10001 cblolz \
  && useradd --system --uid 10001 --gid cblolz --home-dir /nonexistent --no-create-home \

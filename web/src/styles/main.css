@@ -64,23 +64,6 @@ a {
   color: var(--color-gold-2);
   text-decoration: none;
 }
-/* A gold diamond with the letter upright: the diamond is a pseudo-element behind it. */
-.wordmark-mark {
-  position: relative;
-  display: inline-grid;
-  place-items: center;
-  width: calc(var(--space-6) - var(--space-1));
-  height: calc(var(--space-6) - var(--space-1));
-  color: var(--color-gold-1);
-  font-size: var(--text-md);
-}
-.wordmark-mark::before {
-  content: "";
-  position: absolute;
-  inset: var(--space-1);
-  border: var(--edge-width) solid var(--color-gold-3);
-  transform: rotate(45deg);
-}
 .status-badge {
   display: inline-flex;
   align-items: center;
