@@ -99,6 +99,8 @@ class CzApp extends LitElement {
   private focusAnswer = false;
   /** Set when a question starts or fails: focus moves to the loading or error heading. */
   private focusView = false;
+  /** The prototype's demo menu ("Estados") shows only with ?demo, a ?state/?status link or Shift+D. */
+  private showDemo = ['demo', 'state', 'status'].some((k) => new URLSearchParams(location.search).has(k));
   /** The answer page the person was on, for "Sair da fila". */
   private lastAnswer: string | null = null;
   /** "Escreva uma pergunta." under the box after an empty submit (never asks on its own). */
@@ -237,9 +239,7 @@ class CzApp extends LitElement {
       backdrop-filter: blur(6px);
     }
     .crumb {
-      font: 700 13px var(--ui);
-      letter-spacing: 0.16em;
-      text-transform: uppercase;
+      font: 600 15px var(--ui);
       color: var(--gold-2);
     }
     .status {
@@ -360,11 +360,11 @@ class CzApp extends LitElement {
     .label:focus-visible {
       outline: 2px solid var(--hex);
     }
+    /* Section titles: sentence case and a size step, not tracked caps (caps stay on buttons,
+       the score bar and status tags, as in the game client). */
     .label {
       margin: 0 0 12px;
-      font: 700 13px var(--ui);
-      letter-spacing: 0.18em;
-      text-transform: uppercase;
+      font: 700 17px var(--ui);
       color: var(--gold-2);
       display: flex;
       align-items: center;
@@ -528,9 +528,7 @@ class CzApp extends LitElement {
     }
     .mini-t {
       margin: 0 0 4px;
-      font: 700 13px var(--ui);
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
+      font: 700 15px var(--ui);
       color: var(--gold-2);
     }
     .notes.plain li::before {
@@ -625,9 +623,7 @@ class CzApp extends LitElement {
       font: 700 17px/1.2 var(--ui);
     }
     .mission small {
-      font: 700 13px var(--ui);
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
+      font: 600 14px var(--ui);
       color: var(--gold-3);
     }
     details {
@@ -636,6 +632,7 @@ class CzApp extends LitElement {
     }
     summary {
       cursor: pointer;
+      padding: 6px 0;
       font: 700 17px var(--ui);
       color: var(--gold-1);
     }
@@ -800,9 +797,7 @@ class CzApp extends LitElement {
       margin: 18px 0 14px;
     }
     .tabs button {
-      font: 700 14px var(--ui);
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
+      font: 700 16px var(--ui);
       color: var(--ink-2);
       background: none;
       border: 0;
@@ -1066,7 +1061,10 @@ class CzApp extends LitElement {
       const r = this.renderRoot.querySelector<CzReplay>('cz-replay');
       if (r?.key(e)) e.preventDefault();
     }
-    if (e.shiftKey && e.key === 'D') this.menu = !this.menu;
+    if (e.shiftKey && e.key === 'D') {
+      this.showDemo = true;
+      this.menu = !this.menu;
+    }
   }
 
   private errorView(err: ApiError): View {
@@ -1194,6 +1192,15 @@ class CzApp extends LitElement {
     this.renderRoot.querySelector<HTMLElement>('#main')?.focus();
   }
 
+  /** Tabs live in the URL too, so a shared link opens the same view. */
+  private setTab(tab: Tab): void {
+    this.tab = tab;
+    const u = new URL(location.href);
+    if (tab === 'data') u.searchParams.set('tab', 'data');
+    else u.searchParams.delete('tab');
+    history.replaceState(null, '', u);
+  }
+
   private toggleMenu = () => {
     this.menu = !this.menu;
     if (this.menu) void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>('.menu button')?.focus());
@@ -1204,7 +1211,7 @@ class CzApp extends LitElement {
     if (e.altKey || e.ctrlKey || e.metaKey) return; // browser shortcuts (Alt+← is Back)
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key) || !hasChart) return;
     e.preventDefault();
-    this.tab = e.key === 'Home' ? 'chart' : e.key === 'End' ? 'data' : this.tab === 'chart' ? 'data' : 'chart';
+    this.setTab(e.key === 'Home' ? 'chart' : e.key === 'End' ? 'data' : this.tab === 'chart' ? 'data' : 'chart');
     void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>(`#tab-${this.tab}`)?.focus());
   };
 
@@ -1253,7 +1260,7 @@ class CzApp extends LitElement {
         <h1 id="view-title" tabindex="-1">cblolz</h1>
         <p class="sub">Pergunte sobre o CBLOL de 2022 a 2026: splits, playoffs e promoções.</p>
         ${this.askForm()}
-        <h2 class="label ex-t" id="ex-t">Exemplos <span class="hint">· toque para preencher</span></h2>
+        <h2 class="label ex-t" id="ex-t">Exemplos <span class="hint">(toque para preencher)</span></h2>
         <ul class="missions" aria-labelledby="ex-t">
           ${examples.map((ex) => {
             const fx = answerById(ex.id)!;
@@ -1272,7 +1279,7 @@ class CzApp extends LitElement {
         <h2 class="label">Assistir</h2>
         <a class="spectate" href="?view=replay" @click=${(e: Event) => this.go('?view=replay', e)}>
           <b>${game.blue_team} × ${game.red_team}</b>
-          <span>Final do Split 2 de 2026, jogo 5 · modo espectador</span>
+          <span>Final do Split 2 de 2026, jogo 5</span>
         </a>
       </section>
       <section class="frame" aria-labelledby="faq-t">
@@ -1328,10 +1335,10 @@ class CzApp extends LitElement {
         <!-- Tabs only when there is a chart; otherwise the data comes straight under a heading. -->
         ${rc
           ? html`<div class="tabs" role="tablist" aria-label="Ver como" @keydown=${(e: KeyboardEvent) => this.onTabKey(e, true)}>
-              <button role="tab" id="tab-chart" aria-controls="panel" aria-selected=${String(tab === 'chart')} tabindex=${tab === 'chart' ? 0 : -1} @click=${() => (this.tab = 'chart')}>Gráfico · ${TYPE[rc.type]}</button>
-              <button role="tab" id="tab-data" aria-controls="panel" aria-selected=${String(tab === 'data')} tabindex=${tab === 'data' ? 0 : -1} @click=${() => (this.tab = 'data')}>Dados · ${r.data.rows.length}</button>
+              <button role="tab" id="tab-chart" aria-controls="panel" aria-selected=${String(tab === 'chart')} tabindex=${tab === 'chart' ? 0 : -1} @click=${() => this.setTab('chart')}>Gráfico de ${TYPE[rc.type]!.toLowerCase()}</button>
+              <button role="tab" id="tab-data" aria-controls="panel" aria-selected=${String(tab === 'data')} tabindex=${tab === 'data' ? 0 : -1} @click=${() => this.setTab('data')}>Dados (${r.data.rows.length})</button>
             </div>`
-          : html`<h3 class="mini-t data-t" id="tab-data">Dados · ${r.data.rows.length}</h3>`}
+          : html`<h3 class="mini-t data-t" id="tab-data">Dados (${r.data.rows.length})</h3>`}
         <div role=${rc ? 'tabpanel' : 'region'} id="panel" aria-labelledby=${tab === 'chart' && rc ? 'tab-chart' : 'tab-data'}>
           ${tab === 'chart' && rc
             ? html`<cz-chart .chart=${rc}></cz-chart>`
@@ -1431,7 +1438,7 @@ class CzApp extends LitElement {
   override render() {
     const v = this.view;
     const cur = v.kind === 'replay' ? 'replay' : v.kind === 'home' ? 'home' : 'answer';
-    const crumb = v.kind === 'replay' ? `Espectador · ${game.tournament} · final, jogo 5` : v.kind === 'answer' || v.kind === 'none' ? 'Respostas' : v.kind === 'loading' ? 'Na fila' : v.kind === 'error' ? 'Aviso' : 'Início';
+    const crumb = v.kind === 'replay' ? `Replay: ${game.tournament}, final, jogo 5` : v.kind === 'answer' || v.kind === 'none' ? 'Respostas' : v.kind === 'loading' ? 'Na fila' : v.kind === 'error' ? 'Aviso' : 'Início';
     return html`
       <nav class="rail" aria-label="Principal">
         <a class="logo" href="?" @click=${(e: Event) => this.go('?', e)} aria-label="cblolz, início"><span>c</span></a>
@@ -1447,7 +1454,9 @@ class CzApp extends LitElement {
             </button>`
           : nothing}
         <span class="status" data-s=${this.status} role="status"><span class="dot" aria-hidden="true"></span>${statusLabel[this.status]}</span>
-        <button class="menu-btn" aria-expanded=${String(this.menu)} aria-controls="menu" @click=${this.toggleMenu}>Estados</button>
+        ${this.showDemo
+          ? html`<button class="menu-btn" aria-expanded=${String(this.menu)} aria-controls="menu" @click=${this.toggleMenu}>Estados</button>`
+          : nothing}
         ${this.menu
           ? html`<div class="menu" id="menu" role="group" aria-label="Mostrar estados (demonstração)">
               <p>Pergunta</p>

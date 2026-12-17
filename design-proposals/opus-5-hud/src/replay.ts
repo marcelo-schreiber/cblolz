@@ -348,9 +348,7 @@ export class CzReplay extends LitElement {
       .game-line {
         display: none;
         margin: 0;
-        font: 700 13px/1.2 var(--ui);
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
+        font: 700 15px/1.2 var(--ui);
         color: var(--gold-2);
       }
       @media (max-width: 760px) {
@@ -454,7 +452,7 @@ export class CzReplay extends LitElement {
         place-items: center;
         width: 16px;
         height: 16px;
-        font: 700 12px/1 var(--ui);
+        font: 700 13px/1 var(--ui);
         color: var(--void);
       }
       ${unsafeCSS(Object.entries(DRAGON).map(([k, c]) => `.d-${k}{background:${c}}`).join(''))}
@@ -648,11 +646,9 @@ export class CzReplay extends LitElement {
         overflow: hidden;
       }
       .feed-title {
-        font: 700 13px/1.2 var(--ui);
-        letter-spacing: 0.16em;
-        text-transform: uppercase;
+        font: 700 16px/1.2 var(--ui);
         color: var(--gold-2);
-        margin: 0 0 4px;
+        margin: 0 0 6px;
       }
       .feed .none {
         color: var(--ink-3);
@@ -689,7 +685,7 @@ export class CzReplay extends LitElement {
         box-shadow: none;
       }
       .feed .tag {
-        font-size: 12px;
+        font-size: 13px;
         font-weight: 700;
         padding: 1px 4px;
         color: var(--void);
@@ -796,9 +792,7 @@ export class CzReplay extends LitElement {
       }
       .tl-t {
         margin: 0 0 2px;
-        font: 700 13px/1.3 var(--ui);
-        letter-spacing: 0.12em;
-        text-transform: uppercase;
+        font: 700 16px/1.3 var(--ui);
         color: var(--gold-2);
       }
       .tl-hint {
@@ -858,10 +852,8 @@ export class CzReplay extends LitElement {
       }
       details.events summary {
         cursor: pointer;
-        font: 700 13px var(--ui);
+        font: 700 15px var(--ui);
         color: var(--gold-2);
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
         padding: 4px 0;
       }
       .ev-list {
@@ -1082,7 +1074,7 @@ export class CzReplay extends LitElement {
       </div>
       <section class="timeline" aria-labelledby="tl-t">
         <div class="tl-head">
-          <h2 class="tl-t" id="tl-t">Vantagem de ouro <span class="tl-hint">· acima ${game.blue_team}, abaixo ${game.red_team}</span></h2>
+          <h2 class="tl-t" id="tl-t">Vantagem de ouro <span class="tl-hint">(acima ${game.blue_team}, abaixo ${game.red_team})</span></h2>
           <p class="ev-readout">${nowEvent ? `${clock(nowEvent.t)} · ${describe(nowEvent)}` : ''}</p>
         </div>
         <div
