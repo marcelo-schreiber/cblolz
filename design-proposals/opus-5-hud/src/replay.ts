@@ -117,7 +117,10 @@ export class CzReplay extends LitElement {
   /** Three-column layout (>= 1280 px): the DOM order follows it, so focus follows the screen. */
   declare wide: boolean;
   private readonly wideQuery = window.matchMedia('(min-width: 1280px)');
-  private onWide = () => (this.wide = this.wideQuery.matches);
+  private onWide = () => {
+    this.wide = this.wideQuery.matches;
+    void this.updateComplete.then(this.fitMap);
+  };
   declare t: number;
   declare playing: boolean;
   declare speed: number;
@@ -141,14 +144,21 @@ export class CzReplay extends LitElement {
       }
       @media (min-width: 1280px) {
         :host {
-          grid-template-columns: 250px minmax(0, 1fr) 250px 250px;
+          /* The map column is exactly the map (--map-size, set by fitMap); leftover width is spread
+             evenly between the four columns, so the gaps match on both sides. */
+          grid-template-columns: 250px var(--map-size, minmax(0, 1fr)) 250px 250px;
+          justify-content: space-between;
           grid-template-areas:
             'hud hud hud hud'
             'blue map feed red'
             'tr tr tr tr'
             'tl tl tl tl';
-          column-gap: 12px;
+          column-gap: 20px;
           row-gap: 12px;
+        }
+        :host .map {
+          width: var(--map-size, 100%);
+          max-width: none;
         }
         .hud-top {
           grid-area: hud;
@@ -179,14 +189,8 @@ export class CzReplay extends LitElement {
           height: calc(100dvh - 92px);
           row-gap: 10px;
         }
-        /* The map takes the largest square its cell allows. */
         :host .map-cell {
-          container-type: size;
           min-height: 0;
-        }
-        :host .map {
-          width: min(100cqw, 100cqh - 30px);
-          max-width: none;
         }
         /* Compact cards so all five players fit. */
         :host .roster {
@@ -284,6 +288,39 @@ export class CzReplay extends LitElement {
         }
         :host .map {
           width: max(200px, min(100%, 420px, 100dvh - 40px));
+        }
+      }
+      /* Tablets: map and kill feed side by side, the gold chart, then both rosters side by side. */
+      @media (min-width: 761px) and (max-width: 1279px) {
+        :host {
+          grid-template-columns: minmax(0, 1fr) 260px;
+          grid-template-areas:
+            'hud hud'
+            'map feed'
+            'tl tl'
+            'blue red';
+          column-gap: 16px;
+        }
+        .hud-top {
+          grid-area: hud;
+        }
+        .map-cell {
+          grid-area: map;
+        }
+        .feed-col {
+          grid-area: feed;
+        }
+        .timeline {
+          grid-area: tl;
+        }
+        .roster.blue {
+          grid-area: blue;
+        }
+        .roster.red {
+          grid-area: red;
+        }
+        :host .roster {
+          grid-template-columns: minmax(0, 1fr);
         }
       }
       .transport {
@@ -672,7 +709,7 @@ export class CzReplay extends LitElement {
         color: var(--ink-3);
         font-variant-numeric: tabular-nums;
       }
-      @media (max-width: 1279px) {
+      @media (max-width: 760px) {
         .feed li:nth-child(n + 5) {
           display: none;
         }
@@ -956,7 +993,7 @@ export class CzReplay extends LitElement {
     const kda = kdaAt(t);
     const at = new Map(playersAt(t).map((x) => [x.player.nickname, x]));
     const diff = goldDiffAt(t);
-    const feed = killsUntil(t).slice(-8).reverse();
+    const feed = killsUntil(t).slice(this.wide ? -12 : -8).reverse();
     const drakes = (l: string[]) =>
       html`<span class="drakes"
         >${l.map((d) => html`<span class="drk d-${d}" title=${dragonNames[d] ?? d}><span aria-hidden="true">${(dragonNames[d] ?? d).charAt(0)}</span></span>`)}<span class="sr"
@@ -1095,7 +1132,18 @@ export class CzReplay extends LitElement {
   /** Below 1280 px: the map's largest size that leaves it fully visible between the score bar
       and the fixed controls (the bars change height with text size and wrapping). */
   private fitMap = () => {
-    if (this.wide) return;
+    if (this.wide) {
+      // Largest square that fits the row's height and the width left by the three 250 px columns.
+      const cell = this.renderRoot.querySelector<HTMLElement>('.map-cell');
+      if (!cell) return;
+      const fixed = window.matchMedia('(min-height: 860px)').matches;
+      const byHeight = fixed ? cell.clientHeight - 30 : window.innerHeight * 0.62;
+      const byWidth = this.clientWidth - 3 * 250 - 3 * 28;
+      const size = Math.round(Math.max(260, Math.min(byHeight, byWidth, 680)));
+      this.style.setProperty('--map-size', `${size}px`);
+      return;
+    }
+    this.style.removeProperty('--map-size');
     const map = this.renderRoot.querySelector<HTMLElement>('.map');
     const tr = this.renderRoot.querySelector<HTMLElement>('.transport');
     if (!map || !tr) return;
@@ -1108,6 +1156,7 @@ export class CzReplay extends LitElement {
 
   protected override firstUpdated(): void {
     this.sizer = new ResizeObserver(this.fitMap);
+    this.sizer.observe(this);
     for (const sel of ['.hud-top', '.transport']) {
       const el = this.renderRoot.querySelector(sel);
       if (el) this.sizer.observe(el);

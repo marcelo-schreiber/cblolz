@@ -1,6 +1,6 @@
 // uPlot answer charts inside Lit (uPlot's CSS is adopted into the shadow root). uPlot has no pie,
 // so the donut is drawn by hand on a canvas; the map type goes to PixiRift.
-import { LitElement, css, html, svg, unsafeCSS, type PropertyValues } from 'lit';
+import { LitElement, css, html, nothing, svg, unsafeCSS, type PropertyValues } from 'lit';
 import uPlot from 'uplot';
 import uplotCss from 'uplot/dist/uPlot.min.css?inline';
 import { asNumber, asText, type ResolvedChart } from './core/chart';
@@ -35,7 +35,7 @@ const WHOLE = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 2000
 const TYPE_PT: Record<string, string> = { bar: 'barras', line: 'linha', scatter: 'dispersão', pie: 'rosca', map: 'mapa' };
 
 /** Below this width a bar chart is drawn as horizontal bars: vertical labels collide on phones. */
-const NARROW = 560;
+const NARROW = 720;
 const AXIS = { stroke: '#a09b8c', grid: { stroke: '#1e2328', width: 1 }, ticks: { stroke: '#3c3c41', width: 1 }, font: '14px Rajdhani, sans-serif' };
 
 export class CzChart extends LitElement {
@@ -76,7 +76,7 @@ export class CzChart extends LitElement {
       }
       .donut {
         display: grid;
-        grid-template-columns: minmax(180px, 280px) 1fr;
+        grid-template-columns: minmax(180px, 280px) minmax(0, 380px);
         gap: 24px;
         align-items: center;
       }
@@ -102,6 +102,8 @@ export class CzChart extends LitElement {
         gap: 10px;
         align-items: center;
         font-size: 16px;
+        padding: 4px 0;
+        border-bottom: 1px solid var(--line-2);
       }
       li b {
         font-variant-numeric: tabular-nums;
@@ -229,6 +231,16 @@ export class CzChart extends LitElement {
         white-space: nowrap;
       }
       /* The legend only names series: clicking it must not hide one (it could not be undone by keyboard). */
+      /* The shape glyph in the label is the legend mark, colored like its points; no swatch. */
+      .u-legend .u-marker {
+        display: none;
+      }
+      ${unsafeCSS(SERIES.map((c, i) => `.u-legend .u-series:nth-child(${i + 2}) .u-label{color:${c}}`).join(''))}
+      .axis-cap {
+        margin: 0 0 4px;
+        font: 600 14px var(--ui);
+        color: var(--ink-2);
+      }
       .u-legend .u-series {
         pointer-events: none;
       }
@@ -440,7 +452,8 @@ export class CzChart extends LitElement {
     }
     if (c.type === 'bar' && (c.y.length > 1 || c.series !== null)) return this.groupedBars(c);
     if (c.type === 'bar' && this.narrow) return this.hbars(c);
-    return html`<div class="box" tabindex="0" role="group" aria-roledescription="gráfico" aria-label="Gráfico de ${TYPE_PT[c.type]}: ${c.y.map((i) => columnLabel(c.columns[i]!)).join(', ')} por ${columnLabel(c.columns[c.x]!)}" aria-describedby="chart-help" @keydown=${this.onKey}></div>
+    const caption = c.type === 'line' && this.narrow && c.y.length === 1 ? html`<p class="axis-cap">${columnLabel(c.columns[c.y[0]!]!)}</p>` : nothing;
+    return html`${caption}<div class="box" tabindex="0" role="group" aria-roledescription="gráfico" aria-label="Gráfico de ${TYPE_PT[c.type]}: ${c.y.map((i) => columnLabel(c.columns[i]!)).join(', ')} por ${columnLabel(c.columns[c.x]!)}" aria-describedby="chart-help" @keydown=${this.onKey}></div>
       ${this.readoutLine()}`;
   }
 
@@ -510,7 +523,10 @@ export class CzChart extends LitElement {
       });
     }
     // Canvas text is drawn once: redraw when the web font is ready, or labels stay in the fallback.
-    void document.fonts.ready.then(() => this.plot?.redraw(false, true));
+    // fonts.ready doesn't promise the canvas faces: load the exact ones, then redraw the axes.
+    void Promise.all(['500 14px Rajdhani', '600 13px Rajdhani', '700 13px Rajdhani'].map((f) => document.fonts.load(f))).then(() =>
+      this.plot?.redraw(false, true),
+    );
     this.ro = new ResizeObserver(() => this.plot?.setSize({ width: Math.max(200, box.clientWidth), height: 340 }));
     this.ro.observe(box);
   }
@@ -589,7 +605,8 @@ export class CzChart extends LitElement {
         scales: { x: { time: false } },
         axes: [
           { ...AXIS, label: columnLabel(c.columns[c.x]!), labelFont: '600 13px Rajdhani, sans-serif', incrs: WHOLE, values: (_u, s) => s.map((v) => num(v)) },
-          { ...AXIS, label: c.y.length === 1 ? columnLabel(c.columns[c.y[0]!]!) : undefined, labelFont: '600 13px Rajdhani, sans-serif', values: (_u, s) => s.map((v) => compact(v)), size: 60 },
+          // On narrow screens the y title is a caption above the chart (a rotated title ate the plot).
+          { ...AXIS, label: c.y.length === 1 && !this.narrow ? columnLabel(c.columns[c.y[0]!]!) : undefined, labelFont: '600 13px Rajdhani, sans-serif', values: (_u, s) => s.map((v) => compact(v)), size: this.narrow ? 44 : 60 },
         ],
         series: [
           {},
