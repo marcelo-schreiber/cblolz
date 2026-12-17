@@ -13,6 +13,9 @@ export interface AskResponse {
   assumptions: string[];
   data: { columns: string[]; rows: Cell[][] };
   notes: string[];
+  /** Proposed with contract 16.1: the one game the result is about, and the moment in it (seconds),
+      so the answer can open the replay there. Absent when the rows span many games. */
+  game?: { id: string; label: string; t?: number };
 }
 
 export type ChartType = 'bar' | 'pie' | 'scatter' | 'line' | 'map';

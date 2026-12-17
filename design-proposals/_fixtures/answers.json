@@ -1118,7 +1118,41 @@
      ]
     ]
    },
-   "notes": []
+   "notes": [],
+   "game": {
+    "id": "LOLTMNT01_472375",
+    "label": "Final, jogo 5: FURIA × LØS"
+   }
+  }
+ },
+ {
+  "id": "moment",
+  "question": "Quem fez o primeiro abate do jogo 5 da final do CBLOL 2026 Split 2?",
+  "chartHint": null,
+  "response": {
+   "answer": "Tutsz, da FURIA, abateu Feisty aos 7:28; foi o primeiro abate do jogo 5 da final.",
+   "items": [],
+   "assumptions": [],
+   "data": {
+    "columns": [
+     "matador",
+     "vitima",
+     "segundos"
+    ],
+    "rows": [
+     [
+      "Tutsz",
+      "Feisty",
+      448
+     ]
+    ]
+   },
+   "notes": [],
+   "game": {
+    "id": "LOLTMNT01_472375",
+    "label": "Final, jogo 5: FURIA × LØS",
+    "t": 448
+   }
   }
  }
 ]

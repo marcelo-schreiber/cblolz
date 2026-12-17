@@ -521,6 +521,30 @@ class CzApp extends LitElement {
     .mini-t.data-t {
       margin: 22px 0 6px;
     }
+    .watch {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 16px;
+      margin-top: 18px;
+    }
+    .watch .cta {
+      margin-top: 0;
+    }
+    .watch-l {
+      color: var(--ink-2);
+      font: 600 15px var(--ui);
+    }
+    .back {
+      display: inline-block;
+      margin: 0 0 14px;
+      color: var(--hex);
+      font: 700 15px var(--ui);
+      text-decoration: none;
+    }
+    .back:hover {
+      text-decoration: underline;
+    }
     .notes-box {
       margin-top: 12px;
     }
@@ -987,7 +1011,12 @@ class CzApp extends LitElement {
     const p = params();
     if (p.has('respostas')) return { kind: 'none' };
     // The replay opens at the start unless the link names a minute.
-    if (p.get('view') === 'replay') return { kind: 'replay', m: Number(p.get('m') ?? 0) };
+    // The replay is opened from an answer: ?t= is the moment in seconds (it starts 5 s before it,
+    // so the play is seen), ?m= a minute; neither means the start.
+    if (p.get('view') === 'replay') {
+      const t = p.get('t');
+      return { kind: 'replay', m: t !== null ? Math.max(0, Number(t) - 5) / 60 : Number(p.get('m') ?? 0) };
+    }
     const fx = answerById(p.get('a'));
     if (fx) {
       this.lastAnswer = `?a=${fx.id}`;
@@ -1276,13 +1305,6 @@ class CzApp extends LitElement {
         </ul>
       </section>
       <div class="side">
-      <section class="frame">
-        <h2 class="label">Assistir</h2>
-        <a class="spectate" href="?view=replay" @click=${(e: Event) => this.go('?view=replay', e)}>
-          <b>${game.blue_team} × ${game.red_team}</b>
-          <span>Final do Split 2 de 2026, jogo 5</span>
-        </a>
-      </section>
       <section class="frame" aria-labelledby="faq-t">
         <h2 class="label" id="faq-t">Perguntas frequentes</h2>
         ${faq.map((f) => html`<details><summary>${f.q}</summary><p>${f.a}</p></details>`)}
@@ -1319,7 +1341,7 @@ class CzApp extends LitElement {
         </div>
         <p class="q"><span class="sr">Pergunta: </span>${fx.question}</p>
         <p class="a">${r.answer}</p>
-        ${fx.id === 'text' ? html`<a class="cta btn-hex" href="?view=replay" @click=${(e: Event) => this.go('?view=replay', e)}>Assistir ao jogo 5</a>` : nothing}
+        ${r.game ? this.watch(r.game) : nothing}
         ${tiles.length ? html`<ol class="items" aria-label="Destaques">${tiles.map((it) => html`<li><span>${it.label}</span><b>${it.value}</b></li>`)}</ol>` : nothing}
         ${r.assumptions.length
           ? html`<div class="notes-box">
@@ -1357,6 +1379,15 @@ class CzApp extends LitElement {
         ${this.askForm(true)}
       </section>
       ${history}
+    </div>`;
+  }
+
+  /** The answer is about one game: open its replay, at the moment when the answer names one. */
+  private watch(g: { id: string; label: string; t?: number }) {
+    const url = g.t !== undefined ? `?view=replay&t=${g.t}` : '?view=replay';
+    return html`<div class="watch">
+      <a class="cta btn-hex" href=${url} @click=${(e: Event) => this.go(url, e)}>${g.t !== undefined ? `Assistir ao lance (${clock(g.t)})` : 'Assistir ao jogo'}</a>
+      <span class="watch-l">${g.label}</span>
     </div>`;
   }
 
@@ -1438,14 +1469,14 @@ class CzApp extends LitElement {
 
   override render() {
     const v = this.view;
-    const cur = v.kind === 'replay' ? 'replay' : v.kind === 'home' ? 'home' : 'answer';
+    // The replay belongs to an answer, so "Respostas" stays current there.
+    const cur = v.kind === 'home' ? 'home' : 'answer';
     const crumb = v.kind === 'replay' ? `Replay: ${game.tournament}, final, jogo 5` : v.kind === 'answer' || v.kind === 'none' ? 'Respostas' : v.kind === 'loading' ? 'Na fila' : v.kind === 'error' ? 'Aviso' : 'Início';
     return html`
       <nav class="rail" aria-label="Principal">
         <a class="logo" href="?" @click=${(e: Event) => this.go('?', e)} aria-label="cblolz, início"><span>c</span></a>
         <a href="?" aria-current=${cur === 'home' ? 'page' : nothing} @click=${(e: Event) => this.go('?', e)}><span class="ic" aria-hidden="true">⌂</span>Início</a>
         <a href=${this.lastAnswer ?? '?respostas'} aria-current=${cur === 'answer' ? 'page' : nothing} @click=${(e: Event) => this.go(this.lastAnswer ?? '?respostas', e)}><span class="ic" aria-hidden="true">◈</span>Respostas</a>
-        <a href="?view=replay" aria-current=${cur === 'replay' ? 'page' : nothing} @click=${(e: Event) => this.go('?view=replay', e)}><span class="ic" aria-hidden="true">◉</span>Replay</a>
       </nav>
       <header class="top">
         <span class="crumb"><span class="long">${crumb}</span><span class="short" aria-hidden="true">${v.kind === 'replay' ? 'Replay' : crumb}</span></span>
@@ -1476,6 +1507,9 @@ class CzApp extends LitElement {
               ? this.noAnswers()
             : v.kind === 'replay'
               ? html`<h1 class="sr" id="view-title" tabindex="-1">Replay: ${game.blue_team} × ${game.red_team}, ${game.tournament}, final, jogo 5</h1>
+                  ${this.lastAnswer
+                    ? html`<a class="back" href=${this.lastAnswer} @click=${(e: Event) => this.go(this.lastAnswer!, e)}><span aria-hidden="true">←</span> Voltar à resposta</a>`
+                    : nothing}
                   <cz-replay .t=${v.m * 60}></cz-replay>`
               : v.kind === 'loading'
                 ? this.loading(v.q, v.asleep)

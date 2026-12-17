@@ -1147,6 +1147,8 @@ export class CzReplay extends LitElement {
   };
 
   protected override firstUpdated(): void {
+    // Opened at a moment (5 s before it): name the event that is about to happen.
+    this.nearEvent = markerEvents.find((e) => e.t >= this.t && e.t <= this.t + 6) ?? null;
     this.sizer = new ResizeObserver(this.fitMap);
     this.sizer.observe(this);
     for (const sel of ['.hud-top', '.transport']) {
