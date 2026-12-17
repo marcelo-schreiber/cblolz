@@ -172,7 +172,6 @@ function parseChart(value: unknown, data: AnswerData | null): AnswerChart | null
   return { type: c.type as AnswerChart["type"], x: c.x, y: c.y, series };
 }
 
-/** The body of a 200, checked field by field: anything else is a bad response. */
 /** A games.id: letters, digits and underscores (it goes into a URL path). */
 const GAME_ID = /^[A-Za-z0-9_]{1,64}$/;
 
@@ -202,6 +201,7 @@ function parseGames(value: unknown, data: AnswerData | null): AnswerGames | null
   return { column: g.column, rows };
 }
 
+/** The body of a 200, checked field by field: anything else is a bad response. */
 export function parseAskResponse(body: unknown): AskResponse | null {
   if (typeof body !== "object" || body === null) {
     return null;

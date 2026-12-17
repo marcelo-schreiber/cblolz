@@ -49,7 +49,8 @@ public final class GameCatalog {
         try {
           games = load(executor.runFixed(FixedQuery.GAME_LABELS, "all"));
           log.info("Game catalog: {} games", games.size());
-        } catch (QueryException e) {
+        } catch (QueryException | IllegalStateException e) {
+          // Without the catalog an answer just has no game buttons: it must never fail for it.
           log.warn("Cannot load the game catalog now: {}", e.getMessage());
           return Map.of();
         }
