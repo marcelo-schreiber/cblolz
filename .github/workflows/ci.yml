@@ -49,7 +49,7 @@ jobs:
         working-directory: api
     env:
       # Same raw snapshot as the Dockerfile (DATA_TAG there); bump both with a new Release.
-      DATA_TAG: data-cblol-v3
+      DATA_TAG: data-cblol-v4
     steps:
       - uses: actions/checkout@v7
 

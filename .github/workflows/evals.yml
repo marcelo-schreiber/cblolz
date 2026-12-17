@@ -59,7 +59,7 @@ concurrency:
 
 env:
   # The raw snapshot the database is built from (scripts/fetch-data.sh). Bump with a new Release.
-  DATA_TAG: data-cblol-v3
+  DATA_TAG: data-cblol-v4
 
 jobs:
   evals:

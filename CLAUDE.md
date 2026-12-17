@@ -59,7 +59,7 @@ Feedback (in `feedback/`): `pnpm dev` (local D1), `pnpm run verify`, `pnpm run d
 
 ## Data
 
-- **In the database** (Release `data-cblol-v3`, 1,269 games): CBLOL 2022–2024, LTA South 2025, CBLOL 2026 (Cup, Split 1, Split 2, playoffs) and the promotions for 2026 and 2027. There is no "CBLOL 2025": that was the LTA South, which includes Isurus and Leviatán (not Brazilian). `CBLOL/2027 Season/Cup` is not in yet.
+- **In the database** (Release `data-cblol-v4`, 1,269 games, with YouTube links in `media.game_vods`): CBLOL 2022–2024, LTA South 2025, CBLOL 2026 (Cup, Split 1, Split 2, playoffs) and the promotions for 2026 and 2027. There is no "CBLOL 2025": that was the LTA South, which includes Isurus and Leviatán (not Brazilian). `CBLOL/2027 Season/Cup` is not in yet.
 - Also: `tournament_results` (final placings and titles), `awards` (only 2023 S2, LTA South 2025 S2/S3 and 2026 have any), `player_teams` (every stint since ~2013, teams outside the data included), `players.retired`.
 - **Goal** (user decision): every CBLOL from 2016 on, LTA South 2025 and 2026 onwards, only games with Riot JSON + timeline. Promotion series are their own competition. Brazilians at Worlds/MSI later; other regions and Academy out. Also in scope: Leaguepedia tables that don't grow with games and a curated subset of dropped Riot fields. `Standings` and `TournamentRosters` were left out (user decision, 2026-12-16): wins and losses come from `games`, who played is in the games; revisit `Standings` for the bo2 years (14.5). No new code tied to 2025 or LTA South (configuration: `application-ingest.yml`, `transform.stages`).
 - The database ships in the image: measure size, image, transform memory and query time at `--cpus 0.1` before widening.
