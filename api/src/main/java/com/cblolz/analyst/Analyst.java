@@ -14,6 +14,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.LongSupplier;
+import java.util.function.UnaryOperator;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -50,13 +51,30 @@ public final class Analyst implements AutoCloseable {
   private final GuardedLlm llm;
   private volatile SqlPrompt prompt;
 
+  /** What the answer writer sees of the rows (game codes become their names). */
+  private final UnaryOperator<QueryResult> forWriter;
+
   public Analyst(
       LlmClient llm,
       SqlExecutor executor,
       LlmProperties properties,
       DailyBudget budget,
       ObjectMapper json) {
-    this(llm, executor, properties, budget, json, System::nanoTime, Sleeper.system());
+    this(llm, executor, properties, budget, json, UnaryOperator.identity());
+  }
+
+  /**
+   * @param forWriter rewrites the rows for the answer call only (the API's rows, the chart and the
+   *     games are read from the rows as they came)
+   */
+  public Analyst(
+      LlmClient llm,
+      SqlExecutor executor,
+      LlmProperties properties,
+      DailyBudget budget,
+      ObjectMapper json,
+      UnaryOperator<QueryResult> forWriter) {
+    this(llm, executor, properties, budget, json, System::nanoTime, Sleeper.system(), forWriter);
   }
 
   Analyst(
@@ -67,6 +85,19 @@ public final class Analyst implements AutoCloseable {
       ObjectMapper json,
       LongSupplier nanoTime,
       Sleeper sleeper) {
+    this(llm, executor, properties, budget, json, nanoTime, sleeper, UnaryOperator.identity());
+  }
+
+  Analyst(
+      LlmClient llm,
+      SqlExecutor executor,
+      LlmProperties properties,
+      DailyBudget budget,
+      ObjectMapper json,
+      LongSupplier nanoTime,
+      Sleeper sleeper,
+      UnaryOperator<QueryResult> forWriter) {
+    this.forWriter = forWriter;
     this.llm = new GuardedLlm(llm, properties, budget);
     this.executor = executor;
     this.properties = properties;
@@ -195,7 +226,8 @@ public final class Analyst implements AutoCloseable {
         }
         LlmReply written =
             llm.call(
-                AnswerPrompt.messages(question, plan, result, executor.maxRows(), json),
+                AnswerPrompt.messages(
+                    question, plan, forWriter.apply(result), executor.maxRows(), json),
                 Mode.ANSWER,
                 run);
         WrittenAnswer text =

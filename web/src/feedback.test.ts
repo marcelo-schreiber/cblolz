@@ -15,6 +15,7 @@ const RESPONSE: AskResponse = {
   data: { columns: ["Jogador", "First bloods"], rows: [["Tinowns", 9]] },
   notes: [],
   chart: null,
+  games: null,
 };
 
 describe("feedbackPayload", () => {

@@ -214,6 +214,9 @@ api:
   # limits: the site polls at most every 2 s while the server wakes (30 a minute per tab), so this
   # only stops a flood from one machine (BB-001).
   probe-per-minute: 120
+  # Replays per client per minute (/api/games/{id}/replay): no LLM, but a game not cached costs the
+  # worker six queries. Someone scrubbing through answers opens a few a minute.
+  replay-per-minute: 20
   cors:
     # Sites that may call the API from a browser, comma-separated (the front-end on Netlify; add
     # its own domain here when it has one). Exact origins only, never *.

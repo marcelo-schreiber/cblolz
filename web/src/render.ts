@@ -4,7 +4,8 @@
  * interpolated value (it sets text, never HTML), and nothing here uses unsafeHTML.
  */
 import { html, nothing, render, type TemplateResult } from "lit";
-import type { AnswerData, AnswerItem, AskError, AskResponse } from "./api";
+import type { AnswerData, AnswerItem, AskError, AskResponse, GameRef } from "./api";
+import { clock } from "./chart/chart-format";
 import "./chart/chart-element";
 import { resolveChart, type ResolvedChart } from "./chart/resolve";
 import { columnLabel, formatCell, formatWait, isNumericColumn } from "./format";
@@ -47,7 +48,30 @@ function toElement(template: TemplateResult): HTMLElement {
   return element;
 }
 
-function tableTemplate(data: AnswerData): TemplateResult {
+/** "Assistir ao jogo", or "Assistir ao lance (m:ss)" when the row is about a play. */
+function replayLabel(game: GameRef): string {
+  return game.t === null ? "Assistir ao jogo" : `Assistir ao lance (${clock(game.t)})`;
+}
+
+/** The button that opens the replay of row `index`'s game (app.ts listens for it). */
+function replayButton(game: GameRef, index: number, short: boolean): TemplateResult {
+  const text = short
+    ? game.t === null
+      ? "Assistir"
+      : `Lance ${clock(game.t)}`
+    : replayLabel(game);
+  return html`<button
+    class="btn-replay"
+    type="button"
+    data-replay=${index}
+    aria-label=${`${replayLabel(game)}: ${game.label}`}
+  >
+    ${text}
+  </button>`;
+}
+
+/** @param games when the rows are games: a last column with a replay button per row */
+function tableTemplate(data: AnswerData, games: GameRef[] | null = null): TemplateResult {
   const numeric = data.columns.map((_, i) => isNumericColumn(data.rows, i));
   const cls = (i: number) => (numeric[i] ? "num" : "");
   return html`<div class="table-wrap" tabindex="0" role="region" aria-label="Dados">
@@ -55,13 +79,15 @@ function tableTemplate(data: AnswerData): TemplateResult {
       <thead>
         <tr>
           ${data.columns.map((c, i) => html`<th class=${cls(i)} scope="col">${columnLabel(c)}</th>`)}
+          ${games ? html`<th scope="col">Replay</th>` : nothing}
         </tr>
       </thead>
       <tbody>
         ${data.rows.map(
-          (row) =>
+          (row, r) =>
             html`<tr>
               ${data.columns.map((_, i) => html`<td class=${cls(i)}>${formatCell(row[i])}</td>`)}
+              ${games?.[r] ? html`<td>${replayButton(games[r], r, true)}</td>` : nothing}
             </tr>`,
         )}
       </tbody>
@@ -112,7 +138,11 @@ const CHART_NAMES: Record<string, string> = {
  * "Gráfico" and "Dados" as tabs (the APG tabs pattern: arrows, Home and End move between them).
  * The chart element draws the rows; the table is the same rows as text.
  */
-function chartAndData(chart: ResolvedChart, data: AnswerData): TemplateResult {
+function chartAndData(
+  chart: ResolvedChart,
+  data: AnswerData,
+  games: GameRef[] | null,
+): TemplateResult {
   const select = (root: Element, which: string, focus: boolean) => {
     for (const tab of root.querySelectorAll<HTMLButtonElement>('[role="tab"]')) {
       const on = tab.dataset.tab === which;
@@ -173,15 +203,32 @@ function chartAndData(chart: ResolvedChart, data: AnswerData): TemplateResult {
       <cz-chart .chart=${chart}></cz-chart>
     </div>
     <div role="tabpanel" id="panel-data" data-tab="data" aria-labelledby="tab-data" hidden>
-      ${tableTemplate(data)}
+      ${tableTemplate(data, games)}
     </div>
   </section>`;
 }
 
+/** The rows without the column of game ids: the replay buttons stand for it. */
+function withoutGameColumn(data: AnswerData | null, column: string | undefined): AnswerData | null {
+  if (data === null || column === undefined) return data;
+  const at = data.columns.indexOf(column);
+  if (at < 0) return data;
+  return {
+    columns: data.columns.filter((_, i) => i !== at),
+    rows: data.rows.map((row) => row.filter((_, i) => i !== at)),
+  };
+}
+
 export function renderAnswer(question: string, response: AskResponse): HTMLElement {
-  const data = response.data;
+  const games = response.games;
+  const data = withoutGameColumn(response.data, games?.column);
   const hasRows = data !== null && data.columns.length > 0 && data.rows.length > 0;
   const chart = hasRows ? resolveChart(response.chart, data) : null;
+  // One game (a play, or several rows of the same game): one button under the answer. Several
+  // games: a button on each row of the table.
+  const single = games !== null && new Set(games.rows.map((g) => g.id)).size === 1;
+  const rowGames = games !== null && !single ? games.rows : null;
+  const first = games?.rows[0];
   return toElement(
     html`<article class="result" aria-live="polite">
       <div class="result-head">
@@ -190,16 +237,24 @@ export function renderAnswer(question: string, response: AskResponse): HTMLEleme
       </div>
       <p class="result-question">${question}</p>
       <p class="result-answer">${response.answer}</p>
+      ${
+        single && first
+          ? html`<p class="replay-open">
+              ${replayButton(games.rows.length === 1 ? first : { ...first, t: null }, 0, false)}
+              <span class="replay-game">${first.label}</span>
+            </p>`
+          : nothing
+      }
       ${response.items.length > 0 && chart === null ? itemsTemplate(response.items) : nothing}
       ${listBlock("Suposições", response.assumptions, "assumptions")}
       ${listBlock("Observações", response.notes, "result-notes")}
       ${
         chart && data
-          ? chartAndData(chart, data)
+          ? chartAndData(chart, data, rowGames)
           : hasRows
             ? html`<section class="result-block result-data">
                 <h3 class="result-sub">Dados (${data.rows.length})</h3>
-                ${tableTemplate(data)}
+                ${tableTemplate(data, rowGames)}
               </section>`
             : nothing
       }
@@ -237,18 +292,34 @@ export function renderError(error: AskError): HTMLElement {
 }
 
 /** While the question runs, with the time so far. */
-export function renderLoading(question: string, phase: "waking" | "asking"): HTMLElement {
+const LOADING: Record<"waking" | "asking" | "replay", { title: string; hint: string }> = {
+  waking: {
+    title: "Acordando o servidor",
+    hint: "O servidor gratuito dorme quando ninguém usa (até 1 min).",
+  },
+  asking: { title: "Procurando a resposta", hint: "Costuma levar uns 10 s." },
+  replay: { title: "Carregando o jogo", hint: "Costuma levar uns segundos." },
+};
+
+/** While the question (or a replay) loads, with the time so far. */
+export function renderLoading(
+  question: string,
+  phase: "waking" | "asking" | "replay",
+): HTMLElement {
   return toElement(
     html`<article class="result result-state result-loading" aria-busy="true">
       <div class="ring" aria-hidden="true"></div>
-      <h2 class="result-title">
-        ${phase === "waking" ? "Acordando o servidor" : "Procurando a resposta"}
-      </h2>
+      <h2 class="result-title">${LOADING[phase].title}</h2>
       <p class="result-question">${question}</p>
       <p class="timer" data-elapsed aria-hidden="true">0 s</p>
-      <p class="result-hint">
-        ${phase === "waking" ? "O servidor gratuito dorme quando ninguém usa (até 1 min)." : "Costuma levar uns 10 s."}
-      </p>
+      <p class="result-hint">${LOADING[phase].hint}</p>
     </article>`,
+  );
+}
+
+/** "Voltar à resposta": the way back from a replay, or from a replay that did not load. */
+export function renderBack(): HTMLElement {
+  return toElement(
+    html`<button class="btn-ghost replay-back" type="button" data-back>Voltar à resposta</button>`,
   );
 }

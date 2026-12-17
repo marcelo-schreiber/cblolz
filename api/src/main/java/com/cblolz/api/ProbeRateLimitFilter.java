@@ -39,11 +39,15 @@ final class ProbeRateLimitFilter extends OncePerRequestFilter {
   private long windowStart;
 
   ProbeRateLimitFilter(ApiProperties properties, ObjectMapper json) {
-    this(properties, json, System::nanoTime);
+    this(properties, properties.probePerMinute(), json, System::nanoTime);
   }
 
-  ProbeRateLimitFilter(ApiProperties properties, ObjectMapper json, LongSupplier nanoTime) {
-    this.perMinute = properties.probePerMinute();
+  /**
+   * @param perMinute requests per client per minute (the probes', or the replays')
+   */
+  ProbeRateLimitFilter(
+      ApiProperties properties, int perMinute, ObjectMapper json, LongSupplier nanoTime) {
+    this.perMinute = perMinute;
     this.maxTrackedIps = properties.maxTrackedIps();
     this.clientIp = properties.clientIp();
     this.json = json;

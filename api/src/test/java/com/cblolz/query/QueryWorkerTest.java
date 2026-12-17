@@ -68,6 +68,26 @@ class QueryWorkerTest {
     assertThat(responses).allSatisfy(r -> assertThat(r.peakRssKb()).isPositive());
   }
 
+  /** The app's own queries go by name with a bound argument; an unknown name is an error. */
+  @Test
+  void runsAFixedQueryByNameAndRefusesUnknownNames() throws IOException {
+    Run run =
+        run(
+            QueryTestSupport.limits(),
+            Request.fixed(1, FixedQuery.PLAYERS, "LOLTMNT01_191597"),
+            new Request(2, null, "DROP_EVERYTHING", "x"),
+            Request.fixed(3, FixedQuery.GAME, "x' OR '1'='1"));
+
+    List<Response> responses = new ArrayList<>();
+    for (String line : run.lines().subList(1, run.lines().size())) {
+      responses.add(WorkerProtocol.read(line, Response.class));
+    }
+    responses.sort(Comparator.comparingLong(Response::id));
+    assertThat(responses.get(0).result().rows()).hasSize(10);
+    assertThat(responses.get(1).error().kind()).isEqualTo(Kind.ERROR);
+    assertThat(responses.get(2).result().rows()).isEmpty();
+  }
+
   @Test
   void saysWhenTheDatabaseCannotBeOpened() throws IOException {
     Run run =

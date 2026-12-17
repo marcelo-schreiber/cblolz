@@ -17,6 +17,7 @@ function json(status: number, body: unknown, headers: Record<string, string> = {
  */
 function fakeApi(statuses: string[], answers: Reply[], statusDelayMs = 0) {
   const asked: string[] = [];
+  const replays: string[] = [];
   let statusCalls = 0;
   const fn = async (url: string | URL | Request, init?: RequestInit) => {
     const path = new URL(String(url), "http://site").pathname;
@@ -26,12 +27,16 @@ function fakeApi(statuses: string[], answers: Reply[], statusDelayMs = 0) {
       if (status === "offline") throw new TypeError("NetworkError");
       return json(200, { status });
     }
+    if (path.startsWith("/api/games/")) {
+      replays.push(path);
+      return json(404, { error: "NOT_FOUND", message: "Jogo não encontrado." });
+    }
     asked.push(JSON.parse(String(init?.body)).question);
     const next = answers.shift();
     if (!next) throw new Error("unexpected question");
     return next();
   };
-  return { fetch: fn as typeof fetch, asked, statusCalls: () => statusCalls };
+  return { fetch: fn as typeof fetch, asked, replays, statusCalls: () => statusCalls };
 }
 
 const ANSWER = {
@@ -252,6 +257,40 @@ describe("the page", () => {
     expect($<HTMLTextAreaElement>("#question").value).toBe("Quem ganhou?");
     expect($("#counter").textContent).toBe("12/500");
     expect(api.asked).toEqual([]);
+  });
+});
+
+describe("a replay from an answer", () => {
+  const GAME = "LOLTMNT01_472375";
+  const PLAY = {
+    answer: "Tutsz abriu o jogo aos 7:28.",
+    items: [],
+    assumptions: [],
+    data: { columns: ["Jogador", "Jogo", "Segundo do lance"], rows: [["Tutsz", GAME, 448]] },
+    notes: [],
+    games: {
+      column: "Jogo",
+      rows: [{ id: GAME, label: "FURIA x LØS · CBLOL 2026 Split 2 Playoffs", t: 448, vod: true }],
+    },
+  };
+
+  it("opens the game of the answer, and a game that does not load leads back to it", async () => {
+    const api = fakeApi(["ready"], [() => json(200, PLAY)]);
+    const app = launch(api);
+    await until(() => app.status() === "ready");
+    await app.submit("Primeiro abate da final?");
+
+    const open = $<HTMLButtonElement>("[data-replay]");
+    expect(open.textContent?.trim()).toBe("Assistir ao lance (7:28)");
+    open.click();
+    await until(() => document.querySelector("[data-back]") !== null);
+
+    expect(api.replays).toEqual([`/api/games/${GAME}/replay`]);
+    expect($(".result-error .result-title").textContent).toBe("Algo deu errado");
+    $<HTMLButtonElement>("[data-back]").click();
+
+    expect($(".result-answer").textContent).toBe("Tutsz abriu o jogo aos 7:28.");
+    expect(document.activeElement).toBe($("[data-replay]"));
   });
 });
 

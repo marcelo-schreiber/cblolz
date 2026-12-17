@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ask, fetchStatus, parseAskResponse, parseRetryAfter } from "./api";
+import { ask, fetchReplay, fetchStatus, parseAskResponse, parseRetryAfter } from "./api";
 
 function json(status: number, body: unknown, headers: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body), {
@@ -27,6 +27,7 @@ const OK = {
   data: { columns: ["player", "first_bloods"], rows: [["Disamis", 7]] },
   notes: [],
   chart: null,
+  games: null,
 };
 
 describe("ask", () => {
@@ -50,6 +51,7 @@ describe("ask", () => {
       data: null,
       notes: [],
       chart: null,
+      games: null,
     };
     const { fetch } = fakeFetch(json(200, body));
 
@@ -156,6 +158,7 @@ describe("parseAskResponse", () => {
       data: null,
       notes: [],
       chart: null,
+      games: null,
     });
   });
 
@@ -190,6 +193,53 @@ describe("parseAskResponse", () => {
   it("drops a chart when there are no rows", () => {
     const chart = { type: "bar", x: "Time", y: ["Títulos"], series: null };
     expect(parseAskResponse({ answer: "a", chart })?.chart).toBeNull();
+  });
+});
+
+describe("games in an answer", () => {
+  const data = { columns: ["Jogador", "Jogo"], rows: [["Tutsz", "LOLTMNT01_1"]] };
+  const game = { id: "LOLTMNT01_1", label: "FURIA x LØS", t: 448, vod: true };
+
+  it("keeps the game of each row", () => {
+    const parsed = parseAskResponse({ answer: "a", data, games: { column: "Jogo", rows: [game] } });
+    expect(parsed?.games).toEqual({ column: "Jogo", rows: [game] });
+  });
+
+  it.each([
+    { column: "Jogo", rows: [{ ...game, id: "../../etc" }] },
+    { column: "Jogo", rows: [{ ...game, t: -1 }] },
+    { column: "Jogo", rows: [{ ...game, label: 7 }] },
+    { column: "Jogo", rows: [game, game] },
+    { column: "Outra", rows: [game] },
+    { column: "Jogo", rows: "x" },
+  ])("drops games that do not fit the rows: %j", (games) => {
+    expect(parseAskResponse({ answer: "a", data, games })?.games).toBeNull();
+  });
+});
+
+describe("fetchReplay", () => {
+  it("gets the replay of a game", async () => {
+    const { fetch, calls } = fakeFetch(json(200, { game: {} }));
+
+    expect(await fetchReplay("LOLTMNT01_1", { baseUrl: "https://api.example", fetch })).toEqual({
+      ok: true,
+      body: { game: {} },
+    });
+    expect(calls[0]!.url).toBe("https://api.example/api/games/LOLTMNT01_1/replay");
+    expect(calls[0]!.init?.credentials).toBe("omit");
+  });
+
+  it("says why a replay did not come, and never puts a bad id in a URL", async () => {
+    const { fetch, calls } = fakeFetch(
+      json(404, { error: "NOT_FOUND", message: "Jogo não encontrado." }),
+    );
+
+    const missing = await fetchReplay("LOLTMNT01_1", { baseUrl: "", fetch });
+    const bad = await fetchReplay("../ask", { baseUrl: "", fetch });
+
+    expect(missing).toMatchObject({ ok: false, error: { code: "NOT_FOUND", status: 404 } });
+    expect(bad).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
+    expect(calls).toHaveLength(1);
   });
 });
 

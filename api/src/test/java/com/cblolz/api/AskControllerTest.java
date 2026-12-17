@@ -20,6 +20,8 @@ import com.cblolz.analyst.DailyBudget;
 import com.cblolz.analyst.QueryFeedback;
 import com.cblolz.api.ApiProperties.ClientIpSource;
 import com.cblolz.query.QueryResult;
+import com.cblolz.replay.GameCatalog;
+import com.cblolz.replay.GameCatalogTest;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -58,12 +60,15 @@ class AskControllerTest {
           256,
           2,
           Duration.ofMillis(200),
-          120);
+          120,
+          20);
   private final RateLimiter limiter = new RateLimiter(properties);
+  private final GameCatalog games = new GameCatalog(GameCatalogTest.executor());
   private final ApiMetrics metrics =
       new ApiMetrics(new DailyBudget(new BigDecimal("0.11"), Clock.systemUTC()), false);
   private final MockMvc mvc =
-      MockMvcBuilders.standaloneSetup(new AskController(analyst, limiter, properties, metrics))
+      MockMvcBuilders.standaloneSetup(
+              new AskController(analyst, limiter, properties, metrics, games))
           .setControllerAdvice(
               new ApiExceptionHandler(
                   Clock.fixed(Instant.parse("2026-12-09T23:00:00Z"), ZoneOffset.UTC)))
@@ -126,6 +131,35 @@ class AskControllerTest {
         .andExpect(jsonPath("$.notes[0]").value(QueryFeedback.note(QueryResult.Truncation.ROWS)))
         // Cost and tokens stay in the log.
         .andExpect(jsonPath("$.usage").doesNotExist());
+  }
+
+  /** Rows that name a game carry it, with its name from the data, so the site can replay it. */
+  @Test
+  void saysWhichGameEachRowIsAbout() throws Exception {
+    Answer base = answer(0);
+    Answer answer =
+        new Answer(
+            "Tutsz abriu o jogo aos 7:28.",
+            base.sql(),
+            List.of(),
+            new QueryResult(
+                List.of(
+                    new QueryResult.Column("jogo_id", "VARCHAR"),
+                    new QueryResult.Column("segundo_do_lance", "INTEGER")),
+                List.of(List.of(GameCatalogTest.GAME, 448)),
+                Set.of()),
+            base.usage());
+    when(analyst.ask(eq("Primeiro abate?"), any(BigDecimal.class))).thenReturn(answer);
+
+    ask("1.1.1.1", "{\"question\": \"Primeiro abate?\"}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.games.column").value("jogo_id"))
+        .andExpect(jsonPath("$.games.rows[0].id").value(GameCatalogTest.GAME))
+        .andExpect(jsonPath("$.games.rows[0].t").value(448))
+        .andExpect(jsonPath("$.games.rows[0].vod").value(true))
+        .andExpect(
+            jsonPath("$.games.rows[0].label")
+                .value("FURIA x LØS · CBLOL 2026 Split 2 Playoffs, final · jogo 5"));
   }
 
   /** What a question spent counts against its IP's daily share, failed questions included. */

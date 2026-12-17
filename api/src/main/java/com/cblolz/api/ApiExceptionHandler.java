@@ -115,6 +115,11 @@ class ApiExceptionHandler {
     return respond(HttpStatus.METHOD_NOT_ALLOWED, "METHOD_NOT_ALLOWED", "Use POST /api/ask.", null);
   }
 
+  @ExceptionHandler(ReplayController.GameNotFoundException.class)
+  ResponseEntity<ApiError> gameNotFound() {
+    return respond(HttpStatus.NOT_FOUND, "NOT_FOUND", "Jogo não encontrado.", null);
+  }
+
   @ExceptionHandler(NoResourceFoundException.class)
   ResponseEntity<ApiError> notFound(NoResourceFoundException e) {
     return respond(

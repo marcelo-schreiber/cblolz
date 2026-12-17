@@ -3,6 +3,8 @@ package com.cblolz.api;
 import com.cblolz.analyst.Analyst;
 import com.cblolz.analyst.AnalystException;
 import com.cblolz.analyst.Answer;
+import com.cblolz.replay.AnswerGames;
+import com.cblolz.replay.GameCatalog;
 import jakarta.servlet.http.HttpServletRequest;
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -35,10 +37,16 @@ class AskController {
   private final Semaphore slots;
 
   private final ApiMetrics metrics;
+  private final GameCatalog games;
 
   AskController(
-      Analyst analyst, RateLimiter limiter, ApiProperties properties, ApiMetrics metrics) {
+      Analyst analyst,
+      RateLimiter limiter,
+      ApiProperties properties,
+      ApiMetrics metrics,
+      GameCatalog games) {
     this.analyst = analyst;
+    this.games = games;
     this.metrics = metrics;
     this.limiter = limiter;
     this.properties = properties;
@@ -71,7 +79,7 @@ class AskController {
       Answer answer = analyst.ask(body == null ? null : body.question(), share);
       heavy = answer.usage().heavyQueries();
       cost = answer.usage().costUsd();
-      return AskResponse.of(answer);
+      return AskResponse.of(answer, AnswerGames.of(answer.data(), games));
     } catch (AnalystException e) {
       heavy = e.heavyQueries();
       cost = e.costUsd();

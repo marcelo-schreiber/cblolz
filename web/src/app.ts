@@ -2,11 +2,19 @@
  * The page's behaviour: the server's status (Render's free plan sleeps, and its worker can be
  * restarting), the question form, the waits the API asks for, and the result area.
  */
-import { ask, type AskError, type ServerStatus } from "./api";
+import {
+  ask,
+  fetchReplay,
+  type AskError,
+  type AskResponse,
+  type GameRef,
+  type ServerStatus,
+} from "./api";
 import { MAX_QUESTION_LENGTH } from "./config";
 import { renderFeedback, sendFeedback } from "./feedback";
 import { formatWait } from "./format";
-import { renderAnswer, renderError, renderLoading } from "./render";
+import { renderAnswer, renderBack, renderError, renderLoading } from "./render";
+import { parseReplay } from "./replay/parse";
 import { badgeFor, createServerMonitor, type ShownStatus } from "./server";
 
 export interface AppOptions {
@@ -150,7 +158,7 @@ export function start(root: ParentNode, options: AppOptions): App {
     }
   }
 
-  function showLoading(question: string, phase: "waking" | "asking"): () => void {
+  function showLoading(question: string, phase: "waking" | "asking" | "replay"): () => void {
     const view = renderLoading(question, phase);
     show(view, true);
     const startedAt = Date.now();
@@ -176,6 +184,48 @@ export function start(root: ParentNode, options: AppOptions): App {
     }
   }
 
+  /** The answer on screen, to open its games and to come back to from a replay. */
+  let current: { response: AskResponse; view: HTMLElement } | null = null;
+  /** Bumped by every new view: a replay that loads after the visitor moved on is dropped. */
+  let generation = 0;
+
+  async function openReplay(game: GameRef, index: number) {
+    const answer = current;
+    if (!answer) return;
+    const mine = ++generation;
+    const stopLoading = showLoading(game.label, "replay");
+    const [outcome, view] = await Promise.all([
+      fetchReplay(game.id, call),
+      import("./replay/view").catch(() => null),
+    ]);
+    stopLoading();
+    if (stopped || mine !== generation) return;
+    const replay = outcome.ok ? parseReplay(outcome.body) : null;
+    if (!outcome.ok || replay === null || view === null) {
+      const error = outcome.ok
+        ? { kind: "network" as const, code: "BAD_RESPONSE", message: "Não consegui abrir o jogo." }
+        : outcome.error;
+      const shown = renderError(error);
+      shown.append(renderBack());
+      show(shown);
+      return;
+    }
+    const element = view.renderReplay(replay, game);
+    show(element, true);
+    element.querySelector<HTMLElement>("[data-back]")?.focus({ preventScroll: true });
+    backTo = index;
+  }
+
+  /** Which replay button to give focus back to. */
+  let backTo = 0;
+
+  function backToAnswer() {
+    if (!current) return;
+    generation++;
+    show(current.view);
+    current.view.querySelector<HTMLElement>(`[data-replay="${backTo}"]`)?.focus();
+  }
+
   async function submit(raw: string) {
     const question = raw.trim();
     if (busy || Date.now() < cooldownUntil) return;
@@ -194,6 +244,8 @@ export function start(root: ParentNode, options: AppOptions): App {
       return;
     }
     busy = true;
+    generation++;
+    current = null;
     updateButton();
     rememberInUrl(question);
     try {
@@ -233,6 +285,7 @@ export function start(root: ParentNode, options: AppOptions): App {
             ),
           );
         }
+        current = { response: outcome.response, view };
         show(view);
       } else {
         showError(outcome.error);
@@ -266,10 +319,20 @@ export function start(root: ParentNode, options: AppOptions): App {
   });
   // "Nova pergunta" in an answer goes back to the box (the answer is rendered by render.ts).
   result.addEventListener("click", (event) => {
-    if ((event.target as Element | null)?.closest?.("[data-new-question]")) {
+    const target = event.target as Element | null;
+    if (target?.closest?.("[data-new-question]")) {
       input.focus();
       form.scrollIntoView?.({ behavior: "smooth", block: "center" });
+      return;
     }
+    const replay = target?.closest?.<HTMLElement>("[data-replay]");
+    const index = Number(replay?.dataset.replay);
+    const game = current?.response.games?.rows[index];
+    if (replay && game) {
+      void openReplay(game, index);
+      return;
+    }
+    if (target?.closest?.("[data-back]")) backToAnswer();
   });
   for (const example of examples) {
     example.addEventListener("click", () => {

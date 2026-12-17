@@ -2,6 +2,7 @@ package com.cblolz.analyst;
 
 import com.cblolz.AnswersQuestions;
 import com.cblolz.query.SqlExecutor;
+import com.cblolz.replay.GameCatalog;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Clock;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -34,7 +35,14 @@ class AnalystConfiguration {
       SqlExecutor executor,
       LlmProperties properties,
       DailyBudget budget,
-      ObjectMapper json) {
-    return new Analyst(llm, executor, properties, budget, json);
+      ObjectMapper json,
+      GameCatalog games) {
+    return new Analyst(llm, executor, properties, budget, json, games::withNames);
+  }
+
+  /** Every game's name, for answers about games (the writer, the API and the replay). */
+  @Bean
+  GameCatalog gameCatalog(SqlExecutor executor) {
+    return new GameCatalog(executor);
   }
 }

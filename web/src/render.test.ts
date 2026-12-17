@@ -13,6 +13,7 @@ function answer(overrides: Partial<AskResponse> = {}): AskResponse {
     data: { columns: ["player", "first_bloods"], rows: [["Disamis", 7]] },
     notes: [],
     chart: null,
+    games: null,
     ...overrides,
   };
 }
@@ -168,6 +169,66 @@ describe("renderAnswer", () => {
     expect(view.querySelector("img")).toBeNull();
     expect(view.querySelector("script")).toBeNull();
     expect(view.querySelector("th")?.textContent).toBe(HOSTILE);
+  });
+});
+
+describe("games in an answer", () => {
+  const GAME = "LOLTMNT01_472375";
+  const ref = (id: string, t: number | null) => ({ id, label: `Jogo ${id}`, t, vod: false });
+
+  it("one game: a button under the answer, and its id never shown", () => {
+    const view = renderAnswer(
+      "Primeiro abate?",
+      answer({
+        data: { columns: ["Jogador", "Jogo", "Segundo do lance"], rows: [["Tutsz", GAME, 448]] },
+        games: { column: "Jogo", rows: [ref(GAME, 448)] },
+      }),
+    );
+
+    const open = view.querySelector(".replay-open [data-replay]");
+    expect(open?.textContent?.trim()).toBe("Assistir ao lance (7:28)");
+    expect(open?.getAttribute("aria-label")).toBe(`Assistir ao lance (7:28): Jogo ${GAME}`);
+    expect(view.querySelector(".replay-game")?.textContent).toBe(`Jogo ${GAME}`);
+    expect([...view.querySelectorAll("th")].map((th) => th.textContent)).toEqual([
+      "Jogador",
+      "Segundo do lance",
+    ]);
+    expect([...view.querySelectorAll("td")].map((td) => td.textContent)).not.toContain(GAME);
+  });
+
+  it("several games: a button on each row", () => {
+    const view = renderAnswer(
+      "Jogos mais longos?",
+      answer({
+        data: {
+          columns: ["Jogo", "Minutos"],
+          rows: [
+            ["A_1", 47],
+            ["B_2", 45],
+          ],
+        },
+        games: { column: "Jogo", rows: [ref("A_1", null), ref("B_2", null)] },
+      }),
+    );
+
+    expect(view.querySelector(".replay-open")).toBeNull();
+    const rows = [...view.querySelectorAll("tbody [data-replay]")];
+    expect(rows.map((b) => b.getAttribute("data-replay"))).toEqual(["0", "1"]);
+    expect(rows[0]!.textContent?.trim()).toBe("Assistir");
+  });
+
+  it("keeps a hostile game name as text", () => {
+    const view = renderAnswer(
+      "x",
+      answer({
+        data: { columns: ["Jogo"], rows: [[GAME]] },
+        games: { column: "Jogo", rows: [{ id: GAME, label: HOSTILE, t: null, vod: false }] },
+      }),
+    );
+
+    expect(view.querySelector("img")).toBeNull();
+    expect(view.querySelector("script")).toBeNull();
+    expect(view.querySelector(".replay-game")?.textContent).toBe(HOSTILE);
   });
 });
 

@@ -1,5 +1,5 @@
 /**
- * The two calls the site makes, POST /api/ask and GET /api/status. They never throw: every way a
+ * The calls the site makes, POST /api/ask, GET /api/status and GET /api/games/{id}/replay. They never throw: every way a
  * call can end (an answer, an error of the API, a server that is asleep or unreachable, a timeout)
  * comes back as a value the page can show. Nothing the server sends is trusted as HTML.
  */
@@ -36,6 +36,22 @@ export interface AskResponse {
   notes: string[];
   /** Null when the answer has no chart (or an older API sent none). */
   chart: AnswerChart | null;
+  /** Which game each row is about, when the rows name games (the replay opens from them). */
+  games: AnswerGames | null;
+}
+
+/** A game an answer row is about: its name from the data and, for a play, its second. */
+export interface GameRef {
+  id: string;
+  label: string;
+  t: number | null;
+  vod: boolean;
+}
+
+/** `column` holds the game ids (not shown); `rows` has one entry per row of `data`. */
+export interface AnswerGames {
+  column: string;
+  rows: GameRef[];
 }
 
 export type ErrorKind =
@@ -157,6 +173,35 @@ function parseChart(value: unknown, data: AnswerData | null): AnswerChart | null
 }
 
 /** The body of a 200, checked field by field: anything else is a bad response. */
+/** A games.id: letters, digits and underscores (it goes into a URL path). */
+export const GAME_ID = /^[A-Za-z0-9_]{1,64}$/;
+
+function parseGames(value: unknown, data: AnswerData | null): AnswerGames | null {
+  if (typeof value !== "object" || value === null || data === null) return null;
+  const g = value as Record<string, unknown>;
+  if (typeof g.column !== "string" || !data.columns.includes(g.column) || !Array.isArray(g.rows)) {
+    return null;
+  }
+  if (g.rows.length !== data.rows.length) return null;
+  const rows: GameRef[] = [];
+  for (const row of g.rows as unknown[]) {
+    if (typeof row !== "object" || row === null) return null;
+    const r = row as Record<string, unknown>;
+    const t = r.t === null || r.t === undefined ? null : r.t;
+    if (
+      typeof r.id !== "string" ||
+      !GAME_ID.test(r.id) ||
+      typeof r.label !== "string" ||
+      r.label.length > 200 ||
+      (t !== null && (typeof t !== "number" || !Number.isInteger(t) || t < 0))
+    ) {
+      return null;
+    }
+    rows.push({ id: r.id, label: r.label, t: t as number | null, vod: r.vod === true });
+  }
+  return { column: g.column, rows };
+}
+
 export function parseAskResponse(body: unknown): AskResponse | null {
   if (typeof body !== "object" || body === null) {
     return null;
@@ -176,6 +221,7 @@ export function parseAskResponse(body: unknown): AskResponse | null {
     data,
     notes: isStringArray(b.notes) ? b.notes : [],
     chart: parseChart(b.chart, data),
+    games: parseGames(b.games, data),
   };
 }
 
@@ -286,6 +332,55 @@ export async function ask(question: string, options: CallOptions): Promise<AskOu
     error.retryAfterSeconds = retryAfter;
   }
   return failure(error);
+}
+
+export type ReplayOutcome = { ok: true; body: unknown } | { ok: false; error: AskError };
+
+/** The replay document of one game (checked by the replay module before anything draws it). */
+export async function fetchReplay(id: string, options: CallOptions): Promise<ReplayOutcome> {
+  if (!GAME_ID.test(id)) {
+    return {
+      ok: false,
+      error: { kind: "api", code: "NOT_FOUND", message: "Jogo não encontrado." },
+    };
+  }
+  const doFetch = options.fetch ?? fetch;
+  const timer = withTimeout(options.timeoutMs ?? STATUS_TIMEOUT_MS, options.signal);
+  let response: Response;
+  let body: unknown;
+  try {
+    response = await doFetch(`${options.baseUrl}/api/games/${id}/replay`, {
+      signal: timer.signal,
+      credentials: "omit",
+    });
+    body = await readJson(response);
+  } catch {
+    const code = timer.timedOut() ? "TIMEOUT" : "NETWORK";
+    return {
+      ok: false,
+      error: {
+        kind: timer.timedOut() ? "timeout" : "network",
+        code,
+        message: fallbackMessage(code),
+      },
+    };
+  } finally {
+    timer.clear();
+  }
+  if (response.ok && body !== undefined) return { ok: true, body };
+  const b = (typeof body === "object" && body !== null ? body : {}) as Record<string, unknown>;
+  const retryAfter = parseRetryAfter(response.headers.get("Retry-After"));
+  if (typeof b.error !== "string")
+    return { ok: false, error: notTheApi(response.status, retryAfter) };
+  const error: AskError = {
+    kind: "api",
+    code: b.error,
+    message:
+      typeof b.message === "string" && b.message !== "" ? b.message : fallbackMessage(b.error),
+    status: response.status,
+  };
+  if (retryAfter !== undefined) error.retryAfterSeconds = retryAfter;
+  return { ok: false, error };
 }
 
 export async function fetchStatus(options: CallOptions): Promise<ServerStatus> {

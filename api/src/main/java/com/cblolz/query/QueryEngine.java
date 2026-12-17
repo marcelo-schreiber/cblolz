@@ -75,6 +75,29 @@ public final class QueryEngine implements SqlExecutor {
     }
   }
 
+  /**
+   * Runs one of the {@link FixedQuery} statements with {@code argument} bound: no validation (the
+   * SQL is the app's own), the statement timeout, and the query's own row and size limits.
+   */
+  @Override
+  public QueryResult runFixed(FixedQuery query, String argument) {
+    try (Connection connection = connect();
+        PreparedStatement statement = connection.prepareStatement(query.sql())) {
+      statement.setString(1, argument);
+      statement.setQueryTimeout(timeoutSeconds());
+      ResultSetMetaData meta = statement.getMetaData();
+      List<Column> columns = new ArrayList<>();
+      for (int i = 1; i <= meta.getColumnCount(); i++) {
+        columns.add(new Column(meta.getColumnLabel(i), meta.getColumnTypeName(i)));
+      }
+      try (ResultSet rs = statement.executeQuery()) {
+        return read(rs, columns, query.maxRows(), FixedQuery.MAX_BYTES);
+      }
+    } catch (SQLException e) {
+      throw failure(e, query.name());
+    }
+  }
+
   @Override
   public int maxRows() {
     return limits.maxRows();
@@ -147,32 +170,42 @@ public final class QueryEngine implements SqlExecutor {
 
   private QueryResult execute(Connection connection, String sql, List<Column> columns)
       throws SQLException {
+    try (Statement statement = connection.createStatement()) {
+      statement.setQueryTimeout(timeoutSeconds());
+      try (ResultSet rs = statement.executeQuery(sql)) {
+        return read(rs, columns, limits.maxRows(), limits.maxResponseBytes());
+      }
+    }
+  }
+
+  private int timeoutSeconds() {
+    return (int) Math.max(1, Math.ceil(limits.timeout().toMillis() / 1000.0));
+  }
+
+  /** At most {@code maxRows} rows and {@code maxBytes} bytes; what was cut is in the result. */
+  private QueryResult read(ResultSet rs, List<Column> columns, int maxRows, int maxBytes)
+      throws SQLException {
     Set<Truncation> truncations = EnumSet.noneOf(Truncation.class);
     List<List<Object>> rows = new ArrayList<>();
     long bytes = 0;
-    try (Statement statement = connection.createStatement()) {
-      statement.setQueryTimeout((int) Math.max(1, Math.ceil(limits.timeout().toMillis() / 1000.0)));
-      try (ResultSet rs = statement.executeQuery(sql)) {
-        while (rs.next()) {
-          if (rows.size() == limits.maxRows()) {
-            truncations.add(Truncation.ROWS);
-            break;
-          }
-          List<Object> row = new ArrayList<>(columns.size());
-          long rowBytes = 0;
-          for (int i = 1; i <= columns.size(); i++) {
-            Object value = value(rs.getObject(i), truncations);
-            rowBytes += size(value);
-            row.add(value);
-          }
-          if (bytes + rowBytes > limits.maxResponseBytes()) {
-            truncations.add(Truncation.RESPONSE_SIZE);
-            break;
-          }
-          bytes += rowBytes;
-          rows.add(row);
-        }
+    while (rs.next()) {
+      if (rows.size() == maxRows) {
+        truncations.add(Truncation.ROWS);
+        break;
       }
+      List<Object> row = new ArrayList<>(columns.size());
+      long rowBytes = 0;
+      for (int i = 1; i <= columns.size(); i++) {
+        Object value = value(rs.getObject(i), truncations);
+        rowBytes += size(value);
+        row.add(value);
+      }
+      if (bytes + rowBytes > maxBytes) {
+        truncations.add(Truncation.RESPONSE_SIZE);
+        break;
+      }
+      bytes += rowBytes;
+      rows.add(row);
     }
     return new QueryResult(columns, rows, truncations);
   }

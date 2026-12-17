@@ -38,12 +38,13 @@ class ProbeRateLimitFilterTest {
         4096,
         2,
         Duration.ofSeconds(10),
-        probePerMinute);
+        probePerMinute,
+        20);
   }
 
   private ProbeRateLimitFilter filter(int probePerMinute, int maxTrackedIps) {
     return new ProbeRateLimitFilter(
-        properties(probePerMinute, maxTrackedIps), new ObjectMapper(), now::get);
+        properties(probePerMinute, maxTrackedIps), probePerMinute, new ObjectMapper(), now::get);
   }
 
   @Test

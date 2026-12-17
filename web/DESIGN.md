@@ -59,6 +59,14 @@ lives in `src/styles/tokens.css`; `src/styles/main.css` uses only tokens.
 - **Chart / data tabs** (`.tabs`): when the answer has a chart, "Gráfico de …" and "Dados (N)" are
   tabs (arrows, Home, End); the selected one is underlined in teal. The chart replaces the answer
   list (same rows); the table is always one tab away.
+- **Replay button** (`.btn-replay`): opens a game's replay. Outlined in teal, tracked capitals: under
+  the answer when it is about one game ("Assistir ao jogo", "Assistir ao lance (m:ss)", with the
+  game's name beside it), or a "Replay" column of the table when each row is a game.
+- **Replay** (`cz-replay`, PixiJS map + uPlot gold chart): the score bar, both rosters with
+  Data Dragon icons, the map, the controls (play, previous/next event, minute slider, speed, the
+  YouTube link) and the gold lead with objective markers. It takes the page's full width
+  (`--replay-max`) under the question; "Voltar à resposta" goes back, focus on the button that
+  opened it.
 - **Chart** (`cz-chart`, uPlot): flat teal bars and lines with a faint wash under a single line,
   every value printed on bars, scatter series told apart by shape as well as color, the pie as SVG
   with a legend that lists every value. Tooltips on hover and tap; never drag-to-zoom.

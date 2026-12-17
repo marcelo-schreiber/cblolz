@@ -26,10 +26,12 @@ production container), never against the live site.
 | Body sent to the provider | fixed list of parameters (configured model, messages, `max_tokens`, `temperature`, `seed`, `response_format`, `enable_thinking`); never tools or web search, which are billed separately. A test checks the body for each model |
 | Calls per question | up to 3 SQL attempts and 4 LLM calls, 20 s per call, 60 s per question, 15 s reserved for the answer |
 | Spending | global daily cap of US$ 0.11; each call reserves its worst case before it is made |
+| Chart and game of an answer | a chart names columns of the result, never values, and is dropped unless they exist and fit its type; which game a row is about is found in the rows (ids of real games), never in the model's text, and the game's name comes from the data |
 
 On the page, everything that comes from the API goes in as text (`textContent`), never as HTML, and
-the site is served with a CSP that only allows the site's own files, the API and the feedback
-Worker.
+the site is served with a CSP that only allows the site's own files, the API, the feedback Worker
+and Riot's Data Dragon (champion and item icons and the map of the replay). Video links are only
+https YouTube links, checked when the data is built and again in the browser.
 
 ## API limits
 
@@ -38,6 +40,7 @@ Worker.
 | Questions per IP | 5 per minute, 30 per hour, 1 at a time |
 | LLM spending per IP | US$ 0.01 per UTC day; a question starts only if what is left covers its worst case (~US$ 0.0066), and it can never spend more than what is left |
 | `/api/status` and `/actuator/health` per IP | 120 per minute, then `429` until the minute turns |
+| Replays (`/api/games/{id}/replay`) per IP | 20 per minute, then `429` until the minute turns; no LLM, the last 12 games stay in memory |
 | Wait after a query that ran out of memory or time | 1 min, doubling with each new one, up to 1 h |
 | Questions at the same time, across everyone | 2; the next one waits up to 10 s and gets `503 BUSY` with `Retry-After` |
 | SQL queries at the same time | 2 |
@@ -60,6 +63,11 @@ DuckDB never runs in the API process. It runs in a separate process, the worker,
 - opens the database read-only, without access to external files or extensions, and checks those
   settings right after opening (and fails if any did not take);
 - is killed and replaced when a query goes past the deadline (5 s + 2 s).
+
+The replay reads the database through a few queries written in the code, never by the LLM: the API
+sends only the query's name and the game id, which the worker binds as a parameter, so no text of
+a request becomes SQL. They run in the same worker, with the same limits. Only they can read the
+video links, which the LLM's SQL cannot see.
 
 The LLM key only exists in the memory of the API process, which is protected from being read by
 other processes of the same user.

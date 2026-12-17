@@ -73,6 +73,8 @@
   --corner: 14px;
   --hex-cut: 12px;
   --content-max: 1240px;
+  /* The replay needs three columns and a map: the page widens while it is open. */
+  --replay-max: 1640px;
   --side-width: 360px;
   --target-min: 44px;
   --card-min: 220px;

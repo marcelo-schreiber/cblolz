@@ -80,6 +80,8 @@ final class SqlPrompt {
       Contagens de jogadores ou campeões diferentes: count(DISTINCT ...) pelo id.
       - Colunas do resultado com nome curto em português entre aspas duplas, até 40 caracteres \
       (AS "Jogador"). Decimais com round(..., 2).
+      - Se cada linha é um jogo ou um lance, traga também g.id AS "Jogo" (o site abre o \
+      replay) e, num lance, o game_time_seconds AS "Segundo do lance".
       - Colunas que são listas (tipo []): list_contains(coluna, valor); para agrupar pelos \
       elementos, abra com unnest numa subconsulta.
       - Textos entre aspas simples só para filtrar (WHERE, JOIN, CASE), até 50 caracteres, \

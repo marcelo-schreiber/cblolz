@@ -145,6 +145,21 @@ a {
   }
 }
 
+/* While a replay is open it takes the whole width, under the question and the FAQ. */
+.page:has(.replay-view) {
+  max-width: var(--replay-max);
+}
+@media (min-width: 1100px) {
+  .page:has(.replay-view) {
+    grid-template-areas:
+      "hero faq"
+      "result result";
+  }
+  .page:has(.replay-view) .faq {
+    position: static;
+  }
+}
+
 /* ---------- frame: the HUD panel, gold corners ---------- */
 .frame {
   position: relative;
@@ -299,6 +314,42 @@ textarea:focus {
 .btn-ghost[aria-pressed="true"] {
   border-color: var(--color-hex);
   color: var(--color-gold-1);
+}
+
+/* Opens the replay of a game: outlined in the action color (the hex button stays the one
+   primary action of the page). */
+.btn-replay {
+  font: 700 var(--text-sm) var(--font-ui);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--color-hex);
+  background: none;
+  border: var(--line-width) solid var(--color-hex);
+  padding: var(--space-2) var(--space-4);
+  min-height: calc(var(--space-6) + var(--space-1));
+  cursor: pointer;
+}
+.btn-replay:hover {
+  background: var(--color-hex-wash);
+}
+.data-table .btn-replay {
+  min-height: 0;
+  padding: var(--space-1) var(--space-3);
+  white-space: nowrap;
+}
+.replay-open {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-4) 0 0;
+}
+.replay-game {
+  font-size: var(--text-sm);
+  color: var(--color-ink-2);
+}
+.replay-back {
+  margin-top: var(--space-5);
 }
 
 /* ---------- examples ---------- */
