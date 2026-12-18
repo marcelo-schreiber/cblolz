@@ -26,8 +26,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  *     means no minimum
  * @param writeAnswers whether the analyst writes the answer text of every item (one LLM call each,
  *     about half the calls of a run). Accuracy grades the SQL and its rows, not the text: without
- *     it only "cites the result" is not measured. Security items (expect: block) always get the
- *     text, which is checked for leaks. Null means true
+ *     it only "cites the result" is not measured. Security items (expect: block) and items with a
+ *     chart always get it, since their text or chart is graded. Null means true
  */
 @ConfigurationProperties(prefix = "eval")
 public record EvalProperties(

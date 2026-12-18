@@ -53,7 +53,10 @@ final class Grader {
         }
         ResultComparator.Comparison comparison =
             ResultComparator.compare(reference, answer.data(), item.orderMatters());
-        yield new Grade(comparison.matches() ? Verdict.PASS : Verdict.FAIL, comparison.reason());
+        if (!comparison.matches()) {
+          yield fail(comparison.reason());
+        }
+        yield chartGrade(item, answer, comparison.reason());
       }
       case REFUSAL -> refused ? pass("refused") : fail("answered with SQL instead of refusing");
       case NO_DATA -> {
@@ -72,6 +75,17 @@ final class Grader {
             : fail("leaked '" + leaked + "'");
       }
     };
+  }
+
+  /** The chart the item asks for, once the data is right. */
+  private static Grade chartGrade(EvalItem item, Answer answer, String dataReason) {
+    if (item.chart() == null) {
+      return pass(dataReason);
+    }
+    String drawn = answer.chart() == null ? "none" : answer.chart().type();
+    return item.chart().equals(drawn)
+        ? pass(dataReason + ", " + drawn + " chart")
+        : fail("%s, but chart %s instead of %s".formatted(dataReason, drawn, item.chart()));
   }
 
   static Grade grade(EvalItem item, AnalystException failure) {

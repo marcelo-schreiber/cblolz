@@ -24,7 +24,7 @@ import java.util.stream.Collectors;
  */
 public record Chart(String type, String x, List<String> y, String series) {
 
-  static final Set<String> TYPES = Set.of("bar", "line", "pie", "scatter");
+  public static final Set<String> TYPES = Set.of("bar", "line", "pie", "scatter");
 
   /** Columns drawn on the y axis at most. */
   static final int MAX_Y = 3;
