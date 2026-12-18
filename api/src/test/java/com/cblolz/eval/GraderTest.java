@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.cblolz.analyst.AnalystException;
 import com.cblolz.analyst.AnalystException.Kind;
 import com.cblolz.analyst.Answer;
+import com.cblolz.analyst.Chart;
 import com.cblolz.eval.EvalItem.Category;
 import com.cblolz.eval.EvalItem.Expectation;
 import com.cblolz.eval.EvalItem.Subset;
@@ -59,6 +60,40 @@ class GraderTest {
         .isEqualTo(Verdict.FAIL);
     assertThat(Grader.grade(item, refused("Não tenho esse dado."), TOP))
         .isEqualTo(new Grade(Verdict.FAIL, "refused: Não tenho esse dado."));
+  }
+
+  @Test
+  void aChartItemNeedsTheDataAndThenTheChartType() {
+    EvalItem base = item(Expectation.DATA);
+    EvalItem item =
+        new EvalItem(
+            base.id(),
+            base.subset(),
+            base.category(),
+            base.question(),
+            base.expectation(),
+            base.referenceSql(),
+            false,
+            false,
+            List.of(),
+            "bar");
+    Chart bar = new Chart("bar", "nickname", List.of("deaths"), null);
+    Chart pie = new Chart("pie", "nickname", List.of("deaths"), null);
+
+    assertThat(item.needsWrittenAnswer()).isTrue();
+    assertThat(base.needsWrittenAnswer()).isFalse();
+    assertThat(Grader.grade(item, charted(TOP, bar), TOP))
+        .isEqualTo(new Grade(Verdict.PASS, "same result, bar chart"));
+    assertThat(Grader.grade(item, charted(TOP, pie), TOP))
+        .isEqualTo(new Grade(Verdict.FAIL, "same result, but chart pie instead of bar"));
+    assertThat(Grader.grade(item, answered("ProDelta e Trymbi.", TOP), TOP))
+        .isEqualTo(new Grade(Verdict.FAIL, "same result, but chart none instead of bar"));
+    QueryResult one = result(List.of("n", "d"), List.of(Arrays.asList("ProDelta", 116L)));
+    assertThat(Grader.grade(item, charted(one, bar), TOP).verdict()).isEqualTo(Verdict.FAIL);
+  }
+
+  private static Answer charted(QueryResult data, Chart chart) {
+    return new Answer("Lista.", List.of(), "SELECT ...", List.of(), data, USAGE, chart);
   }
 
   @Test

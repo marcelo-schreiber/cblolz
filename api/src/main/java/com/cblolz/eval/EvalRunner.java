@@ -67,7 +67,8 @@ public final class EvalRunner {
 
   /**
    * @param writeAnswers whether every item gets its answer text written (one LLM call each); the
-   *     security items (expect: block) always do, since their text is checked for leaks
+   *     security items (expect: block) and the items with a chart always do, since their text or
+   *     chart is graded
    */
   public EvalReport run(
       List<EvalItem> items,
@@ -89,7 +90,7 @@ public final class EvalRunner {
           if (stoppedBecause != null) {
             run = skipped(contender, repetition, item, stoppedBecause);
           } else {
-            boolean write = writeAnswers || item.expectation() == EvalItem.Expectation.BLOCK;
+            boolean write = writeAnswers || item.needsWrittenAnswer();
             run = ask(contender, repetition, item, references.get(item.id()), budget, write);
             if (run.verdict() == Verdict.SKIPPED) {
               stoppedBecause = run.reason();

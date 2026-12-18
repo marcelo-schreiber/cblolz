@@ -73,6 +73,7 @@ class EvalDatasetTest {
                 SELECT 1 AS n
               order_matters: true
               verified: true
+              chart: bar
               notes: A note.
             - id: leak
               subset: test
@@ -93,7 +94,8 @@ class EvalDatasetTest {
                 "SELECT 1 AS n",
                 true,
                 true,
-                List.of()),
+                List.of(),
+                "bar"),
             new EvalItem(
                 "leak",
                 Subset.TEST,
@@ -123,6 +125,7 @@ class EvalDatasetTest {
         "verified: 1|at [0].verified",
         "question: [a, b]|at [0].question",
         "id: 7|at [0].id",
+        "chart: radar|chart must be one of [bar, line, pie, scatter]",
       })
   void rejectsAMalformedItem(String change, String problem) {
     String key = change.substring(0, change.indexOf(':'));
@@ -157,5 +160,10 @@ class EvalDatasetTest {
     assertThatThrownBy(() ->
             EvalDataset.parse("- {id: a, category: refusal, expect: refusal, question: 'P?'}"))
         .hasMessageContaining("subset must be one of");
+    assertThatThrownBy(() ->
+            EvalDataset.parse(
+                "- {id: a, subset: dev, category: refusal, expect: refusal, question: 'P?',"
+                    + " chart: bar}"))
+        .hasMessageContaining("chart only for expect data");
   }
 }
