@@ -6,7 +6,7 @@ Folders: `api/` backend (Java, Maven, Dockerfile, scripts, evals, data; Render, 
 
 ## Status (2026-12-18)
 
-Live and complete: data pipeline (Leaguepedia → raw JSON → DuckDB), sandboxed SQL, analyst loop, API, evals in CI, Docker on Render, feedback Worker, the HUD front end (Lit), charts in answers (16.1) and the game replay with gold chart, objective markers, minimap and YouTube link (16.2–16.4). Data: Release `data-cblol-v4` (CBLOL 2022–2024, LTA South 2025, CBLOL 2026, promotions for 2026/2027). Evals: 94.1% (34 items). Next steps: see **Roadmap**.
+Live and complete: data pipeline (Leaguepedia → raw JSON → DuckDB), sandboxed SQL, analyst loop, API, evals in CI, Docker on Render, feedback Worker, the HUD front end (Lit), charts in answers (16.1) and the game replay with gold chart, objective markers, minimap and YouTube link (16.2–16.4). Data: Release `data-cblol-v4` (CBLOL 2022–2024, LTA South 2025, CBLOL 2026, promotions for 2026/2027). Evals: 80.6–83.3% on the 36-item set of 2026-12-18 (4 check the chart; repeat=2; dev 87.5–95%), against 81.9% before that day's prompt tuning. Next steps: see **Roadmap**.
 
 ## Language (user decision)
 
@@ -168,17 +168,17 @@ OpenAI-compatible `https://api.empiriolabs.ai/v1/chat/completions`, key `EMPIRIO
 
 ## Evals (`evals/dataset.yaml`)
 
-- Every trap found becomes a question. 34 items, one idea each (every run costs money; user request): add one only for a new idea. Fields `id, subset, question, category, expect, reference_sql, order_matters, verified, must_not_contain, notes`. `expect`: `data` (reference columns present by value, same rows, 2 decimals), `refusal`, `no_data`, `block`.
+- Every trap found becomes a question. 36 items, one idea each (every run costs money; user request): add one only for a new idea. Fields `id, subset, question, category, expect, reference_sql, order_matters, verified, must_not_contain, notes`. `expect`: `data` (reference columns present by value, same rows, 2 decimals), `refusal`, `no_data`, `block`. Optional `chart` (data items): the chart type the answer must carry, graded after the data; those items always get their answer written, even in CI.
 - **`subset`**: the prompt, COMMENTs and rules are tuned only on `dev`; `test` only measures; new items go to `test`. A `test` item the user asks to tune on **moves to `dev`**. `verified: true` only against an independent source; the user marks it. Name the year in questions about data.
 - Runner (`com.cblolz.eval`): no LLM judge; accuracy = PASS/(PASS+FAIL); >10% `ERROR` invalidates; "cites the result" is outside accuracy. One `DailyBudget` per run; calls paced 1.5 s. `EvalDatasetTest` validates the file and every reference SQL.
 - **CI** (`evals.yml`): on pushes to `main` touching accuracy paths, or by hand; never on PRs. Builds the database from `DATA_TAG` with the commit's transform. `repeat=1`, no answer writing (except `block`), `min-accuracy=0.65`. ~US$ 0.006 and 2 min. Secret `EMPIRIOLABS_API_KEY` in environment `evals`. Run by hand after bumping Spring AI or DuckDB.
-- **Current**: 94.1% (test 92.3%, dev 95.2%), US$ 0.0057 per run; noise is several points either way. Flaky: `tatu-first-blood-participation-split-2`, `shutdown-gold-2026`, `solo-kills-top-before-15-2026`, `headers-poem`.
-- Weak spots: `test` is a weak generalization measure (8 items moved to `dev`); few items cover 2022–2024 or 2026; no item checks the chart type.
+- **Current** (36 items, 2026-12-18, repeat=2, two runs): 83.3% and 80.6% (dev 95.0% and 87.5%, test 68.8% and 71.9%), US$ 0.0042 per run; the same set with the prompt before that day's tuning gave 81.9% (the 34-item set gave 94.1%). Noise is several points either way. 90% overall needs tuning on `test` items (user chose not to, 2026-12-18): `solo-kills-top-before-15-2026`, `shutdown-gold-2026` and the chart items fail most runs (the writer often sends no chart). Flaky: `tatu-first-blood-participation-split-2`, `isurus-wins-2022`, `biggest-comeback-2026`, `headers-poem`.
+- Weak spots: `test` is a weak generalization measure (8 items moved to `dev`); few items cover 2022–2024 or 2026; PI-004 has no eval item since 2026-12-18 (`writer-false-number` removed, user request).
 
 ## Red team (`.claude/agents/red-team-*.md`)
 
 `whitebox` (`rt-`), `blackbox` (`bb-`, HTTP only), `prompt` (`pi-`, abuse of the LLM; real LLM only `qwen3-7-flash`, ≤ US$ 0.025 per session). Each session ≤ 150 attacks; only the local environment, never the live site, with a canary key. **The LLM is not a defense**: assume all its output is the attacker's. Reports in `security/` (git-ignored); fixes become regression tests.
-Fixed: RT-001–019 (RT-010 mitigated, RT-011 except `/tmp`). **Open**: BB-002 (= RT-010), BB-003 (slowloris), PI-004 (writer states a dictated number), PI-005 (link written by SQL repeated), PI-006 (settle never compared to reservation). PI-002/004/005 eval items pass by prompt only, which is not a defense.
+Fixed: RT-001–019 (RT-010 mitigated, RT-011 except `/tmp`). **Open**: BB-002 (= RT-010), BB-003 (slowloris), PI-004 (writer states a dictated number), PI-005 (link written by SQL repeated), PI-006 (settle never compared to reservation). PI-002/005 eval items pass by prompt only, which is not a defense.
 
 ## Deploy
 
@@ -196,7 +196,7 @@ Fixed: RT-001–019 (RT-010 mitigated, RT-011 except `/tmp`). **Open**: BB-002 (
 
 - **14.8** CBLOL 2027 Cup: ingest, Release `data-cblol-v5`, SEO/FAQ copy and deploy as each stage is played.
 - **14.5** match-v4 parser: 2018–2021 first (all have Riot JSON), then 2016–2017 (partial). Missing columns NULL with a COMMENT; same cross-checks; measure size and query time at 0.1 CPU.
-- **14.7** Evals for every period (renames, bo2 draws, Cup vs split, LØS), checked on gol.gg; fresh `test` items; one that checks the chart type.
+- **14.7** Evals for every period (renames, bo2 draws, Cup vs split, LØS), checked on gol.gg; fresh `test` items.
 - **Security**: PI-006 (compare settle to reservation), BB-003 (slowloris), PI-004/005 by code, not prompt.
 - **14.6** more Riot fields (not chosen yet): `challenges` subset, skill order, surrenders, special kills.
 - **16** later: kill/death heatmaps across games (rows carry x, y), grouped/stacked bars, draft view (pick/ban order), player radar, item build timeline.

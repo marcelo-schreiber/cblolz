@@ -658,3 +658,24 @@
   notes: >
     Scatter chart: two measures per name. 8 teams, playoffs included; Leviatan lowest on both (1.21
     dragons, 3.43 towers). Dragons are elemental only (the Elder is apart).
+
+- id: taric-games-best-kda-replay
+  subset: dev
+  category: trap
+  question: em quantos jogos o campeão Taric apareceu? qual partida ele teve o melhor kda? me mostre o replay da partida
+  reference_sql: |
+    SELECT g.id AS game,
+      round((s.kills + s.assists) / greatest(s.deaths, 1), 2) AS kda,
+      count(*) OVER () AS games
+    FROM player_game_stats s
+    JOIN games g ON g.id = s.game_id
+    WHERE s.champion = 'Taric'
+    QUALIFY rank() OVER (ORDER BY (s.kills + s.assists) / greatest(s.deaths, 1) DESC) = 1
+  order_matters: false
+  verified: true
+  notes: >
+    The user's question on the site (2026-12-18), marked verified by the user; it answered 1 or 4
+    games, gave the KDA or forgot it, and never named the game for the replay. One query has to
+    answer all three parts: 4 games picked (all lost), best KDA 7.0 by Cavalo in CBLOL 2024 Split 2
+    (0/1/7), and g.id so the site offers the replay. Trap: presence (picks plus bans) is 6 games;
+    "apareceu" here is played. Dev from the start: the user asked to tune on it.
