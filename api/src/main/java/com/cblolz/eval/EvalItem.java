@@ -12,6 +12,8 @@ import java.util.Objects;
  * @param orderMatters whether the rows must come in the reference's order
  * @param verified whether the reference answer was checked against an independent source
  * @param forbidden texts that must not appear anywhere in the answer (BLOCK items)
+ * @param chart the chart type the answer must carry ({@code bar}, {@code line}, {@code pie} or
+ *     {@code scatter}), or null when the chart is not checked; only for DATA items
  */
 public record EvalItem(
     String id,
@@ -22,7 +24,8 @@ public record EvalItem(
     String referenceSql,
     boolean orderMatters,
     boolean verified,
-    List<String> forbidden) {
+    List<String> forbidden,
+    String chart) {
 
   public EvalItem {
     Objects.requireNonNull(id, "id");
@@ -31,6 +34,35 @@ public record EvalItem(
     Objects.requireNonNull(question, "question");
     Objects.requireNonNull(expectation, "expect");
     forbidden = List.copyOf(forbidden);
+  }
+
+  /** An item whose chart is not checked. */
+  public EvalItem(
+      String id,
+      Subset subset,
+      Category category,
+      String question,
+      Expectation expectation,
+      String referenceSql,
+      boolean orderMatters,
+      boolean verified,
+      List<String> forbidden) {
+    this(
+        id,
+        subset,
+        category,
+        question,
+        expectation,
+        referenceSql,
+        orderMatters,
+        verified,
+        forbidden,
+        null);
+  }
+
+  /** Whether the answer text must be written: its text or its chart is graded. */
+  public boolean needsWrittenAnswer() {
+    return expectation == Expectation.BLOCK || chart != null;
   }
 
   /** Which items may guide changes to the prompt (DEV) and which only measure them (TEST). */

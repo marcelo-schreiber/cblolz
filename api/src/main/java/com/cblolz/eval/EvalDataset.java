@@ -1,5 +1,6 @@
 package com.cblolz.eval;
 
+import com.cblolz.analyst.Chart;
 import com.cblolz.eval.EvalItem.Category;
 import com.cblolz.eval.EvalItem.Coded;
 import com.cblolz.eval.EvalItem.Expectation;
@@ -27,7 +28,7 @@ import java.util.regex.Pattern;
 /**
  * Reads evals/dataset.yaml and rejects anything malformed: unknown fields and wrong types (by
  * Jackson, with the line and column), missing or repeated ids, unknown codes, a reference query
- * where none belongs or none where one is needed.
+ * where none belongs or none where one is needed, an unknown chart type.
  */
 public final class EvalDataset {
 
@@ -59,6 +60,7 @@ public final class EvalDataset {
       @JsonProperty("order_matters") Boolean orderMatters,
       @JsonProperty("verified") Boolean verified,
       @JsonProperty("must_not_contain") List<String> forbidden,
+      @JsonProperty("chart") String chart,
       @JsonProperty("notes") String notes) {}
 
   private EvalDataset() {}
@@ -123,6 +125,15 @@ public final class EvalDataset {
     if (forbidden.stream().anyMatch(text -> text == null || text.isEmpty())) {
       throw fail(id, "must_not_contain must be a list of texts");
     }
+    String chart = raw.chart();
+    if (chart != null && !Chart.TYPES.contains(chart)) {
+      throw fail(
+          id,
+          "chart must be one of " + Chart.TYPES.stream().sorted().toList() + ", found: " + chart);
+    }
+    if (chart != null && expectation != Expectation.DATA) {
+      throw fail(id, "chart only for expect data");
+    }
     return new EvalItem(
         id,
         subset,
@@ -132,7 +143,8 @@ public final class EvalDataset {
         referenceSql == null ? null : referenceSql.strip(),
         Boolean.TRUE.equals(raw.orderMatters()),
         Boolean.TRUE.equals(raw.verified()),
-        forbidden);
+        forbidden,
+        chart);
   }
 
   private static <E extends Enum<E> & Coded> E code(

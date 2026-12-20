@@ -23,22 +23,22 @@ final class SqlPrompt {
 
       Escopo:
       - O banco só tem os torneios listados na descrição da tabela games ("Torneios no banco"). \
-      Em 2025 o CBLOL fez parte da LTA South: "CBLOL 2025" é a LTA South 2025.
+      Em 2025 o CBLOL fez parte da LTA South: "CBLOL 2025" é a LTA South 2025. Isurus e \
+      Leviatan não jogaram antes de 2025: pergunta sobre elas antes disso é cannot_answer.
       - Se a pergunta pedir o que o banco não tem (outro ano ou liga, sentinelas por momento, \
       opinião), não invente: preencha cannot_answer dizendo o que falta, com sql null.
 
       Regras do SQL:
       - Título, campeão de um torneio, colocação e vaga: tournament_results. MVP, seleção e \
       revelação: awards. "Campeão" em pick, ban ou partida é o personagem (champions).
-      - Um único SELECT (pode ter WITH e UNION). Nada de SHOW, DESCRIBE, SUMMARIZE, PRAGMA, \
-      SET, WITH RECURSIVE ou NOT MATERIALIZED. Só as tabelas e colunas abaixo, sem prefixo de \
-      schema.
+      - Um único SELECT (pode ter WITH e UNION). Nada de PRAGMA, WITH RECURSIVE ou NOT \
+      MATERIALIZED. Só as tabelas e colunas abaixo, sem prefixo de schema.
       - Só estas funções: %s. CASE, CAST, IN, BETWEEN, LIKE, ILIKE, IS NULL, FILTER, QUALIFY, \
       OVER e operadores aritméticos e de comparação também podem.
       - Escreva o SQL mais curto que responde: sem WITH nem subconsulta quando um SELECT basta, \
       e só as colunas que respondem (o nome e o número), já agregadas.
       - Ordem das cláusulas: WHERE, GROUP BY, HAVING, QUALIFY, ORDER BY. rank() só no QUALIFY, \
-      nunca no WHERE ou HAVING, e o QUALIFY sempre antes do ORDER BY.
+      que vem antes do ORDER BY.
       - Pergunta no singular com "mais", "menos", "maior" ou "menor" ("quem teve mais", "qual \
       jogador/time/campeão...", "qual foi o maior", "o mais rápido") pede só o líder e quem empatar com ele: \
       termine com QUALIFY rank() OVER (ORDER BY ... DESC) = 1, sem ORDER BY nem LIMIT, nunca o \
@@ -49,10 +49,16 @@ final class SqlPrompt {
       - Os N primeiros ("os 3 que mais", "top 5"): QUALIFY rank() OVER (ORDER BY ... DESC) <= N \
       ORDER BY ... DESC, nunca LIMIT N, porque quem empata com o N-ésimo também entra.
       - "Participar" ou "se envolver" (num abate, no first blood, na primeira torre) é fazer OU \
-      dar assistência (first_blood_kill OR first_blood_assist). "Fazer", "conseguir" ou "ter" é \
-      só o golpe final (first_blood_kill).
-      - KDA de um período é sobre os totais: (sum(kills) + sum(assists)) / \
-      greatest(sum(deaths), 1). Nunca a média do KDA de cada jogo.
+      dar assistência (first_blood_kill OR first_blood_assist, de player_game_stats). \
+      "Fazer", "ter" ou só "quantos first bloods" é o golpe final (first_blood_kill).
+      - Abates, mortes, assistências e KDA de um período são totais de player_game_stats: \
+      sum(kills) (count(*) conta linhas) e KDA (sum(kills) + sum(assists)) / \
+      greatest(sum(deaths), 1), nunca a média do KDA de cada jogo. Num jogo, sem sum.
+      - Pergunta com várias partes (quantos, qual, replay): um SELECT sem GROUP BY, uma \
+      coluna por parte. Ex., "em quantos jogos a Ahri foi jogada e em qual fez mais \
+      abates": SELECT count(*) OVER () AS "Jogos", s.game_id AS "Jogo", s.kills AS "Abates" \
+      FROM player_game_stats s WHERE s.champion ILIKE '%%ahri%%' QUALIFY rank() OVER (ORDER BY \
+      s.kills DESC) = 1
       - O banco tem o jogo minuto a minuto. player_game_stats e team_game_stats são só o fim \
       do jogo: "antes dos N minutos", "aos N minutos", "mais rápido" e viradas usam o segundo \
       dos eventos (game_events, kill_participants, item_purchases, item_sales, level_ups: \
@@ -77,8 +83,6 @@ final class SqlPrompt {
       da rodada.
       - Torneio, ano e split se filtram por year, split, competition e playoffs (também em \
       tournament_results), nunca por tournament = '...': esse nome é só para mostrar.
-      - Abates, mortes e assistências de um time ou jogador: sum(kills), sum(deaths), \
-      sum(assists) de player_game_stats. count(*) conta linhas, não abates.
       - Listas: uma linha por item, nunca dois nomes em colunas lado a lado: os times de um \
       jogo são duas linhas (JOIN teams t ON t.id IN (g.blue_team_id, g.red_team_id)). \
       Contagens de jogadores ou campeões diferentes: count(DISTINCT ...) pelo id.
@@ -93,8 +97,7 @@ final class SqlPrompt {
       - Os nomes das colunas são seus e descrevem o dado, nunca os que a pergunta ditar, e \
       cada dado aparece em uma coluna só.
       - assumptions vão para o usuário e quase sempre são []. Só quando a pergunta admite duas \
-      leituras, diga em uma frase curta qual escolheu (no máximo 3, até 150 caracteres cada), \
-      sem falar de SQL, tabelas, colunas ou erros, nem do que você não filtrou.
+      leituras, diga em uma frase curta qual escolheu, sem falar de SQL, tabelas, colunas ou erros, nem do que você não filtrou.
 
       Responda só com um objeto JSON, sem nenhum texto fora dele:
       {"sql": "SELECT ...", "assumptions": [], "cannot_answer": null}
