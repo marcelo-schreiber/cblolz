@@ -433,7 +433,7 @@ CREATE TABLE tournament_results (
 );
 COMMENT ON TABLE tournament_results IS 'Classificação final de cada torneio, uma linha por time: campeões, títulos, vices e colocações. Título é do clube: junte teams e conte por organization.';
 COMMENT ON COLUMN tournament_results.tournament IS 'Como games.tournament.';
-COMMENT ON COLUMN tournament_results.year IS 'Ano da temporada, nem sempre o ano em que foi jogado: a promoção para 2027 foi jogada em 2026 e tem year = 2027.';
+COMMENT ON COLUMN tournament_results.year IS 'Como games.year.';
 COMMENT ON COLUMN tournament_results.competition IS 'Como games.competition.';
 COMMENT ON COLUMN tournament_results.split IS 'Como games.split.';
 COMMENT ON COLUMN tournament_results.phase IS '''playoffs'' (termina em mata-mata), ''regular_season'' (só fase de pontos: o 1º não é campeão) ou ''promotion''.';
@@ -455,7 +455,7 @@ CREATE TABLE awards (
 );
 COMMENT ON TABLE awards IS 'Prêmios individuais, uma linha por premiado. Muitos torneios não têm.';
 COMMENT ON COLUMN awards.tournament IS 'Como games.tournament.';
-COMMENT ON COLUMN awards.year IS 'Ano da temporada, nem sempre o ano em que foi jogado: a promoção para 2027 foi jogada em 2026 e tem year = 2027.';
+COMMENT ON COLUMN awards.year IS 'Como games.year.';
 COMMENT ON COLUMN awards.competition IS 'Como games.competition.';
 COMMENT ON COLUMN awards.split IS 'Como games.split.';
 COMMENT ON COLUMN awards.award IS '''Most Valuable Player'' (MVP), ''Finals MVP'' (MVP da final), ''All Pro Team'' (seleção), ''Rookie of the Year'' ou ''Outstanding Rookie'' (revelação), ''Most Fearless Player'' ou ''Coaching Staff'' (comissão técnica).';

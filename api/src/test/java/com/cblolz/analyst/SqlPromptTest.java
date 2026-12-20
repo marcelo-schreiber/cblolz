@@ -76,10 +76,17 @@ class SqlPromptTest {
   @Test
   void listsTheAllowedFunctionsButNotTheOperators() {
     String functions =
-        prompt.substring(prompt.indexOf("Só estas funções: "), prompt.indexOf(". CASE, CAST"));
+        prompt.substring(prompt.indexOf("Funções: "), prompt.indexOf("; e CASE, CAST"));
 
     assertThat(functions).contains("list_contains", "string_agg", "date_diff", "rank");
     assertThat(functions).doesNotContain("||", "~~", "getenv", "repeat(");
+    assertThat(functions.split(", ")).doesNotContainAnyElementsOf(SqlPrompt.ALIASES);
+  }
+
+  /** An alias left out of the prompt must still be a function the validator accepts. */
+  @Test
+  void leavesOutOnlyAliasesTheValidatorAccepts() {
+    assertThat(SqlValidator.allowedFunctions()).containsAll(SqlPrompt.ALIASES);
   }
 
   @Test
