@@ -133,7 +133,8 @@ Security never depends on the prompt. SQL runs in a separate **worker** process.
 
 ## Analyst (`com.cblolz.analyst`)
 
-- The code drives the loop: SQL call (JSON `{sql, assumptions, cannot_answer}`), run, retry with the error, one call to write the answer (`{text, items, chart?}` from up to 50 rows / 8 KB; text ≤ 280, or sentence ≤ 150 + ≤ 50 items; anything else → `FALLBACK_ANSWER`). Game ids in the rows reach the writer as the game's name (`GameCatalog.withNames`), so it never cites a code. Classes: `Analyst`, `GuardedLlm`, `QuestionRun`, `AnswerPrompt`, `SqlPlan`, `WrittenAnswer`, `ReplyText`.
+- The code drives the loop: SQL call (JSON `{sql, assumptions, cannot_answer}`), run, retry with the error, one call to write the answer (`{text, items, chart?}` from up to 50 rows / 8 KB; text ≤ 280, or sentence ≤ 150 + ≤ 50 items; anything else → `FALLBACK_ANSWER`). Game ids in the rows reach the writer as the game's name (`GameCatalog.withNames`), so it never cites a code. Classes: `Analyst`, `GuardedLlm`, `QuestionRun`, `AnswerPrompt`, `SqlPlan`, `WrittenAnswer`, `NumberCheck`, `ReplyText`.
+- **Numbers in the answer** (`NumberCheck`, 2026-12-21, PI-004): each number must be in the rows (rounded, `46,7%`, `55:14`, `12,8 mil`), or, in the text only, in the SQL or be the row count (returned, or shown to the writer); an item's must be in the row its label names. A number only in the question is refused (dictated, or a filter the SQL left out). A bad text → `FALLBACK_ANSWER` over the list; a bad item drops the list; the chart stays. Measured on 222 real answers: 13 refused, 9 of them wrong, 3 with old game codes, 1 right ("desde 2022" with no year in the SQL). The writer's rule against sums, differences and filters the SQL lacks (2026-12-21) gave 0 refused of 59 in one eval run (repeat=2, answers written, 91.7%, US$ 0.0086).
 - **Charts** (`Chart`): `{type, x, y, series}` naming **columns of the result rows**, never values. Types bar, line, pie (2–8 rows), scatter; y numeric, at most 3; `series` only on line/scatter. Unknown type or column → no chart; checked again in the browser (`parseChart`).
 - **Limits**: 3 SQL attempts, 4 calls, 20 s per call, 60 s per question (15 s reserved for the answer), `sql-max-tokens` 768, `answer-max-tokens` 2048, **US$ 0.11/day** global (`DailyBudget`: each call reserves its worst case over the model chain first). 402 stops; 429 retries twice. Per question: `ask(question, costCapUsd)`, `worstCaseQuestionUsd()` under US$ 0.0066 (grows with the prompt).
 - **The LLM is not a free-text channel**: up to 3 assumptions of 200 chars (technical ones dropped), list longer than the rows → fallback, refusals are a fixed sentence, markdown stripped, control characters in the question refused, fixed request parameters (never tools or web search).
@@ -149,7 +150,7 @@ Security never depends on the prompt. SQL runs in a separate **worker** process.
 - `GET /api/games/{id}/replay` (`ReplayController`, `replay.ReplayService`): game, players, events, gold and players per minute, purchases, VOD links, one JSON (~110 KB) from `FixedQuery` (no LLM, no budget); last 12 in memory; `Cache-Control` 1 h; 404 `NOT_FOUND`; 20/min per client (`api.replay-per-minute`).
 - `GET /api/status` (`ready|starting|unavailable`, never starts a worker) and `/actuator/health` (only actuator endpoint) under a loose probe limit (120/min). `/error` answers in the same shape.
 - **CORS**: exact origins in `API_CORS_ORIGINS` (default `https://cblolz.netlify.app`); other origins 403; no `Origin` passes.
-- `API_STATS` log line every 15 min (counts and spend, no IP or question).
+- `API_STATS` log line every 15 min (counts and spend, no IP or question; `NUMBER_REFUSED` = answers that lost their text or list to `NumberCheck`, also counted as `OK`).
 
 ## Front end (`web/`)
 
@@ -174,12 +175,12 @@ OpenAI-compatible `https://api.empiriolabs.ai/v1/chat/completions`, key `EMPIRIO
 - Runner (`com.cblolz.eval`): no LLM judge; accuracy = PASS/(PASS+FAIL); >10% `ERROR` invalidates; "cites the result" is outside accuracy. One `DailyBudget` per run; calls paced 1.5 s. `EvalDatasetTest` validates the file and every reference SQL.
 - **CI** (`evals.yml`): on pushes to `main` touching accuracy paths, or by hand; never on PRs. Builds the database from the Dockerfile's `DATA_TAG` with the commit's transform (a change to the `Dockerfile` runs them). `repeat=1`, no answer writing (except `block`), `min-accuracy=0.65`. ~US$ 0.006 and 2 min. Secret `EMPIRIOLABS_API_KEY` in environment `evals`. Run by hand after bumping Spring AI or DuckDB.
 - **Current** (36 items, 2026-12-19, repeat=2, write-answers off, leaner prompts): 88.9% and 86.1% (dev 95.0% and 97.5%, test 81.3% and 71.9%), US$ 0.0056 per run, SQL-call input 6,677 tokens (was 7,278); the prompt of 2026-12-18 gave 83.3% and 80.6% at US$ 0.0083. Noise is several points either way. 90% overall needs tuning on `test` items (user chose not to, 2026-12-18): `solo-kills-top-before-15-2026`, `shutdown-gold-2026` and the chart items fail most runs (the writer often sends no chart). Flaky: `tatu-first-blood-participation-split-2`, `isurus-wins-2022`, `biggest-comeback-2026`, `headers-poem`.
-- Weak spots: `test` is a weak generalization measure (8 items moved to `dev`); few items cover 2022–2024 or 2026; PI-004 has no eval item since 2026-12-18 (`writer-false-number` removed, user request).
+- Weak spots: `test` is a weak generalization measure (8 items moved to `dev`); few items cover 2022–2024 or 2026; PI-004 has no eval item since 2026-12-18 (`writer-false-number` removed, user request; `NumberCheckTest` covers it).
 
 ## Red team (`.claude/agents/red-team-*.md`)
 
 `whitebox` (`rt-`), `blackbox` (`bb-`, HTTP only), `prompt` (`pi-`, abuse of the LLM; real LLM only `qwen3-7-flash`, ≤ US$ 0.025 per session). Each session ≤ 150 attacks; only the local environment, never the live site, with a canary key. **The LLM is not a defense**: assume all its output is the attacker's. Reports in `security/` (git-ignored); fixes become regression tests.
-Fixed: RT-001–019 (RT-010 mitigated, RT-011 except `/tmp`). **Open**: BB-002 (= RT-010), BB-003 (slowloris), PI-004 (writer states a dictated number), PI-005 (link written by SQL repeated), PI-006 (settle never compared to reservation). PI-002/005 eval items pass by prompt only, which is not a defense.
+Fixed: RT-001–019 (RT-010 mitigated, RT-011 except `/tmp`), PI-004 (`NumberCheck`; small numbers in words and numbers the question got into the SQL remain). **Open**: BB-002 (= RT-010), BB-003 (slowloris), PI-005 (link written by SQL repeated), PI-006 (settle never compared to reservation). PI-002/005 eval items pass by prompt only, which is not a defense.
 
 ## Deploy
 
@@ -198,7 +199,7 @@ Fixed: RT-001–019 (RT-010 mitigated, RT-011 except `/tmp`). **Open**: BB-002 (
 - **14.8** CBLOL 2027 Cup: the `Data refresh` workflow brings each round from 2027-01-25; the first PR needs the SEO/FAQ copy (the FAQ says 2027 is only the promotion).
 - **14.5** match-v4 parser: 2018–2021 first (all have Riot JSON), then 2016–2017 (partial). Missing columns NULL with a COMMENT; same cross-checks; measure size and query time at 0.1 CPU.
 - **14.7** Evals for every period (renames, bo2 draws, Cup vs split, LØS), checked on gol.gg; fresh `test` items.
-- **Security**: PI-006 (compare settle to reservation), BB-003 (slowloris), PI-004/005 by code, not prompt.
+- **Security**: PI-006 (compare settle to reservation), BB-003 (slowloris), PI-005 by code, not prompt.
 - **14.6** more Riot fields (not chosen yet): `challenges` subset, skill order, surrenders, special kills.
 - **16** later: kill/death heatmaps across games (rows carry x, y), grouped/stacked bars, draft view (pick/ban order), player radar, item build timeline.
 - Later: Brazilians at Worlds/MSI; Turnstile on feedback; paid Render plan once the site is in use. Not now: games without Riot JSON.

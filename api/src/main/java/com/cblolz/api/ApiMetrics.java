@@ -14,9 +14,9 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Counters of what happened to the questions (answered, refused by the rate limit, busy, heavy
- * queries, each kind of error) and the day's estimated LLM spending, written to the log as one
- * {@code API_STATS} line per interval when anything happened. Nothing about who asked: no IP, no
- * question. Not exposed over HTTP.
+ * queries, answers with a number refused, each kind of error) and the day's estimated LLM spending,
+ * written to the log as one {@code API_STATS} line per interval when anything happened. Nothing
+ * about who asked: no IP, no question. Not exposed over HTTP.
  */
 final class ApiMetrics implements AutoCloseable {
 

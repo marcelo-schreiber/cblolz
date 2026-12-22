@@ -256,6 +256,22 @@ class AskControllerTest {
     assertThat(metrics.summary()).isNull();
   }
 
+  /** The count is for the log; the site only gets the answer that replaced the refused one. */
+  @Test
+  void countsAnswersWithARefusedNumberWithoutTellingTheClient() throws Exception {
+    Answer a = answer(0);
+    when(analyst.ask(eq("a"), any(BigDecimal.class)))
+        .thenReturn(
+            new Answer(
+                a.answer(), a.items(), a.sql(), a.assumptions(), a.data(), a.usage(), null, true));
+
+    ask("3.0.0.3", "{\"question\": \"a\"}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.numberRefused").doesNotExist());
+
+    assertThat(metrics.summary()).contains("NUMBER_REFUSED=1").contains("OK=1");
+  }
+
   private int statusOf(String ip, String question) throws Exception {
     return ask(ip, "{\"question\": \"" + question + "\"}").andReturn().getResponse().getStatus();
   }

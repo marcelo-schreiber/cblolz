@@ -79,6 +79,9 @@ class AskController {
       Answer answer = analyst.ask(body == null ? null : body.question(), share);
       heavy = answer.usage().heavyQueries();
       cost = answer.usage().costUsd();
+      if (answer.numberRefused()) {
+        metrics.count("NUMBER_REFUSED");
+      }
       return AskResponse.of(answer, AnswerGames.of(answer.data(), games));
     } catch (AnalystException e) {
       heavy = e.heavyQueries();

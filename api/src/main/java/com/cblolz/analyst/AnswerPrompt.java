@@ -42,23 +42,32 @@ final class AnswerPrompt {
   }
 
   /**
+   * How many rows fit in the prompt.
+   *
    * @param maxRows rows the API sends at most ({@code query.max-rows}): the model sees as many
    */
+  static int shownRows(QueryResult result, int maxRows, ObjectMapper json) {
+    int shown = Math.min(result.rows().size(), maxRows);
+    while (shown > 1
+        && rows(result, shown, json).getBytes(StandardCharsets.UTF_8).length > MAX_ROWS_BYTES) {
+      shown = shown / 2;
+    }
+    return shown;
+  }
+
+  private static String rows(QueryResult result, int shown, ObjectMapper json) {
+    return json.valueToTree(result.rows().subList(0, shown)).toString();
+  }
+
+  /**
+   * @param shown the {@link #shownRows} of {@code result}
+   */
   static List<Message> messages(
-      String question, SqlPlan plan, QueryResult result, int maxRows, ObjectMapper json) {
+      String question, SqlPlan plan, QueryResult result, int shown, ObjectMapper json) {
     ArrayNode columns = json.createArrayNode();
     result.columns().forEach(column -> columns.add(column.name()));
     List<String> notes = new ArrayList<>();
     result.truncations().forEach(t -> notes.add(QueryFeedback.note(t)));
-    int shown = Math.min(result.rows().size(), maxRows);
-    String rows;
-    while (true) {
-      rows = json.valueToTree(result.rows().subList(0, shown)).toString();
-      if (rows.getBytes(StandardCharsets.UTF_8).length <= MAX_ROWS_BYTES || shown <= 1) {
-        break;
-      }
-      shown = shown / 2;
-    }
     if (shown < result.rows().size()) {
       notes.add(
           "Aqui aparecem só as primeiras %d de %d linhas do resultado."
@@ -70,7 +79,7 @@ final class AnswerPrompt {
     }
     text.append("SQL executado: ").append(plan.sql()).append('\n');
     text.append("Colunas: ").append(columns).append('\n');
-    text.append("Linhas: ").append(rows).append('\n');
+    text.append("Linhas: ").append(rows(result, shown, json)).append('\n');
     if (!notes.isEmpty()) {
       text.append("Notas: ").append(String.join(" ", notes)).append('\n');
     }
