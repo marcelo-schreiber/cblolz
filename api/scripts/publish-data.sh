@@ -35,7 +35,8 @@ sed -i -E "s/^ARG DATA_TAG=.*/ARG DATA_TAG=$tag/; s/^ARG DATA_SHA256=.*/ARG DATA
   "$tree/api/Dockerfile"
 grep -qx "ARG DATA_TAG=$tag" "$tree/api/Dockerfile"
 grep -qx "ARG DATA_SHA256=$sha" "$tree/api/Dockerfile"
-git -C "$tree" commit --quiet -m "feat(data): use $tag" -- api/Dockerfile
+# Nothing to commit when a run that failed at the Release is run again.
+git -C "$tree" diff --quiet || git -C "$tree" commit --quiet -m "feat(data): use $tag" -- api/Dockerfile
 commit=$(git -C "$tree" rev-parse HEAD)
 
 # The Release comes last: the next refresh starts from the latest one, so a Release whose pull

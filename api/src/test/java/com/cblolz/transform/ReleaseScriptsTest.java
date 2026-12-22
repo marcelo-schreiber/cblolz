@@ -160,6 +160,8 @@ class ReleaseScriptsTest {
             + "git clone -q -b data/refresh origin.git copy && cd copy && echo x > copy.txt"
             + " && git add -A && git commit -q -m copy && git push -q origin data/refresh");
     run(env, script.toString(), out.toString());
+    // Again with the same packages: a re-run after the Release step failed.
+    run(env, script.toString(), out.toString());
     run(
         env,
         "-c",
