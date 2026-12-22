@@ -93,7 +93,8 @@ class ChartTest {
                 + "\"y\":[\"abates\"],\"series\":null}}",
             json,
             50,
-            rows);
+            rows,
+            new NumberCheck("SELECT 1", rows));
     assertThat(with.chart()).isEqualTo(new Chart("bar", "jogador", List.of("abates"), null));
     WrittenAnswer without =
         WrittenAnswer.parse(
@@ -101,7 +102,8 @@ class ChartTest {
                 + "\"y\":[\"abates\"],\"series\":null}}",
             json,
             50,
-            rows);
+            rows,
+            new NumberCheck("SELECT 1", rows));
     assertThat(without.chart()).isNull();
     assertThat(without.text()).isEqualTo("Os 4.");
   }

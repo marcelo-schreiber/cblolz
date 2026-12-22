@@ -224,14 +224,19 @@ public final class Analyst implements AutoCloseable {
         if (!writeAnswer) {
           return new Answer(null, plan.sql(), plan.assumptions(), result, run.usage());
         }
+        QueryResult seen = forWriter.apply(result);
         LlmReply written =
             llm.call(
-                AnswerPrompt.messages(
-                    question, plan, forWriter.apply(result), executor.maxRows(), json),
+                AnswerPrompt.messages(question, plan, seen, executor.maxRows(), json),
                 Mode.ANSWER,
                 run);
         WrittenAnswer text =
-            WrittenAnswer.parse(written.content(), json, executor.maxRows(), result);
+            WrittenAnswer.parse(
+                written.content(),
+                json,
+                executor.maxRows(),
+                result,
+                new NumberCheck(plan.sql(), seen));
         // A list longer than the result is not about its rows (PI-002). Cutting it would leave
         // half a list under a sentence that promises all of it: the table speaks instead.
         if (text.items().size() > result.rows().size()) {

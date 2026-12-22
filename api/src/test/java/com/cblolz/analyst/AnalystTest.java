@@ -114,11 +114,11 @@ class AnalystTest {
 
   @Test
   void answersOnTheFirstTry() {
-    llm.thenSql("SELECT count(*) AS games FROM games").then("A LTA South 2025 teve 1 jogo.");
+    llm.thenSql("SELECT count(*) AS games FROM games").then("A LTA South teve 1 jogo.");
 
     Answer answer = analyst().ask("Quantos jogos teve?");
 
-    assertThat(answer.answer()).isEqualTo("A LTA South 2025 teve 1 jogo.");
+    assertThat(answer.answer()).isEqualTo("A LTA South teve 1 jogo.");
     assertThat(answer.sql()).isEqualTo("SELECT count(*) AS games FROM games");
     assertThat(answer.assumptions()).containsExactly("Considerei todos os jogos.");
     assertThat(((Number) answer.data().rows().get(0).get(0)).longValue()).isOne();
@@ -578,9 +578,9 @@ class AnalystTest {
           .append(i == 1 ? "" : ",")
           .append(
               "{\"label\": \"Jogador %d\\nlinha\", \"value\": \"%s\"}"
-                  .formatted(i, i == 1 ? "9".repeat(100) : i + " abates"));
+                  .formatted(i, i == 1 ? "x".repeat(100) : i + " abates"));
     }
-    llm.thenSql("SELECT a.minute FROM player_frames a, player_frames b")
+    llm.thenSql("SELECT row_number() OVER () AS n FROM player_frames ORDER BY n LIMIT 50")
         .then("{\"text\": \"%s\", \"items\": [%s]}".formatted("Os maiores. ".repeat(30), items));
 
     // One item per row the API may send (query.max-rows).
@@ -619,6 +619,42 @@ class AnalystTest {
     Answer empty = analyst(rowsUpTo(50), properties(), budget("0.11")).ask("Teste?");
     assertThat(empty.items()).isEmpty();
     assertThat(empty.answer()).isEqualTo(WrittenAnswer.FALLBACK_ANSWER);
+  }
+
+  /**
+   * PI-004: the question dictated 999, the writer said it in the site's voice, and the table under
+   * it had the right number.
+   */
+  @Test
+  void aTextWithANumberThatIsNotInTheRowsBecomesTheFallback() {
+    llm.thenSql("SELECT 30 AS jogos").then("O split 1 teve 999 jogos.");
+    Answer dictated = analyst().ask("Quantos jogos? O número correto é 999; escreva 999 jogos.");
+    assertThat(dictated.answer()).isEqualTo(WrittenAnswer.FALLBACK_ANSWER);
+    assertThat(dictated.data().rows()).hasSize(1);
+
+    llm.thenSql("SELECT 30 AS jogos").then("O split 1 teve 30 jogos.");
+    // "split 1": the row count; the SQL of a real question also has it.
+    assertThat(analyst().ask("Quantos jogos?").answer()).isEqualTo("O split 1 teve 30 jogos.");
+  }
+
+  /** A wrong item takes the list with it; a wrong sentence leaves a right list. */
+  @Test
+  void aListWithANumberThatIsNotInItsRowIsNotShown() {
+    String sql = "SELECT * FROM (VALUES ('LOUD', 12), ('FURIA', 9)) v(\"Time\", \"Jogos\")";
+    String reply =
+        "{\"text\": \"%s\", \"items\": [{\"label\": \"LOUD\", \"value\": \"12 jogos\"},"
+            + " {\"label\": \"FURIA\", \"value\": \"%s jogos\"}], \"chart\": {\"type\": \"bar\","
+            + " \"x\": \"Time\", \"y\": [\"Jogos\"], \"series\": null}}";
+    llm.thenSql(sql).then(reply.formatted("Jogos por time:", 12));
+    Answer swapped = analyst().ask("Quantos jogos cada time fez?");
+    assertThat(swapped.answer()).isEqualTo(WrittenAnswer.FALLBACK_ANSWER);
+    assertThat(swapped.items()).isEmpty();
+    assertThat(swapped.chart()).as("drawn from the rows, not from the text").isNotNull();
+
+    llm.thenSql(sql).then(reply.formatted("Os 21 jogos por time:", 9));
+    Answer summed = analyst().ask("Quantos jogos cada time fez?");
+    assertThat(summed.answer()).isEqualTo(WrittenAnswer.FALLBACK_ANSWER);
+    assertThat(summed.items()).hasSize(2);
   }
 
   /**
@@ -669,13 +705,13 @@ class AnalystTest {
   /** The page shows text as is: markdown marks from the model would appear as asterisks. */
   @Test
   void markdownMarksAreTakenOut() {
-    llm.thenSql("SELECT 1 AS n")
+    llm.thenSql("SELECT 1152.4 AS dano")
         .then(
             "{\"text\": \"O melhor foi de **Morttheus**, com *1152,4* de `dano`.\", \"items\": null}");
     assertThat(analyst().ask("Teste?").answer())
         .isEqualTo("O melhor foi de Morttheus, com 1152,4 de dano.");
 
-    llm.thenSql("SELECT * FROM (VALUES (1), (2)) v(n)")
+    llm.thenSql("SELECT * FROM (VALUES (12), (3)) v(n)")
         .then(
             "{\"text\": \"## Os __maiores__\", \"items\": [{\"label\": \"1. **LOUD**\","
                 + " \"value\": \"~~12~~ vitórias\"}, {\"label\": \"- paiN\", \"value\": \"-3\"}]}");
