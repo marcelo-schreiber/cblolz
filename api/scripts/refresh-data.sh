@@ -102,7 +102,7 @@ block() { printf '```\n%s\n```\n' "$(tr -d '`' <<<"$1")"; }
   fi
   if [[ -n $added ]]; then echo "Games added:"; block "$added"; echo; fi
   if [[ -n $removed ]]; then echo "Games removed:"; block "$removed"; echo; fi
-  echo "The site only changes when this is merged. The evals run on \`main\` afterwards."
+  echo "To merge: approve the CI run (GitHub holds it on a pull request opened by a workflow), wait for it, merge. The site only changes then. The evals run on \`main\` afterwards."
 } > "$OUT/summary.md"
 {
   echo "Dados do CBLOL até $(jq -r '.fetchedAt[:10]' "$raw/manifest.json"): $count jogos. Torneios:"

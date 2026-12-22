@@ -83,7 +83,10 @@ final class PlayoffStages {
           "No MatchSchedule tab for a game of '%s': cannot tell regular season from playoffs"
               .formatted(page));
     }
-    if (declared == null) {
+    // Until the tournament ends, checkAllUsed cannot tell a misnamed tab from one not played yet,
+    // so an unlisted tab stops the build here.
+    boolean stillOn = !finishedPages.contains(lower(page));
+    if (declared == null || stillOn && !declared.isEmpty() && !declared.contains(lower(tab))) {
       if (!REGULAR_TAB.matcher(tab.strip()).matches()) {
         throw new IllegalStateException(
             ("'%s' has the tab '%s', which is not \"Week N\" or \"Day N\": list the page's playoff"

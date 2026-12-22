@@ -317,6 +317,9 @@ class TransformerTest {
     Path db = dir.resolve("cblolz.duckdb");
     transform(noEnd, db, List.of(), split1("Round 1", "Round 9"));
     assertThat(query(db, "SELECT playoffs FROM games")).containsExactly(List.of("true"));
+    // A tab that is neither listed nor a week may be a playoff tab under another name.
+    assertThatThrownBy(() -> transform(noEnd, db, List.of(), split1("Round 9")))
+        .hasMessageContaining("has the tab 'Round 1'");
 
     // With an end date, the day the snapshot was taken decides.
     Path tournaments = Path.of("cargo/tournaments.json");

@@ -103,7 +103,13 @@ class ReleaseScriptsTest {
     Files.copy(Path.of("scripts/publish-data.sh"), script);
     Path log = dir.resolve("gh.log");
     Path gh = Files.createDirectories(dir.resolve("bin")).resolve("gh");
-    Files.writeString(gh, "#!/usr/bin/env bash\necho \"$*\" >> '" + log + "'\n");
+    Files.writeString(
+        gh,
+        "#!/usr/bin/env bash\necho \"$*\" >> '"
+            + log
+            + "'\nif [[ \"$1 $2\" == 'pr list' ]]; then cat '"
+            + dir
+            + "/open-pr' 2>/dev/null || true; fi\n");
     assertThat(gh.toFile().setExecutable(true)).isTrue();
     Path out = Files.createDirectories(dir.resolve("out"));
     Files.writeString(out.resolve("raw-cblol.tar.zst"), "raw");
@@ -140,8 +146,28 @@ class ReleaseScriptsTest {
             + " && git show data/refresh:api/Dockerfile"
             + " | grep -qx \"ARG DATA_SHA256=$(sha256sum < ../out/raw-cblol.tar.zst | cut -d' ' -f1)\"");
     assertThat(Files.readString(log))
-        .contains("release create data-cblol-v99", "pr create")
+        .containsSubsequence("pr create", "release create data-cblol-v99")
         .doesNotContain("pr edit");
+
+    // While that pull request is open, the next Release adds to it and keeps what was pushed there.
+    Files.writeString(dir.resolve("open-pr"), "7\n");
+    Files.writeString(out.resolve("tag"), "data-cblol-v100\n");
+    Files.writeString(out.resolve("summary.md"), "summary");
+    run(
+        env,
+        "-c",
+        git
+            + "git clone -q -b data/refresh origin.git copy && cd copy && echo x > copy.txt"
+            + " && git add -A && git commit -q -m copy && git push -q origin data/refresh");
+    run(env, script.toString(), out.toString());
+    run(
+        env,
+        "-c",
+        git
+            + "cd origin.git && git show data/refresh:copy.txt"
+            + " && git show data/refresh:api/Dockerfile | grep -qx 'ARG DATA_TAG=data-cblol-v100'");
+    assertThat(Files.readString(log))
+        .containsSubsequence("pr edit 7", "release create data-cblol-v100");
   }
 
   private static void run(Map<String, String> env, String... command) throws Exception {
