@@ -28,8 +28,6 @@ on:
       - "api/src/main/resources/application-eval.yml"
       - "api/src/main/resources/application-transform.yml"
       - "api/evals/dataset.yaml"
-      # DATA_TAG: new data changes the answers.
-      - "api/Dockerfile"
       - ".github/workflows/evals.yml"
   workflow_dispatch:
     inputs:
