@@ -333,15 +333,28 @@ export function renderLoading(
   );
 }
 
-/** "Voltar à resposta": the way back from a replay, or from a replay that did not load. */
-export function renderBack(): HTMLElement {
+/**
+ * The replay's screen before the replay: the way back where the replay has it, and `content` (the
+ * wait, or why the game did not open).
+ */
+export function renderReplayWait(content: HTMLElement): HTMLElement {
+  content.classList.add("replay-wait");
   return toElement(
-    html`<button class="btn-ghost replay-back" type="button" data-back>Voltar à resposta</button>`,
+    html`<div>
+      <button class="replay-back-link" type="button" data-back>
+        <span aria-hidden="true">←</span> Voltar à resposta
+      </button>
+      ${content}
+    </div>`,
   );
 }
 
 /** The questions this browser asked, as cards like the examples (their text is the visitor's). */
-export function renderHistory(list: HTMLElement, saved: SavedAnswer[], disabled: boolean): void {
+export function renderHistory(
+  list: HTMLElement,
+  saved: Pick<SavedAnswer, "question">[],
+  disabled: boolean,
+): void {
   render(
     html`${saved.map(
       (s, i) =>

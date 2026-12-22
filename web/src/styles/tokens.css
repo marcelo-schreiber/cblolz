@@ -43,8 +43,8 @@
   --color-bad: #ff4655;
 
   /* Fonts */
-  --font-display: "Cinzel Variable", "Times New Roman", serif;
-  --font-ui: "Rajdhani", system-ui, sans-serif;
+  --font-display: "Cinzel Variable", "Cinzel Fallback", "Times New Roman", serif;
+  --font-ui: "Rajdhani", "Rajdhani Fallback", system-ui, sans-serif;
 
   /* Type scale */
   --text-xs: 13px;

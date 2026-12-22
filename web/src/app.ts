@@ -13,8 +13,14 @@ import {
 import { MAX_QUESTION_LENGTH } from "./config";
 import { renderFeedback, sendFeedback } from "./feedback";
 import { formatWait } from "./format";
-import { clearHistory, loadHistory, saveAnswer, type SavedAnswer } from "./history";
-import { renderAnswer, renderBack, renderError, renderHistory, renderLoading } from "./render";
+import { clearHistory, loadHistory, MAX_SAVED, saveAnswer, type SavedAnswer } from "./history";
+import {
+  renderAnswer,
+  renderError,
+  renderHistory,
+  renderLoading,
+  renderReplayWait,
+} from "./render";
 import { parseReplay } from "./replay/parse";
 import { badgeFor, createServerMonitor, type ShownStatus } from "./server";
 
@@ -108,6 +114,7 @@ export function start(root: ParentNode, options: AppOptions): App {
 
   /** The question being asked, and how long the API asked us to wait. */
   let busy = false;
+  let asking: string | null = null;
   let cooldownUntil = 0;
   let stopped = false;
   const timers = new Set<ReturnType<typeof setInterval>>();
@@ -140,11 +147,18 @@ export function start(root: ParentNode, options: AppOptions): App {
     showHistory();
   }
 
-  /** The visitor's own questions in place of the examples, once there are any. */
+  /**
+   * The visitor's own questions in place of the examples, once there are any. The one being asked
+   * is already on the list, so its answer arrives without moving what is above it.
+   */
   function showHistory() {
-    examplesBlock.hidden = saved.length > 0;
-    historyBlock.hidden = saved.length === 0;
-    renderHistory(historyList, saved, busy);
+    const shown =
+      asking === null
+        ? saved
+        : [{ question: asking }, ...saved.filter((s) => s.question !== asking)].slice(0, MAX_SAVED);
+    examplesBlock.hidden = shown.length > 0;
+    historyBlock.hidden = shown.length === 0;
+    renderHistory(historyList, shown, busy);
   }
 
   function openSaved(entry: SavedAnswer) {
@@ -177,15 +191,24 @@ export function start(root: ParentNode, options: AppOptions): App {
 
   function show(content: HTMLElement, scroll = false) {
     resultBand.hidden = false;
+    // A chart draws itself a moment after it enters the page: the old height holds until then, or
+    // the page would be shorter for an instant and the browser would scroll it up.
+    result.style.minHeight = `${result.offsetHeight}px`;
     result.replaceChildren(content);
+    requestAnimationFrame(() => (result.style.minHeight = ""));
     if (scroll) {
       resultBand.scrollIntoView?.({ behavior: "smooth", block: "start" });
     }
   }
 
-  function showLoading(question: string, phase: "waking" | "asking" | "replay"): () => void {
+  function showLoading(question: string, phase: "waking" | "asking"): () => void {
     const view = renderLoading(question, phase);
     show(view, true);
+    return countSeconds(view);
+  }
+
+  /** Keeps the time so far on a loading view, until the returned function is called. */
+  function countSeconds(view: HTMLElement): () => void {
     const startedAt = Date.now();
     const elapsed = view.querySelector<HTMLElement>("[data-elapsed]");
     const tick = setInterval(() => {
@@ -215,10 +238,14 @@ export function start(root: ParentNode, options: AppOptions): App {
   let generation = 0;
 
   async function openReplay(game: GameRef, index: number) {
-    const answer = current;
-    if (!answer) return;
+    if (!current) return;
     const mine = ++generation;
-    const stopLoading = showLoading(game.label, "replay");
+    // The replay takes the screen on its own (three columns and a map need the whole width), from
+    // the click on; the answer waits behind it, as it was.
+    backTo = { index, scroll: window.scrollY };
+    const loading = renderLoading(game.label, "replay");
+    showReplayScreen(renderReplayWait(loading));
+    const stopLoading = countSeconds(loading);
     const [outcome, view] = await Promise.all([
       fetchReplay(game.id, call),
       import("./replay/view").catch(() => null),
@@ -230,24 +257,22 @@ export function start(root: ParentNode, options: AppOptions): App {
       const error = outcome.ok
         ? { kind: "network" as const, code: "BAD_RESPONSE", message: "Não consegui abrir o jogo." }
         : outcome.error;
-      const shown = renderError(error);
-      shown.append(renderBack());
-      show(shown);
+      showReplayScreen(renderReplayWait(renderError(error)));
       return;
     }
-    // The replay takes the screen on its own (three columns and a map need the whole width);
-    // the answer waits behind it, as it was.
-    show(answer.view);
-    replayScreen.replaceChildren(view.renderReplay(replay, game));
-    page.hidden = true;
-    replayScreen.hidden = false;
-    window.scrollTo?.(0, 0);
-    replayScreen.querySelector<HTMLElement>("[data-back]")?.focus({ preventScroll: true });
-    backTo = index;
+    showReplayScreen(view.renderReplay(replay, game));
   }
 
-  /** Which replay button to give focus back to. */
-  let backTo = 0;
+  function showReplayScreen(content: HTMLElement) {
+    page.hidden = true;
+    replayScreen.hidden = false;
+    replayScreen.replaceChildren(content);
+    window.scrollTo?.(0, 0);
+    replayScreen.querySelector<HTMLElement>("[data-back]")?.focus({ preventScroll: true });
+  }
+
+  /** Which replay button to give focus back to, and where the page was. */
+  let backTo = { index: 0, scroll: 0 };
 
   function backToAnswer() {
     if (!current) return;
@@ -256,10 +281,10 @@ export function start(root: ParentNode, options: AppOptions): App {
     replayScreen.hidden = true;
     replayScreen.replaceChildren();
     page.hidden = false;
-    show(current.view);
-    const button = current.view.querySelector<HTMLElement>(`[data-replay="${backTo}"]`);
-    button?.scrollIntoView?.({ block: "center" });
-    button?.focus({ preventScroll: true });
+    window.scrollTo?.(0, backTo.scroll);
+    current.view
+      .querySelector<HTMLElement>(`[data-replay="${backTo.index}"]`)
+      ?.focus({ preventScroll: true });
   }
 
   async function submit(raw: string) {
@@ -280,6 +305,7 @@ export function start(root: ParentNode, options: AppOptions): App {
       return;
     }
     busy = true;
+    asking = question;
     generation++;
     current = null;
     updateButton();
@@ -329,6 +355,7 @@ export function start(root: ParentNode, options: AppOptions): App {
       }
     } finally {
       busy = false;
+      asking = null;
       updateButton();
     }
   }

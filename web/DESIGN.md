@@ -12,6 +12,11 @@ lives in `src/styles/tokens.css`; `src/styles/main.css` uses only tokens.
 - **One action color.** Teal (`--color-hex`) means "do this": the ask button, links, focus. Gold is
   for titles, frames and labels; never for actions.
 - **The answer first.** In a result, the answer leads; assumptions, notes and the rows follow.
+- **Nothing moves by itself.** Hovering changes colors, never sizes, borders or line heights. What
+  changes while a game plays, loads or is typed has its room from the start: fixed columns and
+  heights, one line with an ellipsis, `.hold` for texts that take turns, `.dg` for changing numbers
+  (Rajdhani has no tabular figures, so `tabular-nums` does nothing with it). Things that appear
+  late (the winner, "morto", the event list beside the map) go over what is there.
 - **Dark only.** The look is the game client's; there is no light theme.
 - **Text from the API is text.** Views use lit-html templates, which escape every value; never
   `unsafeHTML`, `innerHTML` or inline styles (CSP).
@@ -68,7 +73,9 @@ lives in `src/styles/tokens.css`; `src/styles/main.css` uses only tokens.
   Data Dragon icons, the map, the controls (play, previous/next event, minute slider, speed, the
   YouTube link) and the gold lead with objective markers. It has its own screen
   (`#replay-screen`, up to `--replay-max` wide) in place of the page, so it never scrolls
-  sideways; "← Voltar à resposta" brings the page back, focus on the button that opened it.
+  sideways; it opens on the click, with the wait inside it, and "← Voltar à resposta" brings the
+  page back where it was, focus on the button that opened it. Each kill in the feed is one line, its
+  thick edge on the left for the blue side and on the right for the red.
 - **Chart** (`cz-chart`, uPlot): flat teal bars and lines with a faint wash under a single line,
   every value printed on bars, scatter series told apart by shape as well as color, the pie as SVG
   with a legend that lists every value. Tooltips on hover and tap; never drag-to-zoom.
@@ -76,7 +83,7 @@ lives in `src/styles/tokens.css`; `src/styles/main.css` uses only tokens.
   again at 1200 px (the same on any screen), its legend and the source credit.
 - **States** (`.result-state`): centered; a spinning ring while waiting (stops with reduced motion),
   a Cinzel title, the timer in teal (amber when it is a wait the API asked for).
-- **Status pill** (`.status-badge`): a dot and a tracked label; the dot pulses while connecting.
+- **Status pill** (`.status-badge`): a tracked label and, at the edge, a dot (so it never moves); the dot pulses while connecting.
 
 ## Layout
 
