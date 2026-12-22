@@ -78,6 +78,11 @@ lives in `src/styles/tokens.css`; `src/styles/main.css` uses only tokens.
   sideways; it opens on the click, with the wait inside it, and "← Voltar à resposta" brings the
   page back where it was, focus on the button that opened it. Each kill in the feed is one line, its
   thick edge on the left for the blue side and on the right for the red.
+  The score bar marks the winner from the start (a gold "Vitória" tag under the name) and counts
+  only the objectives the game had: grubs, Atakhan and the herald come and go with the years.
+- **Dragon icons** (`replay/dragon-icon.ts`): one flat silhouette per element, in its color, the same
+  in the score bar, on the gold chart, in its legend and in the event list; a plain gold diamond when
+  the element is unknown.
 - **Chart** (`cz-chart`, uPlot): flat teal bars and lines with a faint wash under a single line,
   every value printed on bars, scatter series told apart by shape as well as color, the pie as SVG
   with a legend that lists every value. Tooltips on hover and tap; never drag-to-zoom.
