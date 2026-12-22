@@ -143,9 +143,7 @@ public final class Transformer {
                     },
                     HashMap::new));
     private final PlayoffStages stages =
-        new PlayoffStages(
-            properties.stages(),
-            raw.cargo("tournaments").stream().map(row -> row.get("OverviewPage")).toList());
+        new PlayoffStages(properties.stages(), raw.cargo("tournaments"), raw.fetchedOn());
 
     void writeTo(DuckDbWriter db) {
       loadDataDragon();

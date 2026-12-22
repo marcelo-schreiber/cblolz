@@ -28,6 +28,8 @@ on:
       - "api/src/main/resources/application-eval.yml"
       - "api/src/main/resources/application-transform.yml"
       - "api/evals/dataset.yaml"
+      # DATA_TAG: new data changes the answers.
+      - "api/Dockerfile"
       - ".github/workflows/evals.yml"
   workflow_dispatch:
     inputs:
@@ -56,10 +58,6 @@ permissions:
 concurrency:
   group: evals
   cancel-in-progress: false
-
-env:
-  # The raw snapshot the database is built from (scripts/fetch-data.sh). Bump with a new Release.
-  DATA_TAG: data-cblol-v4
 
 jobs:
   evals:
@@ -93,7 +91,7 @@ jobs:
           # fetch-data.sh downloads with gh, which also reads Releases of a private repository.
           GH_TOKEN: ${{ github.token }}
         run: |
-          scripts/fetch-data.sh "$DATA_TAG"
+          scripts/fetch-data.sh   # the Release the Dockerfile names
           rm -f data/cblolz.duckdb
           java -jar target/cblolz-*.jar --spring.profiles.active=transform
 

@@ -3,6 +3,7 @@
 # This makes it possible to run the transformation (or use the database directly) without
 # Leaguepedia credentials.
 #
+#   scripts/fetch-data.sh                 # the Release this commit uses (DATA_TAG in the Dockerfile)
 #   scripts/fetch-data.sh data-cblol-v1
 #
 # Optional variables: REPO (owner/name on GitHub; default: the origin remote), BASE_URL (default:
@@ -11,7 +12,7 @@
 # CI's case).
 set -euo pipefail
 
-TAG=${1:?usage: scripts/fetch-data.sh <release tag>}
+TAG=${1:-$(sed -n 's/^ARG DATA_TAG=//p' "$(dirname "$0")/../Dockerfile")}
 DEST=${DEST:-.}
 USE_GH=false
 if [[ -z ${BASE_URL:-} ]]; then

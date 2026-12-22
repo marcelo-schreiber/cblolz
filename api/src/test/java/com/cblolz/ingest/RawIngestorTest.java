@@ -25,6 +25,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 import java.util.zip.GZIPInputStream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -134,6 +135,48 @@ class RawIngestorTest {
   }
 
   @Test
+  void refreshingASnapshotKeepsItsGamesWithoutTheCache() throws Exception {
+    try (FakeMediaWiki wiki = new FakeMediaWiki(RawIngestorTest::leaguepedia)) {
+      ingestor(wiki).run();
+      deleteCache();
+      int before = wiki.requests().size();
+
+      RawIngestor.Report report = ingestor(wiki).run();
+
+      assertThat(report.games()).isEqualTo(1);
+      assertThat(report.timelines()).isEqualTo(1);
+      // The match's version still comes from the kept file.
+      assertThat(report.ddragonVersions()).containsExactly("15.2.1");
+      assertThat(wiki.requests().subList(before, wiki.requests().size()))
+          .filteredOn(r -> "query".equals(r.param("action")) && r.param("titles") != null)
+          .extracting(r -> r.param("titles"))
+          .containsExactly("V5 data:Gone 2", "V5 data:Gone 2/Timeline");
+    }
+  }
+
+  @Test
+  void newGamesAreTheOnesTheSnapshotLacks() throws Exception {
+    try (FakeMediaWiki wiki = new FakeMediaWiki(RawIngestorTest::leaguepedia)) {
+      RawIngestor ingestor = ingestor(wiki);
+      assertThat(ingestor.hasNewGames()).isTrue();
+
+      ingestor.run();
+      assertThat(ingestor.hasNewGames()).isFalse();
+
+      Files.writeString(out.resolve("cargo/scoreboard_games.json"), "[{\"GameId\": \"g1\"}]");
+      assertThat(ingestor.hasNewGames()).isTrue();
+    }
+  }
+
+  private void deleteCache() throws Exception {
+    try (Stream<Path> files = Files.walk(cacheDir)) {
+      for (Path file : files.filter(Files::isRegularFile).toList()) {
+        Files.delete(file);
+      }
+    }
+  }
+
+  @Test
   void longValueListsAreQueriedInChunks() throws Exception {
     List<String> links =
         java.util.stream.IntStream.range(0, RawIngestor.VALUES_PER_QUERY + 10)
@@ -207,7 +250,8 @@ class RawIngestorTest {
             URI.create("http://unused"),
             List.of("en_US", "pt_BR"),
             List.of("champion.json"),
-            sampleGamesPerTab);
+            sampleGamesPerTab,
+            false);
     return new RawIngestor(
         client,
         dataDragon,

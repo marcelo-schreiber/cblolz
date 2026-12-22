@@ -1,0 +1,132 @@
+name: Data refresh
+
+# Adds the games Leaguepedia has gained since the last data Release: builds the database and the
+# image with them, publishes the next Release and opens a pull request that makes the Dockerfile use
+# it. The site changes only when that pull request is merged. With no new games it stops after a few
+# requests. A red run right after a round usually means Leaguepedia does not have every game yet
+# (the log names them): the next run tries again.
+on:
+  schedule:
+    # Monday and Tuesday, 9:17 in Brasília (not on the hour, when GitHub's scheduler is busiest).
+    - cron: "17 12 * * 1,2"
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: "Build and check, but publish nothing"
+        type: boolean
+        default: false
+      force:
+        description: "Also without new games (VOD links, placings and awards arrive later)"
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: data-refresh
+  cancel-in-progress: false
+
+jobs:
+  # Holds the Leaguepedia login and cannot write to the repository.
+  build:
+    name: Download, build and check
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    # Holds LEAGUEPEDIA_BOT_USER and LEAGUEPEDIA_BOT_PASSWORD; only main may use it.
+    environment: data
+    permissions:
+      contents: read
+    outputs:
+      status: ${{ steps.refresh.outputs.status }}
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+          cache-dependency-path: api/pom.xml
+
+      # Tests and gates run in the CI workflow; here only the jar is needed.
+      - name: Build the jar
+        run: ./mvnw -B -ntp package -DskipTests -Djacoco.skip=true
+
+      - name: Build the next snapshot and database
+        id: refresh
+        env:
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          LEAGUEPEDIA_BOT_USER: ${{ secrets.LEAGUEPEDIA_BOT_USER }}
+          LEAGUEPEDIA_BOT_PASSWORD: ${{ secrets.LEAGUEPEDIA_BOT_PASSWORD }}
+          FORCE: ${{ inputs.force || 'false' }}
+        run: |
+          if [[ -z $LEAGUEPEDIA_BOT_USER || -z $LEAGUEPEDIA_BOT_PASSWORD ]]; then
+            echo "::error::Missing LEAGUEPEDIA_BOT_USER or LEAGUEPEDIA_BOT_PASSWORD in the 'data' environment"
+            exit 1
+          fi
+          args=()
+          if [[ $FORCE == true ]]; then args+=(--force); fi
+          code=0
+          scripts/refresh-data.sh "${args[@]}" || code=$?
+          if [[ $code == 3 ]]; then
+            echo "::error::Leaguepedia does not have every game yet (see the log). The next run tries again."
+          fi
+          if [[ $code != 0 ]]; then exit "$code"; fi
+          status=$(cat build/refresh/out/status)
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          if [[ $status == ready ]]; then
+            cat build/refresh/out/summary.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No new games." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      # The same checks as CI's, before anything is published.
+      - name: Build and check the image
+        if: steps.refresh.outputs.status == 'ready'
+        run: |
+          sha=$(sha256sum build/refresh/out/raw-cblol.tar.zst | cut -d' ' -f1)
+          docker build -t cblolz:data --build-context release=build/refresh/out \
+            --build-arg "DATA_SHA256=$sha" .
+          scripts/docker-check.sh cblolz:data
+
+      - name: Keep the packages
+        if: steps.refresh.outputs.status == 'ready'
+        uses: actions/upload-artifact@v7
+        with:
+          name: data
+          path: api/build/refresh/out/
+          retention-days: 7
+          if-no-files-found: error
+
+  # Can write to the repository and has no login. Runs only this commit's scripts.
+  publish:
+    name: Release and pull request
+    needs: build
+    if: needs.build.outputs.status == 'ready' && !inputs.dry-run && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: data
+          path: data-out
+
+      - name: Publish
+        env:
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          api/scripts/publish-data.sh data-out

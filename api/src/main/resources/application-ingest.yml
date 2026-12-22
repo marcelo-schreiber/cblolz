@@ -14,7 +14,8 @@ ingest:
   # league ran as LTA South (there is no "CBLOL 2025" on Leaguepedia). Left out on purpose:
   # showmatches, the North+South LTA events and seasons before 2022 (match-v4, roadmap 14.5). A
   # promotion page belongs to the season it is for and is played at the end of the year before.
-  # See "Leaguepedia coverage" in CLAUDE.md before adding pages.
+  # A page may be listed before its first game: it enters the database with it.
+  # See "Leaguepedia facts" in CLAUDE.md before adding pages.
   tournaments:
     - CBLOL/2022 Season/Split 1
     - CBLOL/2022 Season/Split 1 Playoffs
@@ -39,9 +40,12 @@ ingest:
     - CBLOL/2026 Season/Split 2
     - CBLOL/2026 Season/Split 2 Playoffs
     - CBLOL/2027 Season/Promotion
+    - CBLOL/2027 Season/Cup
   # 0 snapshots every game. N > 0 keeps the first N games of each page and tab (a quick end-to-end
   # check of new pages): --ingest.sample-games-per-tab=1 --ingest.output-dir=raw/sample
   sample-games-per-tab: 0
+  # true: do nothing when Leaguepedia has no game the snapshot lacks (scripts/refresh-data.sh).
+  only-if-new-games: false
   ddragon-url: https://ddragon.leagueoflegends.com
   ddragon-languages: [en_US, pt_BR]
   ddragon-files: [champion.json, item.json, runesReforged.json, summoner.json]

@@ -1,5 +1,6 @@
 # Build
 target/
+build/
 
 # Data: raw Leaguepedia cache and generated databases are published via GitHub Releases, never committed
 raw/

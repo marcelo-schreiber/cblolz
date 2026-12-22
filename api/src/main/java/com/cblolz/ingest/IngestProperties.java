@@ -12,6 +12,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param sampleGamesPerTab 0 (the default) snapshots every game; N keeps only the first N games of
  *     each tournament page and MatchSchedule tab, a small snapshot that still reaches every stage,
  *     to check a new season end to end before downloading all of it
+ * @param onlyIfNewGames true stops, leaving the snapshot as it is, when Leaguepedia has no game
+ *     that the snapshot in {@code outputDir} lacks (scripts/refresh-data.sh)
  */
 @ConfigurationProperties(prefix = "ingest")
 public record IngestProperties(
@@ -20,7 +22,8 @@ public record IngestProperties(
     URI ddragonUrl,
     List<String> ddragonLanguages,
     List<String> ddragonFiles,
-    Integer sampleGamesPerTab) {
+    Integer sampleGamesPerTab,
+    boolean onlyIfNewGames) {
 
   public IngestProperties {
     Objects.requireNonNull(outputDir, "ingest.output-dir");

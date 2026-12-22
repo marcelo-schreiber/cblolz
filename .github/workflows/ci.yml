@@ -47,18 +47,17 @@ jobs:
     defaults:
       run:
         working-directory: api
-    env:
-      # Same raw snapshot as the Dockerfile (DATA_TAG there); bump both with a new Release.
-      DATA_TAG: data-cblol-v4
     steps:
       - uses: actions/checkout@v7
 
-      # The repository is private: the Dockerfile's ADD cannot fetch the Release, so it comes from
-      # a local build context (its SHA-256 is checked again inside the build).
+      # The Release the Dockerfile names, through a local build context (its SHA-256 is checked
+      # again inside the build).
       - name: Download the raw snapshot
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release download "$DATA_TAG" --repo "${{ github.repository }}" --pattern 'raw-*.tar.zst' --dir dist
+        run: |
+          tag=$(sed -n 's/^ARG DATA_TAG=//p' Dockerfile)
+          gh release download "$tag" --repo "${{ github.repository }}" --pattern 'raw-*.tar.zst' --dir dist
 
       - name: Build the image
         run: docker build -t cblolz:ci --build-context release=dist .
