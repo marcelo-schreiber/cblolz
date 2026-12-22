@@ -16,10 +16,10 @@
   },
   "devDependencies": {
     "@types/node": "26.6.12",
-    "prettier": "3.10.2",
-    "typescript": "7.0.2",
+    "prettier": "3.10.3",
+    "typescript": "7.1.2",
     "vitest": "5.1.2",
-    "wrangler": "4.173.1"
+    "wrangler": "4.176.0"
   },
   "packageManager": "pnpm@12.28.0"
 }
