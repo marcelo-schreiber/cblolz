@@ -96,13 +96,13 @@ block() { printf '```\n%s\n```\n' "$(tr -d '`' <<<"$1")"; }
   echo "New data: \`$tag\`, $count games ($number_added new since \`data-cblol-v$last\`), database $size MB."
   echo
   if [[ -n $new_pages ]]; then
-    echo "**First games of a tournament.** Before merging, update the site copy (title, description, FAQ in \`web/index.html\`), \`README.md\` and \`CLAUDE.md\`:"
+    echo "**First games of a tournament** (listed below). Before merging, update the site copy (title, description, FAQ in \`web/index.html\`), \`README.md\` and \`CLAUDE.md\`. After merging, run the Evals workflow by hand."
     block "$new_pages"
     echo
   fi
   if [[ -n $added ]]; then echo "Games added:"; block "$added"; echo; fi
   if [[ -n $removed ]]; then echo "Games removed:"; block "$removed"; echo; fi
-  echo "To merge: approve the CI run (GitHub holds it on a pull request opened by a workflow), wait for it, merge. The site only changes then. The evals run on \`main\` afterwards."
+  echo "To merge: approve the CI run (GitHub holds it on a pull request opened by a workflow), wait for it, merge. The site only changes then."
 } > "$OUT/summary.md"
 {
   echo "Dados do CBLOL até $(jq -r '.fetchedAt[:10]' "$raw/manifest.json"): $count jogos. Torneios:"
