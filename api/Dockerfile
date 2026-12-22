@@ -15,7 +15,8 @@
 ARG JDK_IMAGE=eclipse-temurin:25-jdk-noble@sha256:e1a6ad3d4280bd8c0e501c240b51c85534caf2322a2ae9156fc64ed263f3892f
 ARG JRE_IMAGE=eclipse-temurin:25-jre-noble@sha256:22979b66470fe2b26bfe2716793388ddcc131cc6965772f1d0383c8154138fdd
 
-# The raw snapshot the database is built from: bump with a new Release (and DATA_TAG in evals.yml).
+# The raw snapshot the database is built from. The only place with the Release's tag: ci.yml, evals.yml
+# and scripts/fetch-data.sh read it from here, and scripts/publish-data.sh bumps it.
 ARG DATA_TAG=data-cblol-v4
 ARG DATA_FILE=raw-cblol.tar.zst
 ARG DATA_SHA256=42083947d40aa57ad3351e9f4822674996da5aa3a64beaeeb0cdf81a7ddec5de

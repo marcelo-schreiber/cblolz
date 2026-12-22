@@ -111,7 +111,7 @@ Needs Java 25 and Node 26 (`mise install` in `api/` and `web/`) and pnpm (`mise 
 
 ```bash
 # 1. API (from api/)
-scripts/fetch-data.sh data-cblol-v3           # raw match data from the Release
+scripts/fetch-data.sh                          # raw match data from the Release
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=transform   # build the database (~20 s)
 echo 'LLM_API_KEY=your-key' > .env
 ./mvnw spring-boot:run                         # http://localhost:8080
