@@ -33,6 +33,7 @@ final class NumberCheck {
   private static final BigDecimal SIXTY = BigDecimal.valueOf(60);
   private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
   private static final BigDecimal THOUSAND = BigDecimal.valueOf(1000);
+  private static final BigDecimal MILLION = BigDecimal.valueOf(1_000_000);
 
   /** Longer than any number of the data; keeps what a hostile reply costs to check small. */
   private static final int MAX_DIGITS = 24;
@@ -40,18 +41,19 @@ final class NumberCheck {
   /** 55:14, 55 min 14 s, 55 minutos e 14 segundos. */
   private static final Pattern MINUTES_AND_SECONDS =
       Pattern.compile(
-          "(?<minutes>\\p{Nd}{1,4})(?::(?<clock>\\p{Nd}{2})(?!\\p{Nd})"
-              + "|\\s*(?:minutos?|min|m)\\s*(?:e\\s+)?(?<seconds>\\p{Nd}{1,2})\\s*(?:segundos?|seg|s)\\b)");
+          "(?<minutes>\\d{1,4})(?::(?<clock>\\d{2})(?!\\d)"
+              + "|\\s*(?:minutos?|min|m)\\s*(?:e\\s+)?(?<seconds>\\d{1,2})\\s*(?:segundos?|seg|s)\\b)");
 
   /** A number and the unit that changes what it stands for, on folded text (º becomes o). */
   private static final Pattern NUMBER =
       Pattern.compile(
-          "(?<digits>\\p{Nd}+(?:[.,]\\p{Nd}+)*)"
+          "(?<digits>\\d+(?:[.,]\\d+)*+)"
               + "(?:\\s*(?:(?<percent>%|por cento\\b)|(?<thousands>(?:mil|k)\\b)"
+              + "|(?<millions>milh(?:ao|oes)\\b)"
               + "|(?<minutes>(?:minutos?|min)\\b))|(?<ordinal>[oa]\\b))?");
 
   /** 1.234 or 1.234.567: the separators may be of thousands. */
-  private static final Pattern GROUPED = Pattern.compile("\\p{Nd}{1,3}(?:[.,]\\p{Nd}{3})+");
+  private static final Pattern GROUPED = Pattern.compile("\\d{1,3}(?:[.,]\\d{3})+");
 
   /**
    * Numbers from 20 up in words. The prompt asks for digits and no real answer had one, so they are
@@ -61,16 +63,18 @@ final class NumberCheck {
       Pattern.compile(
           "\\b(?:vinte|trinta|quarenta|cinquenta|sessenta|setenta|oitenta|noventa|cem"
               + "|(?<!por )cento|duzent[oa]s|trezent[oa]s|quinhent[oa]s|\\p{L}+cent[oa]s"
-              + "|(?<!\\p{Nd}\\s?)mil|milhao|milhoes|milhar(?:es)?)\\b");
+              + "|(?<!\\d\\s?)mil(?:hao|hoes)?|milhar(?:es)?)\\b");
 
-  private static final Pattern DIGITS = Pattern.compile("\\p{Nd}+");
-  private static final Pattern DECIMAL = Pattern.compile("\\p{Nd}+\\.\\p{Nd}+");
+  private static final Pattern DIGITS = Pattern.compile("\\d+");
+  private static final Pattern DECIMAL = Pattern.compile("\\d+\\.\\d+");
+  private static final Pattern CLOCK = Pattern.compile("(\\d{1,4}):(\\d{2})(?!\\d)");
   private static final Pattern MARKS = Pattern.compile("\\p{M}+");
 
   private enum Unit {
     NONE,
     PERCENT,
     THOUSANDS,
+    MILLIONS,
     MINUTES,
     MINUTES_AND_SECONDS,
     ORDINAL
@@ -171,9 +175,11 @@ final class NumberCheck {
               ? Unit.PERCENT
               : number.group("thousands") != null
                   ? Unit.THOUSANDS
-                  : number.group("minutes") != null
-                      ? Unit.MINUTES
-                      : number.group("ordinal") != null ? Unit.ORDINAL : Unit.NONE;
+                  : number.group("millions") != null
+                      ? Unit.MILLIONS
+                      : number.group("minutes") != null
+                          ? Unit.MINUTES
+                          : number.group("ordinal") != null ? Unit.ORDINAL : Unit.NONE;
       found.add(new Written(unit, values(number.group("digits"))));
     }
     return found;
@@ -195,12 +201,15 @@ final class NumberCheck {
         : List.of(decimal);
   }
 
-  /** Lower case without accents, and every form of a digit (９, ⁹, ⑨) as the plain one. */
+  /** Lower case without accents, and every form of a digit (９, ⁹, ٩) as the plain one. */
   private static String fold(String text) {
-    return MARKS
-        .matcher(Normalizer.normalize(text, Normalizer.Form.NFKD))
-        .replaceAll("")
-        .toLowerCase(Locale.ROOT);
+    String plain = MARKS.matcher(Normalizer.normalize(text, Normalizer.Form.NFKD)).replaceAll("");
+    StringBuilder folded = new StringBuilder(plain.length());
+    plain
+        .codePoints()
+        .map(c -> Character.isDigit(c) ? '0' + Character.digit(c, 10) : c)
+        .forEach(folded::appendCodePoint);
+    return folded.toString().toLowerCase(Locale.ROOT);
   }
 
   /** A set of numbers, looked up as they look with the written number's unit and decimals. */
@@ -214,13 +223,20 @@ final class NumberCheck {
       values.add(value.abs().stripTrailingZeros());
     }
 
-    /** Every number in {@code text}: 14.10 counts as 14.1 and as 14 and 10 (dates, patches). */
+    /**
+     * Every number in {@code text}: 14.10 counts as 14.1 and as 14 and 10 (dates, patches), and
+     * 55:14 also as the 3314 that a written 55:14 stands for.
+     */
     void addAll(String text) {
       for (Pattern pattern : List.of(DIGITS, DECIMAL)) {
         Matcher matcher = pattern.matcher(text);
         while (matcher.find()) {
           add(new BigDecimal(matcher.group()));
         }
+      }
+      Matcher clock = CLOCK.matcher(text);
+      while (clock.find()) {
+        add(new BigDecimal(clock.group(1)).multiply(SIXTY).add(new BigDecimal(clock.group(2))));
       }
     }
 
@@ -253,6 +269,7 @@ final class NumberCheck {
                 ? List.of(value, value.multiply(HUNDRED))
                 : List.of(value);
         case THOUSANDS -> List.of(value.divide(THOUSAND));
+        case MILLIONS -> List.of(value.divide(MILLION));
         case MINUTES -> List.of(value, value.divide(SIXTY, MAX_DIGITS, RoundingMode.HALF_UP));
         // The rows may have seconds (3314) or minutes (55.23).
         case MINUTES_AND_SECONDS -> List.of(value, value.multiply(SIXTY));

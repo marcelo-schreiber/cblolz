@@ -45,10 +45,6 @@ record WrittenAnswer(String text, List<Answer.Item> items, Chart chart, boolean 
     items = List.copyOf(items);
   }
 
-  WrittenAnswer(String text, List<Answer.Item> items) {
-    this(text, items, null, false);
-  }
-
   /**
    * The reply, with its chart if that fits {@code result}. A text with a number that {@code
    * numbers} does not accept becomes the fallback sentence, and one such item takes the whole list
