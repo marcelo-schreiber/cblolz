@@ -643,9 +643,13 @@ export class CzReplay extends LitElement {
         .team .name {
           padding: 3px 6px;
         }
-        /* The lead points at the side ahead instead of naming it (the names need the width). */
+        /* The lead points at the side ahead instead of naming it (the names need the width);
+           screen readers still get the name. */
         .lead .who {
-          display: none;
+          position: absolute;
+          width: 1px;
+          overflow: hidden;
+          clip-path: inset(50%);
         }
         .lead .to {
           display: inline;
@@ -776,6 +780,8 @@ export class CzReplay extends LitElement {
         /* --free is measured in JS (viewport minus the bars above and below the map). */
         width: max(200px, min(100%, 620px, var(--free, calc(100dvh - 350px))));
         aspect-ratio: 1;
+        /* Or the canvas, still at its old size, would keep the box from shrinking. */
+        min-height: 0;
         border: 1px solid var(--color-gold-4);
         background: #000;
         box-sizing: border-box;

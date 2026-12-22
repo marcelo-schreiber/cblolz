@@ -109,7 +109,7 @@ function tableTemplate(data: AnswerData, games: GameRef[] | null = null): Templa
 
 /** "TitaN — INTZ x RED Canids · CBLOL 2023" as the name and what it is about; null without a dash. */
 function splitLabel(label: string): { name: string; detail: string } | null {
-  const [, name, detail] = /^(.+?)\s+[—–-]\s+(.+)$/.exec(label) ?? [];
+  const [, name, detail] = /^(.+?)\s+[—–]\s+(.+)$/.exec(label) ?? [];
   return name && detail ? { name, detail } : null;
 }
 

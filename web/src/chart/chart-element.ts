@@ -371,7 +371,8 @@ export class CzChart extends LitElement {
     // then swaps it (the viewport is only a guess for a chart that is not displayed yet).
     this.narrow = (this.clientWidth || window.innerWidth - 80) < NARROW;
     this.sizer = new ResizeObserver(() => {
-      const narrow = this.clientWidth > 0 && this.clientWidth < NARROW;
+      if (this.clientWidth === 0) return; // hidden (a replay is open): keep what was drawn
+      const narrow = this.clientWidth < NARROW;
       if (narrow !== this.narrow) this.narrow = narrow;
     });
     this.sizer.observe(this);
