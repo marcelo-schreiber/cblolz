@@ -104,6 +104,20 @@ class AskApiIT {
     assertThat(body.path("assumptions").get(0).asText()).contains("todos os jogos");
   }
 
+  /** After a start, in the background: the test's app asked as soon as it was ready. */
+  @Test
+  void theDaysSpendingIsAskedOnceAtTheStart() throws Exception {
+    long deadline = System.nanoTime() + java.time.Duration.ofSeconds(10).toNanos();
+    while (LLM.usageRequests().isEmpty() && System.nanoTime() < deadline) {
+      Thread.sleep(20);
+    }
+
+    assertThat(LLM.usageRequests())
+        .singleElement()
+        .asString()
+        .matches("Bearer sk-test-key limit=1&from=\\d{4}-\\d\\d-\\d\\dT00:00:00Z");
+  }
+
   @Test
   void aForbiddenSqlIsCorrectedBeforeAnswering() throws Exception {
     int before = LLM.requests().size();

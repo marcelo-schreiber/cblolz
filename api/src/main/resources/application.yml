@@ -146,6 +146,11 @@ llm:
   max-question-length: 500
   # Estimated spending per UTC day, all questions together (US$ 5 of credit last 45+ days).
   daily-budget-usd: 0.11
+  # The part of it the web app may spend after a start until the provider says what the account
+  # already spent today (GET /v1/account/usage; SpendingSeed). Room for two questions at their worst
+  # case, ~130 usual ones. A provider without that endpoint stays here until the UTC day changes:
+  # raise it to daily-budget-usd to do without the check.
+  daily-budget-until-known-usd: 0.02
   # New attempts after HTTP 429 or 5xx (waits of 1 s, 2 s); 401 and 402 stop at once.
   rate-limit-retries: 2
   retry-backoff: 1s
@@ -193,7 +198,8 @@ api:
   client-ip: ${API_CLIENT_IP:remote-addr}
   per-minute: 5
   per-hour: 30
-  # LLM spending per IP per UTC day: ~25 to 100 questions, more than anyone asks, and the day's
+  # LLM spending per IP per UTC day: ~18 usual questions (US$ 0.00014 each, and the next one starts
+  # only while its worst case, US$ 0.0074, still fits), more than almost anyone asks, and the day's
   # cap (llm.daily-budget-usd) then takes at least 11 IPs to spend, not 2 or 3.
   per-ip-daily-usd: 0.01
   # After a question whose SQL ran out of memory or time (a new worker, ~13 s on Render), its IP

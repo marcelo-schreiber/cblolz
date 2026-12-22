@@ -40,7 +40,7 @@ final class GuardedLlm implements AutoCloseable {
       throw new AnalystException(Kind.TIMEOUT, "Question deadline passed");
     }
     List<Message> snapshot = List.copyOf(messages);
-    BigDecimal worst = properties.worstCaseCostUsd(Message.chars(snapshot), mode);
+    BigDecimal worst = properties.worstCaseCostUsd(PromptTokens.atMost(snapshot), mode);
     if (run.overCap(worst)) {
       // The client's share left today does not cover this call's worst case (PI-001).
       throw new AnalystException(

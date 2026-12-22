@@ -15,6 +15,7 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.Executors;
 
 /** A local OpenAI-compatible /v1/chat/completions standing in for the LLM provider in tests. */
 public final class FakeLlmServer implements AutoCloseable {
@@ -28,10 +29,16 @@ public final class FakeLlmServer implements AutoCloseable {
   private final HttpServer server;
   private final List<Request> requests = new CopyOnWriteArrayList<>();
   private final Deque<Response> script = new ArrayDeque<>();
+  private final List<String> usageRequests = new CopyOnWriteArrayList<>();
+  private final Deque<Response> usageScript = new ArrayDeque<>();
+  private volatile Runnable onUsage = () -> {};
 
   public FakeLlmServer() throws IOException {
     server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
     server.createContext("/v1/chat/completions", this::handle);
+    server.createContext("/v1/account/usage", this::handleUsage);
+    // A slow answer does not hold the next request.
+    server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
     server.start();
   }
 
@@ -74,6 +81,62 @@ public final class FakeLlmServer implements AutoCloseable {
     return root.toString();
   }
 
+  /** The next answers of the account's usage; after them, nothing spent in the window asked for. */
+  public synchronized FakeLlmServer usage(Response response) {
+    usageScript.add(response);
+    return this;
+  }
+
+  public FakeLlmServer usage(String body) {
+    return usage(new Response(200, body, 0));
+  }
+
+  /** Runs when the usage is asked for, before the answer. */
+  public void onUsage(Runnable action) {
+    onUsage = action;
+  }
+
+  /** "Authorization query" of each request for the usage. */
+  public List<String> usageRequests() {
+    return usageRequests;
+  }
+
+  private void handleUsage(HttpExchange exchange) throws IOException {
+    try (exchange) {
+      String query = exchange.getRequestURI().getQuery();
+      usageRequests.add(exchange.getRequestHeaders().getFirst("Authorization") + " " + query);
+      onUsage.run();
+      Response response;
+      synchronized (this) {
+        response = usageScript.poll();
+      }
+      if (response == null) {
+        String from = query.substring(query.indexOf("from=") + "from=".length());
+        response =
+            new Response(
+                200,
+                "{\"spend\":{\"currency\":\"USD\",\"model\":0,\"from\":\"%s\"}}".formatted(from),
+                0);
+      }
+      send(exchange, response);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+    }
+  }
+
+  private static void send(HttpExchange exchange, Response response)
+      throws IOException, InterruptedException {
+    if (response.delayMillis() > 0) {
+      Thread.sleep(response.delayMillis());
+    }
+    byte[] body = response.body().getBytes(UTF_8);
+    exchange.getResponseHeaders().add("Content-Type", "application/json");
+    exchange.sendResponseHeaders(response.status(), body.length);
+    try (OutputStream out = exchange.getResponseBody()) {
+      out.write(body);
+    }
+  }
+
   private void handle(HttpExchange exchange) throws IOException {
     try (exchange) {
       requests.add(
@@ -85,15 +148,7 @@ public final class FakeLlmServer implements AutoCloseable {
         response =
             script.isEmpty() ? new Response(200, completion("{}", 10, 0, 1, 0), 0) : script.poll();
       }
-      if (response.delayMillis() > 0) {
-        Thread.sleep(response.delayMillis());
-      }
-      byte[] body = response.body().getBytes(UTF_8);
-      exchange.getResponseHeaders().add("Content-Type", "application/json");
-      exchange.sendResponseHeaders(response.status(), body.length);
-      try (OutputStream out = exchange.getResponseBody()) {
-        out.write(body);
-      }
+      send(exchange, response);
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
     }

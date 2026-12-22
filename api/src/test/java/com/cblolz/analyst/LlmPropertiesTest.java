@@ -41,12 +41,12 @@ class LlmPropertiesTest {
   @Test
   void theWorstCaseOfACallIsEveryPromptTokenUncachedAndEveryOutputTokenUsed() throws Exception {
     LlmProperties properties = bind(Map.of());
-    // qwen4: 0.057 in, 0.339 out per 1M. 10,000 characters: 64 + 5,000 + 1 prompt tokens.
+    // qwen4: 0.057 in, 0.339 out per 1M. 10,000 prompt tokens and 64 around them.
     BigDecimal sql = properties.worstCaseCostUsd("qwen4-35b-a3b", 10_000, LlmClient.Mode.SQL);
     assertThat(sql)
         .isEqualByComparingTo(
             new BigDecimal("0.057")
-                .multiply(BigDecimal.valueOf(5_065))
+                .multiply(BigDecimal.valueOf(10_064))
                 .add(new BigDecimal("0.339").multiply(BigDecimal.valueOf(768)))
                 .divide(BigDecimal.valueOf(1_000_000)));
     assertThat(properties.worstCaseCostUsd("qwen4-35b-a3b", 10_000, LlmClient.Mode.ANSWER))
@@ -79,6 +79,7 @@ class LlmPropertiesTest {
     assertThat(properties.thinking()).isEqualTo(Thinking.OFF);
     assertThat(properties.baseUrl()).isEqualTo("https://api.empiriolabs.ai");
     assertThat(properties.dailyBudgetUsd()).isEqualByComparingTo("0.11");
+    assertThat(properties.dailyBudgetUntilKnownUsd()).isEqualByComparingTo("0.02");
     assertThat(properties.questionTimeout()).isEqualTo(Duration.ofSeconds(60));
     assertThat(properties.maxSqlAttempts()).isEqualTo(3);
     assertThat(properties.maxLlmCalls()).isEqualTo(4);

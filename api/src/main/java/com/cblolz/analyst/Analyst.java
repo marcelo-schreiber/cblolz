@@ -35,10 +35,13 @@ public final class Analyst implements AutoCloseable {
   static final Duration BUSY_WAIT = Duration.ofSeconds(2);
 
   /**
-   * Characters per output token of a SQL reply, for the estimate of a question's worst case: the
-   * reply goes back in the prompt of the next attempt, where it counts at 1 token per 2 characters.
+   * Bytes per output token of a SQL reply, for the estimate of a question's worst case: the reply
+   * goes back in the prompt of the next attempt, where it counts at 1 token per byte.
    */
-  static final int REPLY_CHARS_PER_TOKEN = 4;
+  static final int REPLY_BYTES_PER_TOKEN = 4;
+
+  /** The character with the most UTF-8 bytes per {@code char}, for the longest variable texts. */
+  private static final String WIDE = "€";
 
   /** Control characters other than tab and line breaks make a question invalid. */
   private static final Pattern CONTROL = Pattern.compile("[\\p{Cc}&&[^\\t\\n\\r]]");
@@ -136,28 +139,31 @@ public final class Analyst implements AutoCloseable {
   /**
    * The most one question may cost, estimated from the limits: every SQL attempt with the longest
    * question and the previous replies at {@code sql-max-tokens} sent back, then the answer call
-   * ({@link AnswerPrompt#worstCaseChars}), each at its worst case over the model chain. The API
+   * ({@link AnswerPrompt#worstCaseTokens}), each at its worst case over the model chain. The API
    * refuses a question when the client's share left today does not cover this, so a question that
-   * starts can finish (PI-001).
+   * starts can finish (PI-001). An estimate, as a reply's length in bytes is one; each call's own
+   * worst case is counted on its real prompt.
    *
    * @throws AnalystException of kind DATA_UNAVAILABLE if the schema cannot be read
    */
   public BigDecimal worstCaseQuestionUsd() {
-    int system = prompt().sqlSystem().length();
-    int question = SqlPrompt.question("x".repeat(properties.maxQuestionLength())).length();
-    int reply = properties.sqlMaxTokens() * REPLY_CHARS_PER_TOKEN;
+    int system = PromptTokens.system(prompt().sqlSystem());
+    int question =
+        PromptTokens.any(SqlPrompt.question(WIDE.repeat(properties.maxQuestionLength())));
+    int reply = properties.sqlMaxTokens() * REPLY_BYTES_PER_TOKEN;
     int correction =
         Math.max(
-            SqlPrompt.sqlFailed("x".repeat(SqlPrompt.MAX_FAILURE_DETAIL_CHARS)).length(),
-            SqlPrompt.invalidJson().length());
+            PromptTokens.any(
+                SqlPrompt.sqlFailed(WIDE.repeat(SqlPrompt.MAX_FAILURE_DETAIL_CHARS + 1))),
+            PromptTokens.any(SqlPrompt.invalidJson()));
     int sqlCalls = Math.min(properties.maxSqlAttempts(), properties.maxLlmCalls() - 1);
     BigDecimal total = BigDecimal.ZERO;
     for (int previous = 0; previous < sqlCalls; previous++) {
-      int chars = system + question + previous * (reply + correction);
-      total = total.add(properties.worstCaseCostUsd(chars, Mode.SQL));
+      int tokens = system + question + previous * (reply + correction);
+      total = total.add(properties.worstCaseCostUsd(tokens, Mode.SQL));
     }
     return total.add(
-        properties.worstCaseCostUsd(AnswerPrompt.worstCaseChars(question, reply), Mode.ANSWER));
+        properties.worstCaseCostUsd(AnswerPrompt.worstCaseTokens(question, reply), Mode.ANSWER));
   }
 
   private Answer ask(String question, boolean writeAnswer, BigDecimal costCapUsd) {
@@ -225,16 +231,16 @@ public final class Analyst implements AutoCloseable {
           return new Answer(null, plan.sql(), plan.assumptions(), result, run.usage());
         }
         QueryResult seen = forWriter.apply(result);
-        int shown = AnswerPrompt.shownRows(seen, executor.maxRows(), json);
+        AnswerPrompt.Shown shown = AnswerPrompt.shown(seen, executor.maxRows(), json);
         LlmReply written =
-            llm.call(AnswerPrompt.messages(question, plan, seen, shown, json), Mode.ANSWER, run);
+            llm.call(AnswerPrompt.messages(question, plan, seen, shown), Mode.ANSWER, run);
         WrittenAnswer text =
             WrittenAnswer.parse(
                 written.content(),
                 json,
                 executor.maxRows(),
                 result,
-                new NumberCheck(plan.sql(), seen, shown));
+                new NumberCheck(plan.sql(), seen, shown.count()));
         // A list longer than the result is not about its rows (PI-002). Cutting it would leave
         // half a list under a sentence that promises all of it: the table speaks instead.
         if (text.items().size() > result.rows().size()) {

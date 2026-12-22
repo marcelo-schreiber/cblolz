@@ -156,6 +156,19 @@ class SpringAiLlmClientTest {
     assertThat(reply.millis()).isNotNegative();
   }
 
+  /** A reply without its tokens would count as free. */
+  @Test
+  void aReplyWithoutUsageCountsAtItsWorstCase() {
+    server.then(new FakeLlmServer.Response(200, FakeLlmServer.completion("ok", 0, 0, 0, 0), 0));
+
+    LlmReply reply = client("qwen3-7-flash", Thinking.OFF).complete(MESSAGES, Mode.ANSWER);
+
+    assertThat(reply.costUsd())
+        .isEqualByComparingTo(
+            LlmTestSupport.properties(server.baseUrl(), "qwen3-7-flash", Thinking.OFF)
+                .worstCaseCostUsd(PromptTokens.atMost(MESSAGES), Mode.ANSWER));
+  }
+
   @Test
   void rateLimitsAndServerErrorsAreRetriedAFewTimes() {
     server.thenStatus(429).thenStatus(503).thenContent("ok");

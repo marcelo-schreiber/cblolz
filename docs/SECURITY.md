@@ -26,7 +26,8 @@ production container), never against the live site.
 | The generated SQL | never leaves the API (it stays in the server log) |
 | Body sent to the provider | fixed list of parameters (configured model, messages, `max_tokens`, `temperature`, `seed`, `response_format`, `enable_thinking`); never tools or web search, which are billed separately. A test checks the body for each model |
 | Calls per question | up to 3 SQL attempts and 4 LLM calls, 20 s per call, 60 s per question, 15 s reserved for the answer |
-| Spending | global daily cap of US$ 0.11; each call reserves its worst case before it is made |
+| Rows and column names sent to the model that writes the answer | up to 8 KB and 2 KB, always; what does not fit is cut, with a mark |
+| Spending | global daily cap of US$ 0.11; each call reserves its worst case before it is made (one token per byte of anything a visitor or the model wrote). After a restart, the API reads what the day already cost from the provider, and until it knows, only US$ 0.02 may be spent |
 | Chart and game of an answer | a chart names columns of the result, never values, and is dropped unless they exist and fit its type; which game a row is about is found in the rows (ids of real games), never in the model's text, and the game's name comes from the data |
 
 On the page, everything that comes from the API goes in as text (`textContent`), never as HTML, and
@@ -39,7 +40,7 @@ https YouTube links, checked when the data is built and again in the browser.
 | Limit | Default |
 | --- | --- |
 | Questions per IP | 5 per minute, 30 per hour, 1 at a time |
-| LLM spending per IP | US$ 0.01 per UTC day; a question starts only if what is left covers its worst case (~US$ 0.0066), and it can never spend more than what is left |
+| LLM spending per IP | US$ 0.01 per UTC day; a question starts only if what is left covers its worst case (~US$ 0.0074), and it can never spend more than what is left. Kept in memory: a restart clears it, and the global cap bounds that |
 | `/api/status` and `/actuator/health` per IP | 120 per minute, then `429` until the minute turns |
 | Replays (`/api/games/{id}/replay`) per IP | 20 per minute, then `429` until the minute turns; no LLM, the last 12 games stay in memory |
 | Wait after a query that ran out of memory or time | 1 min, doubling with each new one, up to 1 h |
@@ -83,7 +84,8 @@ the server log:
 - an 8-character code instead of the IP (HMAC-SHA256 with a random key that changes on every
   restart and is never stored): it lets one follow a client during one run, not recover the IP;
 - every 15 minutes, an `API_STATS` line with the counts (answered, refused by the limit, busy,
-  heavy queries, answers with a number that is not in the rows, each kind of error) and the day's estimated spending, with no IP or question.
+  heavy queries, answers with a number that is not in the rows, LLM calls that cost more than they
+  reserved, each kind of error) and the day's estimated spending, with no IP or question.
 
 The log stays on Render for as long as the plan keeps it. The question also goes to the LLM
 provider (EmpirioLabs AI) to generate the SQL and the answer. Do not put personal data in
