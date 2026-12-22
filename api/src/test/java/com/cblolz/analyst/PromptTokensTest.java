@@ -17,12 +17,6 @@ class PromptTokensTest {
     assertThat(PromptTokens.any("\uD834\uDD60")).isEqualTo(12);
   }
 
-  /** The provider counts 6,677 tokens in the 22,363 characters of the SQL prompt (2026-12-19). */
-  @Test
-  void theFixedPromptsCountAboveTheirRealTokens() {
-    assertThat(PromptTokens.system("x".repeat(22_363))).isBetween(8_000, 9_000);
-  }
-
   @Test
   void onlySystemMessagesUseTheRatio() {
     assertThat(

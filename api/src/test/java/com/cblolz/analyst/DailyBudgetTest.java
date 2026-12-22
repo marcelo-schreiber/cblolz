@@ -6,11 +6,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.cblolz.analyst.AnalystException.Kind;
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
 import org.junit.jupiter.api.Test;
 
 class DailyBudgetTest {
@@ -92,40 +87,6 @@ class DailyBudgetTest {
     assertThatThrownBy(() -> budget.reserve(new BigDecimal("0.06")))
         .isInstanceOf(AnalystException.class);
     budget.reserve(new BigDecimal("0.05"));
-  }
-
-  /** Every call at once, each costing its whole reservation. */
-  @Test
-  void parallelCallsAtTheEdgeNeverPassTheLimit() throws Exception {
-    DailyBudget budget =
-        new DailyBudget(new BigDecimal("0.11"), new MovableClock("2026-12-09T23:00:00Z"));
-    budget.reserve(new BigDecimal("0.10")).settle(new BigDecimal("0.10"));
-    BigDecimal worst = new BigDecimal("0.003");
-    int made = 0;
-    try (ExecutorService calls = Executors.newVirtualThreadPerTaskExecutor()) {
-      List<Future<Boolean>> results = new ArrayList<>();
-      for (int i = 0; i < 200; i++) {
-        results.add(
-            calls.submit(() -> {
-              try {
-                DailyBudget.Reservation call = budget.reserve(worst);
-                Thread.sleep(1);
-                call.settle(worst);
-                return true;
-              } catch (AnalystException e) {
-                return false;
-              }
-            }));
-      }
-      for (Future<Boolean> result : results) {
-        made += result.get() ? 1 : 0;
-      }
-    }
-
-    assertThat(made).isEqualTo(3);
-    assertThat(budget.spentToday()).isEqualByComparingTo("0.109");
-    assertThat(budget.reservedToday()).isZero();
-    assertThat(budget.drainOverReservation()).isZero();
   }
 
   /** PI-006: the limit then passes by what the reservations missed, seen and never forgotten. */

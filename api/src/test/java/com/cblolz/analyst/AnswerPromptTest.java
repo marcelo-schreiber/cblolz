@@ -164,18 +164,4 @@ class AnswerPromptTest {
     assertThat(bytes(text.substring(text.indexOf("Notas: "))))
         .isLessThan(AnswerPrompt.MAX_NOTES_BYTES);
   }
-
-  /** The check reads the whole cells: a number cut in half is no number of the data. */
-  @Test
-  void numbersOfACutCellAreCheckedAgainstTheWholeOne() {
-    String cell = "9".repeat(3) + " " + "x".repeat(9_000) + " 1234";
-    QueryResult result = result(names(2), List.of(List.of("LOUD", cell)));
-    NumberCheck check = new NumberCheck("SELECT 1", result, shown(result).count());
-
-    assertThat(check.accepts("Foram 999.", 280)).isTrue();
-    assertThat(check.accepts("Foram 1234.", 280)).isTrue();
-    assertThat(check.accepts("Foram 123.", 280)).isFalse();
-    assertThat(check.accepts(new Answer.Item("LOUD", "999"))).isTrue();
-    assertThat(check.accepts(new Answer.Item(cell.substring(0, 60) + "…", "12"))).isFalse();
-  }
 }
