@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Publishes what scripts/refresh-data.sh left ready: creates the GitHub Release and opens (or
+# updates) the pull request that makes the Dockerfile use it. The Release alone changes nothing on
+# the site; merging the pull request does.
+#
+#   scripts/publish-data.sh [directory]        # default: build/refresh/out
+#
+# Needs gh with write access. Leaves the current checkout alone: the commit is made in a temporary
+# worktree of origin/main. Optional variables: REPO (owner/name).
+set -euo pipefail
+
+OUT=$(realpath "${1:-$(dirname "$0")/../build/refresh/out}")
+cd "$(dirname "$0")/.."
+BRANCH=data/refresh
+RAW=raw-cblol.tar.zst
+
+[[ $(cat "$OUT/status") == ready ]] || { echo "Nothing ready in $OUT" >&2; exit 1; }
+tag=$(cat "$OUT/tag")
+[[ $tag =~ ^data-cblol-v[0-9]+$ ]] || { echo "Unexpected tag: $tag" >&2; exit 1; }
+(cd "$OUT" && sha256sum --quiet -c SHA256SUMS)
+sha=$(sha256sum "$OUT/$RAW" | cut -d' ' -f1)
+REPO=${REPO:-$(gh repo view --json nameWithOwner --jq .nameWithOwner)}
+
+git fetch --quiet origin main
+tree=$(mktemp -d)
+trap 'git worktree remove --force "$tree" 2>/dev/null || true' EXIT
+git worktree add --quiet --detach "$tree" origin/main
+
+sed -i -E "s/^ARG DATA_TAG=.*/ARG DATA_TAG=$tag/; s/^ARG DATA_SHA256=.*/ARG DATA_SHA256=$sha/" \
+  "$tree/api/Dockerfile"
+grep -qx "ARG DATA_TAG=$tag" "$tree/api/Dockerfile"
+grep -qx "ARG DATA_SHA256=$sha" "$tree/api/Dockerfile"
+
+git -C "$tree" commit --quiet -m "feat(data): use $tag" -- api/Dockerfile
+commit=$(git -C "$tree" rev-parse HEAD)
+git push --quiet --force origin "$commit:refs/heads/$BRANCH"
+
+# The tag points at the commit that uses it. That commit only changes the Dockerfile: GitHub refuses
+# the workflow's token a Release on a commit that changes workflow files.
+gh release create "$tag" --repo "$REPO" --target "$commit" \
+  --title "Dados do CBLOL ($tag)" --notes-file "$OUT/release-notes.md" \
+  "$OUT/$RAW" "$OUT/cblolz.duckdb.zst" "$OUT/SHA256SUMS"
+
+open=$(gh pr list --repo "$REPO" --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
+if [[ -n $open ]]; then
+  gh pr edit "$open" --repo "$REPO" --title "feat(data): use $tag" --body-file "$OUT/summary.md"
+else
+  gh pr create --repo "$REPO" --base main --head "$BRANCH" --title "feat(data): use $tag" \
+    --body-file "$OUT/summary.md"
+fi
