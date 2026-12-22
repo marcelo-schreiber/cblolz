@@ -387,6 +387,28 @@ textarea:focus {
   padding: var(--space-1) var(--space-3);
   white-space: nowrap;
 }
+/* The game's name takes the width left, so the other columns stay close together. */
+.data-table .replay-cell {
+  width: 100%;
+  white-space: normal;
+}
+.replay-cell > span {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.replay-cell .btn-replay {
+  flex: none;
+}
+.replay-cell .replay-game {
+  min-width: 24ch;
+}
+/* No room for it on phones (the table would scroll sideways); the button still says it aloud. */
+@media (max-width: 760px) {
+  .replay-cell .replay-game {
+    display: none;
+  }
+}
 .replay-open {
   display: flex;
   flex-wrap: wrap;
@@ -519,17 +541,36 @@ summary {
   padding: 0;
   list-style: none;
 }
+.answer-list.wide {
+  grid-template-columns: minmax(0, 1fr);
+}
 .answer-list li {
   display: flex;
+  align-items: center;
   justify-content: space-between;
-  gap: var(--space-2);
+  gap: var(--space-4);
   padding: var(--space-2) var(--space-3);
   background: var(--color-field);
   border: var(--line-width) solid var(--color-line-2);
 }
+.answer-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 700;
+}
+/* What the name is about (the game, the tournament), on its own line. */
+.answer-detail {
+  display: block;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--color-ink-2);
+}
 .answer-value {
+  flex: none;
+  max-width: 50%;
+  font-weight: 700;
+  text-align: right;
   color: var(--color-hex);
-  font-variant-numeric: tabular-nums;
 }
 .result-block {
   margin-top: var(--space-5);

@@ -72,7 +72,7 @@ function replayButton(game: GameRef, index: number, short: boolean): TemplateRes
   </button>`;
 }
 
-/** @param games when the rows are games: a last column with a replay button per row */
+/** @param games when the rows are games: a last column with each row's replay button and game */
 function tableTemplate(data: AnswerData, games: GameRef[] | null = null): TemplateResult {
   const numeric = data.columns.map((_, i) => isNumericColumn(data.rows, i));
   const cls = (i: number) => (numeric[i] ? "num" : "");
@@ -89,7 +89,17 @@ function tableTemplate(data: AnswerData, games: GameRef[] | null = null): Templa
           (row, r) =>
             html`<tr>
               ${data.columns.map((_, i) => html`<td class=${cls(i)}>${formatCell(row[i])}</td>`)}
-              ${games?.[r] ? html`<td>${replayButton(games[r], r, true)}</td>` : nothing}
+              ${
+                games?.[r]
+                  ? html`<td class="replay-cell">
+                      <span
+                        >${replayButton(games[r], r, true)}<span class="replay-game"
+                          >${games[r].label}</span
+                        ></span
+                      >
+                    </td>`
+                  : nothing
+              }
             </tr>`,
         )}
       </tbody>
@@ -97,17 +107,34 @@ function tableTemplate(data: AnswerData, games: GameRef[] | null = null): Templa
   </div>`;
 }
 
-/** A list answer: one line per item, the name on the left and its number on the right. */
+/** "TitaN — INTZ x RED Canids · CBLOL 2023" as the name and what it is about; null without a dash. */
+function splitLabel(label: string): { name: string; detail: string } | null {
+  const [, name, detail] = /^(.+?)\s+[—–-]\s+(.+)$/.exec(label) ?? [];
+  return name && detail ? { name, detail } : null;
+}
+
+/** A name longer than this does not fit a card of the grid on one line, beside its value. */
+const LONG_LABEL = 24;
+
+/**
+ * A list answer: the name on the left and its number on the right. Short names sit side by side;
+ * when any is long or has a detail (a game, a tournament), each item takes the whole width.
+ */
 function itemsTemplate(items: AnswerItem[]): TemplateResult {
-  return html`<ol class="answer-list">
-    ${items.map(
-      (item) =>
-        html`<li>
-          <span class="answer-label">${item.label}</span>${
-            item.value ? html`<span class="answer-value">${item.value}</span>` : nothing
-          }
-        </li>`,
-    )}
+  const wide = items.some((item) => item.label.length > LONG_LABEL || splitLabel(item.label));
+  return html`<ol class=${wide ? "answer-list wide" : "answer-list"}>
+    ${items.map((item) => {
+      const parts = splitLabel(item.label);
+      return html`<li>
+        <span class="answer-label"
+          >${
+            parts
+              ? html`${parts.name} <span class="answer-detail">${parts.detail}</span>`
+              : item.label
+          }</span
+        >${item.value ? html`<span class="answer-value">${item.value}</span>` : nothing}
+      </li>`;
+    })}
   </ol>`;
 }
 

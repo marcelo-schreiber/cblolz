@@ -60,7 +60,9 @@ lives in `src/styles/tokens.css`; `src/styles/main.css` uses only tokens.
 - **Example** (`.example`): an outlined card that asks its question. Once the browser has asked
   something, the visitor's own questions ("Suas perguntas", at most two lines each) take the
   examples' place, with a quiet "Apagar" (`.btn-link`) under them.
-- **Answer list** (`.answer-list`): name on the left, number in teal on the right.
+- **Answer list** (`.answer-list`): name on the left, number in teal on the right, never broken in
+  two. Short names sit side by side; if any is long or has a detail ("TitaN — INTZ x RED Canids"),
+  every item takes the whole width, with the detail in a smaller line under the name.
 - **Data table** (`.data-table`): sticky gold headers, numbers right-aligned and tabular, scrolls
   inside its box (never widens the page).
 - **Chart / data tabs** (`.tabs`): when the answer has a chart, "Gráfico de …" and "Dados (N)" are
@@ -68,7 +70,7 @@ lives in `src/styles/tokens.css`; `src/styles/main.css` uses only tokens.
   list (same rows); the table is always one tab away.
 - **Replay button** (`.btn-replay`): opens a game's replay. Outlined in teal, tracked capitals: under
   the answer when it is about one game ("Assistir ao jogo", "Assistir ao lance (m:ss)", with the
-  game's name beside it), or a "Replay" column of the table when each row is a game.
+  game's name beside it), or a "Replay" column of the table when each row is a game (button and game's name).
 - **Replay** (`cz-replay`, PixiJS map + uPlot gold chart): the score bar, both rosters with
   Data Dragon icons, the map, the controls (play, previous/next event, minute slider, speed, the
   YouTube link) and the gold lead with objective markers. It has its own screen
