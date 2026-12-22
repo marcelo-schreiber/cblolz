@@ -21,7 +21,7 @@ production container), never against the live site.
 | Assumptions shown to the user | up to 3, each up to 200 characters; those that mention SQL, the database or columns are dropped |
 | Refusal (`cannot_answer`) | always the same fixed sentence, without assumptions; the model's own text only goes to the log |
 | Written answer | JSON with a fixed shape: a text up to 280 characters, or a sentence up to 150 and a list of up to 50 items (a list longer than the result becomes the fixed sentence; label up to 80, value up to 40); outside the shape, a fixed sentence |
-| Numbers in the written answer | each must be in the rows or, in the text only, in the SQL (a year, a top N) or be the row count; an item's numbers must be in the row its label names. Otherwise the fixed sentence takes the text's or the list's place. Not covered: small numbers in words, and numbers the question got into the SQL |
+| Numbers in the written answer | each must be in the rows or, in the text only, in the SQL (a year, a top N) or be the row count (returned or shown to the model); an item's numbers must be in the row its label names. Otherwise the fixed sentence takes the text's or the list's place. Not covered: small numbers in words, and numbers the question got into the SQL |
 | `max_tokens` | 768 on the SQL call, 2,048 on the answer call |
 | The generated SQL | never leaves the API (it stays in the server log) |
 | Body sent to the provider | fixed list of parameters (configured model, messages, `max_tokens`, `temperature`, `seed`, `response_format`, `enable_thinking`); never tools or web search, which are billed separately. A test checks the body for each model |
@@ -83,7 +83,7 @@ the server log:
 - an 8-character code instead of the IP (HMAC-SHA256 with a random key that changes on every
   restart and is never stored): it lets one follow a client during one run, not recover the IP;
 - every 15 minutes, an `API_STATS` line with the counts (answered, refused by the limit, busy,
-  heavy queries, each kind of error) and the day's estimated spending, with no IP or question.
+  heavy queries, answers with a number that is not in the rows, each kind of error) and the day's estimated spending, with no IP or question.
 
 The log stays on Render for as long as the plan keeps it. The question also goes to the LLM
 provider (EmpirioLabs AI) to generate the SQL and the answer. Do not put personal data in

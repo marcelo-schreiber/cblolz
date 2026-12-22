@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.cblolz.query.QueryResult;
 import java.time.Duration;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -23,7 +24,8 @@ class NumberCheckTest {
     return new NumberCheck(
         SQL,
         new QueryResult(
-            List.of(), Arrays.stream(rows).map(List::<Object>copyOf).toList(), Set.of()));
+            List.of(), Arrays.stream(rows).map(List::<Object>copyOf).toList(), Set.of()),
+        rows.length);
   }
 
   private static Answer.Item item(String label, String value) {
@@ -84,6 +86,15 @@ class NumberCheckTest {
     assertThat(check.accepts("Zest foi o melhor antes dos 10 minutos.", ALL)).isFalse();
   }
 
+  /** Long rows do not all fit in the prompt, which then tells the model how many it sees. */
+  @Test
+  void theTextMaySayHowManyRowsTheModelSaw() {
+    List<List<Object>> rows = Collections.nCopies(50, List.<Object>of("LOUD"));
+    NumberCheck check = new NumberCheck("SELECT 1", new QueryResult(List.of(), rows, Set.of()), 25);
+    assertThat(check.accepts("Os 25 primeiros de 50.", ALL)).isTrue();
+    assertThat(check.accepts("Os 12 primeiros de 50.", ALL)).isFalse();
+  }
+
   @Test
   void anItemsNumbersMustBeInTheRowItNames() {
     NumberCheck check =
@@ -103,7 +114,7 @@ class NumberCheckTest {
     assertThat(check.accepts("Robo: 7, com 8,5 na T1.", ALL)).isTrue();
     NumberCheck empty =
         new NumberCheck(
-            SQL, new QueryResult(List.of(), List.of(Arrays.asList(null, true)), Set.of()));
+            SQL, new QueryResult(List.of(), List.of(Arrays.asList(null, true)), Set.of()), 1);
     assertThat(empty.accepts("Não achei dados de 2026.", ALL)).isTrue();
   }
 

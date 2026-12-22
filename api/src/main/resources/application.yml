@@ -128,7 +128,7 @@ llm:
   # Output tokens per call. The SQL call returns a small JSON (SQL + up to 3 short assumptions,
   # ~100 to 500 tokens); with reasoning on it gets thinking-budget more. The answer is a JSON with
   # a short text or a list of up to 50 items (~25 tokens each: ~1,300). Past this the provider cuts
-  # the text, and a cut JSON becomes "Veja o resultado na tabela." 768 for the SQL: real replies stay
+  # the text, and a cut JSON becomes "Veja o resultado abaixo." 768 for the SQL: real replies stay
   # under ~500 (eval reports, 2026-12-13), and each token here raises the worst case every
   # question reserves against its client's daily share (PI-001).
   sql-max-tokens: 768

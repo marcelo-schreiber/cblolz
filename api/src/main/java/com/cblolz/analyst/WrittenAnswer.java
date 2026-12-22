@@ -18,8 +18,10 @@ import org.slf4j.LoggerFactory;
  * most {@link #MAX_TEXT_CHARS}, or a sentence of at most {@link #MAX_INTRO_CHARS} and up to {@code
  * maxItems} items (one per row the API sends). Each field is one line (whitespace collapsed).
  * Anything else becomes {@link #FALLBACK_ANSWER}.
+ *
+ * @param numberRefused whether {@link NumberCheck} left the text or the list out
  */
-record WrittenAnswer(String text, List<Answer.Item> items, Chart chart) {
+record WrittenAnswer(String text, List<Answer.Item> items, Chart chart, boolean numberRefused) {
 
   private static final Logger log = LoggerFactory.getLogger(WrittenAnswer.class);
 
@@ -33,15 +35,18 @@ record WrittenAnswer(String text, List<Answer.Item> items, Chart chart) {
 
   static final int MAX_VALUE_CHARS = 40;
 
-  /** When the model's answer is not the JSON asked for: the table speaks for itself. */
-  static final String FALLBACK_ANSWER = "Veja o resultado na tabela.";
+  /**
+   * When the model's answer cannot be shown: what is under it (the list, the chart or the table)
+   * speaks for itself. It does not name one of them: with a chart, the table is in a closed tab.
+   */
+  static final String FALLBACK_ANSWER = "Veja o resultado abaixo.";
 
   WrittenAnswer {
     items = List.copyOf(items);
   }
 
   WrittenAnswer(String text, List<Answer.Item> items) {
-    this(text, items, null);
+    this(text, items, null, false);
   }
 
   /**
@@ -71,21 +76,21 @@ record WrittenAnswer(String text, List<Answer.Item> items, Chart chart) {
               abbreviate(label),
               abbreviate(value));
           return new WrittenAnswer(
-              FALLBACK_ANSWER, List.of(), Chart.parse(node.get("chart"), result));
+              FALLBACK_ANSWER, List.of(), Chart.parse(node.get("chart"), result), true);
         }
         items.add(new Answer.Item(cut(label, MAX_LABEL_CHARS), cut(value, MAX_VALUE_CHARS)));
       }
     }
     Chart chart = node == null ? null : Chart.parse(node.get("chart"), result);
     if (text == null) {
-      return new WrittenAnswer(FALLBACK_ANSWER, items, chart);
+      return new WrittenAnswer(FALLBACK_ANSWER, items, chart, false);
     }
     int maxChars = items.isEmpty() ? MAX_TEXT_CHARS : MAX_INTRO_CHARS;
     if (!numbers.accepts(text, maxChars)) {
       log.info("Answer with a number that is not in the rows: {}", abbreviate(text));
-      return new WrittenAnswer(FALLBACK_ANSWER, items, chart);
+      return new WrittenAnswer(FALLBACK_ANSWER, items, chart, true);
     }
-    return new WrittenAnswer(cut(text, maxChars), items, chart);
+    return new WrittenAnswer(cut(text, maxChars), items, chart, false);
   }
 
   private static String line(JsonNode node) {

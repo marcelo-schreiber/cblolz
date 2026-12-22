@@ -225,22 +225,22 @@ public final class Analyst implements AutoCloseable {
           return new Answer(null, plan.sql(), plan.assumptions(), result, run.usage());
         }
         QueryResult seen = forWriter.apply(result);
+        int shown = AnswerPrompt.shownRows(seen, executor.maxRows(), json);
         LlmReply written =
-            llm.call(
-                AnswerPrompt.messages(question, plan, seen, executor.maxRows(), json),
-                Mode.ANSWER,
-                run);
+            llm.call(AnswerPrompt.messages(question, plan, seen, shown, json), Mode.ANSWER, run);
         WrittenAnswer text =
             WrittenAnswer.parse(
                 written.content(),
                 json,
                 executor.maxRows(),
                 result,
-                new NumberCheck(plan.sql(), seen));
+                new NumberCheck(plan.sql(), seen, shown));
         // A list longer than the result is not about its rows (PI-002). Cutting it would leave
         // half a list under a sentence that promises all of it: the table speaks instead.
         if (text.items().size() > result.rows().size()) {
-          text = new WrittenAnswer(WrittenAnswer.FALLBACK_ANSWER, List.of(), text.chart());
+          text =
+              new WrittenAnswer(
+                  WrittenAnswer.FALLBACK_ANSWER, List.of(), text.chart(), text.numberRefused());
         }
         return new Answer(
             text.text(),
@@ -249,7 +249,8 @@ public final class Analyst implements AutoCloseable {
             plan.assumptions(),
             result,
             run.usage(),
-            text.chart());
+            text.chart(),
+            text.numberRefused());
       } catch (QueryException e) {
         lastUserMessage = QueryFeedback.forUser(e);
         lastDetail = e.getMessage();

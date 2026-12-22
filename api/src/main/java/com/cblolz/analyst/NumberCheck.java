@@ -21,9 +21,10 @@ import java.util.regex.Pattern;
  * 3314 seconds as 55:14, 12775 as 12,8 mil.
  *
  * <p>The text may also use the numbers of the SQL (a year, the N of a top N, 900 seconds as 15
- * minutes) and how many rows came back. A number that is only in the question does not count: it is
- * what an attacker writes, or a filter the SQL left out. The numbers of an item must all be in one
- * row, a row its label names if there is one, so a value next to the wrong name is caught too.
+ * minutes) and how many rows came back or were shown to the model. A number that is only in the
+ * question does not count: it is what an attacker writes, or a filter the SQL left out. The numbers
+ * of an item must all be in one row, a row its label names if there is one, so a value next to the
+ * wrong name is caught too.
  *
  * <p>Not caught: a small number in words ("três"), and a number the question got into the SQL.
  */
@@ -88,10 +89,12 @@ final class NumberCheck {
 
   /**
    * @param result the rows as the model saw them
+   * @param shown how many of them fit in its prompt, which tells it to say so
    */
-  NumberCheck(String sql, QueryResult result) {
+  NumberCheck(String sql, QueryResult result, int shown) {
     this.sql.addAll(sql);
     this.sql.add(BigDecimal.valueOf(result.rows().size()));
+    this.sql.add(BigDecimal.valueOf(shown));
     for (List<Object> cells : result.rows()) {
       Row row = new Row(new Numbers(), new HashSet<>());
       cells.forEach(cell -> add(cell, row));
