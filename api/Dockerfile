@@ -17,9 +17,9 @@ ARG JRE_IMAGE=eclipse-temurin:25-jre-noble@sha256:22979b66470fe2b26bfe2716793388
 
 # The raw snapshot the database is built from. The only place with the Release's tag: ci.yml, evals.yml
 # and scripts/fetch-data.sh read it from here, and scripts/publish-data.sh bumps it.
-ARG DATA_TAG=data-cblol-v4
+ARG DATA_TAG=data-cblol-v5
 ARG DATA_FILE=raw-cblol.tar.zst
-ARG DATA_SHA256=42083947d40aa57ad3351e9f4822674996da5aa3a64beaeeb0cdf81a7ddec5de
+ARG DATA_SHA256=1991ef11d9516cfdc509da9e31a6621a2c22769e45e5d30d5f056773f3e23e44
 ARG DATA_URL=https://github.com/marcelo-schreiber/cblolz/releases/download
 
 # --- The jar --------------------------------------------------------------------------------------
