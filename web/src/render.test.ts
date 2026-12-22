@@ -56,6 +56,26 @@ describe("renderAnswer", () => {
     expect(lines[0]!.querySelector(".answer-label")?.textContent).toBe("Disamis");
     expect(lines[0]!.querySelector(".answer-value")?.textContent).toBe("7");
     expect(lines[1]!.querySelector(".answer-value")).toBeNull();
+    expect(view.querySelector(".answer-list")?.classList.contains("wide")).toBe(false);
+  });
+
+  it("gives names with a detail the whole width, the detail on its own line", () => {
+    const view = renderAnswer(
+      "Recorde?",
+      answer({
+        items: [
+          { label: "TitaN — INTZ x RED Canids · CBLOL 2023", value: "18 abates" },
+          { label: "Kabum-Sub", value: "3" },
+        ],
+      }),
+    );
+
+    expect(view.querySelector(".answer-list")?.classList.contains("wide")).toBe(true);
+    const labels = [...view.querySelectorAll(".answer-label")];
+    expect(labels[0]!.querySelector(".answer-detail")?.textContent).toBe(
+      "INTZ x RED Canids · CBLOL 2023",
+    );
+    expect(labels[1]!.textContent).toBe("Kabum-Sub");
   });
 
   it("never turns what the LLM wrote into HTML", () => {
@@ -226,6 +246,7 @@ describe("games in an answer", () => {
     const rows = [...view.querySelectorAll("tbody [data-replay]")];
     expect(rows.map((b) => b.getAttribute("data-replay"))).toEqual(["0", "1"]);
     expect(rows[0]!.textContent?.trim()).toBe("Assistir");
+    expect(view.querySelector("tbody .replay-game")?.textContent).toBe("Jogo A_1");
   });
 
   it("keeps a hostile game name as text", () => {

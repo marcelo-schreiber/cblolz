@@ -138,7 +138,7 @@ export class CzChart extends LitElement {
       }
       .box {
         width: 100%;
-        min-height: 320px;
+        min-height: 340px;
       }
       .map {
         width: 100%;
@@ -367,10 +367,12 @@ export class CzChart extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    // First guess from the viewport, so phones never build the vertical chart first and swap it.
-    this.narrow = window.innerWidth < NARROW + 80;
+    // Measured before the first drawing, so a narrow column never shows the vertical chart first and
+    // then swaps it (the viewport is only a guess for a chart that is not displayed yet).
+    this.narrow = (this.clientWidth || window.innerWidth - 80) < NARROW;
     this.sizer = new ResizeObserver(() => {
-      const narrow = this.clientWidth > 0 && this.clientWidth < NARROW;
+      if (this.clientWidth === 0) return; // hidden (a replay is open): keep what was drawn
+      const narrow = this.clientWidth < NARROW;
       if (narrow !== this.narrow) this.narrow = narrow;
     });
     this.sizer.observe(this);
@@ -787,6 +789,9 @@ export class CzChart extends LitElement {
         axes: [
           {
             ...AXIS,
+            // Names, not a scale: no lines or ticks between them.
+            grid: { show: false },
+            ticks: { show: false },
             values: (_u, splits) => splits.map((i) => labels[i] ?? ""),
             space: 20,
             gap: 6,

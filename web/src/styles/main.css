@@ -3,6 +3,42 @@
  * color, flat (no gradients, no glows). Every value comes from tokens.css.
  */
 
+/* ---------- fallback fonts ---------- */
+/* What shows until the web fonts load, scaled to their widths and heights: the swap moves nothing.
+   Letters only (unicode-range): symbols the web fonts lack, like arrows, keep their own size. */
+@font-face {
+  font-family: "Rajdhani Fallback";
+  font-weight: 100 599;
+  src: local("Arial"), local("Roboto"), local("Liberation Sans");
+  size-adjust: 89%;
+  ascent-override: 104.5%;
+  descent-override: 38.9%;
+  line-gap-override: 0%;
+  unicode-range: U+0020-024F, U+2010-2026;
+}
+@font-face {
+  font-family: "Rajdhani Fallback";
+  font-weight: 600 900;
+  src: local("Arial Bold"), local("Roboto Bold"), local("Liberation Sans Bold"), local("Arial");
+  size-adjust: 85%;
+  ascent-override: 109.4%;
+  descent-override: 40.7%;
+  line-gap-override: 0%;
+  unicode-range: U+0020-024F, U+2010-2026;
+}
+@font-face {
+  font-family: "Cinzel Fallback";
+  font-weight: 100 900;
+  src:
+    local("Times New Roman Bold"), local("Noto Serif Bold"), local("Liberation Serif Bold"),
+    local("Times New Roman");
+  size-adjust: 138%;
+  ascent-override: 70.8%;
+  descent-override: 26.9%;
+  line-gap-override: 0%;
+  unicode-range: U+0020-024F, U+2010-2026;
+}
+
 /* ---------- base ---------- */
 *,
 *::before,
@@ -11,6 +47,9 @@
 }
 html {
   scroll-padding-top: var(--space-8);
+  /* The scrollbar's room is always kept: an answer or a replay never moves the page sideways. */
+  scrollbar-gutter: stable;
+  scrollbar-color: var(--color-gold-4) var(--color-void);
 }
 body {
   margin: 0;
@@ -64,8 +103,10 @@ a {
   color: var(--color-gold-2);
   text-decoration: none;
 }
+/* The dot stays at the edge and the label grows away from it: a new status moves nothing. */
 .status-badge {
   display: inline-flex;
+  flex-direction: row-reverse;
   align-items: center;
   gap: var(--space-2);
   font: 700 var(--text-xs) var(--font-ui);
@@ -134,20 +175,21 @@ a {
 .replay-screen {
   max-width: var(--replay-max);
   margin: 0 auto;
-  padding: var(--space-5) var(--space-5) var(--space-7);
+  padding: var(--space-3) var(--space-5);
 }
 .replay-screen:focus {
   outline: none;
 }
 @media (max-width: 760px) {
   .replay-screen {
-    padding: var(--space-4) var(--space-3) var(--space-7);
+    padding: var(--space-3);
   }
 }
 .replay-back-link {
-  margin: 0 0 var(--space-4);
+  display: block;
+  margin: 0 0 var(--space-2);
   padding: var(--space-1) 0;
-  font: 700 var(--text-md) var(--font-ui);
+  font: 700 var(--text-md) / 1.25 var(--font-ui);
   color: var(--color-hex);
   background: none;
   border: 0;
@@ -155,6 +197,11 @@ a {
 }
 .replay-back-link:hover {
   text-decoration: underline;
+}
+/* While a game loads (or fails to), its screen already has the replay's height. */
+.replay-wait {
+  align-content: center;
+  min-height: 80vh;
 }
 
 /* ---------- frame: the HUD panel, gold corners ---------- */
@@ -250,7 +297,7 @@ textarea:focus {
 .ask-counter {
   font: 600 var(--text-xs) var(--font-ui);
   color: var(--color-ink-3);
-  font-variant-numeric: tabular-nums;
+  min-width: 7ch;
 }
 .ask-counter.over {
   color: var(--color-bad);
@@ -290,6 +337,12 @@ textarea:focus {
   border-color: var(--color-ink-3);
   color: var(--color-ink-3);
   cursor: not-allowed;
+}
+
+/* As wide as its longest label ("Perguntando…"), so asking never resizes it. */
+.ask-row .btn-hex {
+  min-width: 232px;
+  white-space: nowrap;
 }
 
 /* Secondary actions: an outlined rectangle. */
@@ -334,6 +387,28 @@ textarea:focus {
   padding: var(--space-1) var(--space-3);
   white-space: nowrap;
 }
+/* The game's name takes the width left, so the other columns stay close together. */
+.data-table .replay-cell {
+  width: 100%;
+  white-space: normal;
+}
+.replay-cell > span {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.replay-cell .btn-replay {
+  flex: none;
+}
+.replay-cell .replay-game {
+  min-width: 24ch;
+}
+/* No room for it on phones (the table would scroll sideways); the button still says it aloud. */
+@media (max-width: 760px) {
+  .replay-cell .replay-game {
+    display: none;
+  }
+}
 .replay-open {
   display: flex;
   flex-wrap: wrap;
@@ -345,12 +420,10 @@ textarea:focus {
   font-size: var(--text-sm);
   color: var(--color-ink-2);
 }
-.replay-back {
-  margin-top: var(--space-5);
-}
 
 /* ---------- examples ---------- */
-#examples-title {
+#examples-title,
+#history-title {
   margin-top: var(--space-6);
 }
 .examples-list {
@@ -468,17 +541,36 @@ summary {
   padding: 0;
   list-style: none;
 }
+.answer-list.wide {
+  grid-template-columns: minmax(0, 1fr);
+}
 .answer-list li {
   display: flex;
+  align-items: center;
   justify-content: space-between;
-  gap: var(--space-2);
+  gap: var(--space-4);
   padding: var(--space-2) var(--space-3);
   background: var(--color-field);
   border: var(--line-width) solid var(--color-line-2);
 }
+.answer-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 700;
+}
+/* What the name is about (the game, the tournament), on its own line. */
+.answer-detail {
+  display: block;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--color-ink-2);
+}
 .answer-value {
+  flex: none;
+  max-width: 50%;
+  font-weight: 700;
+  text-align: right;
   color: var(--color-hex);
-  font-variant-numeric: tabular-nums;
 }
 .result-block {
   margin-top: var(--space-5);
@@ -642,8 +734,10 @@ cz-chart {
   align-items: center;
   gap: var(--space-2);
 }
+/* The verdict's outcome takes the buttons' place on the same line. */
 .feedback-row {
   gap: var(--space-3);
+  min-height: calc(var(--space-6) + var(--space-1));
 }
 .feedback-question {
   color: var(--color-ink-2);
@@ -658,11 +752,8 @@ cz-chart {
   font-size: var(--text-md);
 }
 .feedback-status {
-  margin: var(--space-2) 0 0;
+  margin: 0;
   color: var(--color-ink-2);
-}
-.feedback-status:empty {
-  display: none;
 }
 
 /* ---------- footer ---------- */
@@ -688,11 +779,14 @@ cz-chart {
 @media (max-width: 760px) {
   .btn-ghost,
   .example,
+  .feedback-row,
   summary {
     min-height: var(--target-min);
   }
   .ask-row .btn-hex {
     flex: 1;
+    min-width: 0;
+    padding-inline: var(--space-4);
   }
 }
 

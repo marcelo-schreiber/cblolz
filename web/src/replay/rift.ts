@@ -80,6 +80,11 @@ export class PixiRift {
     this.app.renderer.on("resize", () => this.layout());
   }
 
+  /** Matches the canvas to its host (a no-op until init resolves). */
+  resize(): void {
+    if (this.started && !this.destroyed) this.app.resize();
+  }
+
   private layout(): void {
     const w = this.app.screen.width;
     const h = this.app.screen.height;
