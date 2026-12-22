@@ -164,6 +164,8 @@ Security never depends on the prompt. SQL runs in a separate **worker** process.
 
 Browser posts straight to the Worker (`https://cblolz-feedback.marcelorissette15.workers.dev`, D1 `cblolz-feedback`). Sends `verdict`, `comment` (after "wrong"), question and the answer as shown (never SQL). Exact origins, 5/min per IP, ≤ 32 KB, strict shape, no control/bidi characters, 500 rows/day; no IP or UA stored. New columns = new migration file. Rows are **candidates, never truth**: a good one becomes a `test` eval item with hand-written SQL and `verified: false`; delete rows once reviewed. Deployed by hand (no Cloudflare token in GitHub).
 
+**Keep-awake**: a Cron Trigger (every 10 min, `wrangler.jsonc`) makes the Worker call the API's `/api/status`, so Render's free plan does not sleep (it does after 15 min idle). It never reads the body: Render's waking page was too large for cron-job.org, which it replaces. Render gives 750 free hours a month and this uses up to 744: no second free service in that workspace.
+
 ## LLM provider: EmpirioLabs
 
 OpenAI-compatible `https://api.empiriolabs.ai/v1/chat/completions`, key `EMPIRIOLABS_API_KEY` (check for free: `GET /v1/account/usage?limit=1`). Full docs in `EMPIRO-LABS-DOCS.md` (local, **never commit**). Default `qwen4-35b-a3b`: US$ 0.057/1M input, 0.339 output, 0.0028 cached; `enable_thinking` on by default at the provider. 50 req/min, 2M tokens/min, US$ 5 credit.
@@ -187,7 +189,7 @@ Fixed: RT-001–019 (RT-010 mitigated, RT-011 except `/tmp`), PI-004 (`NumberChe
 - **Image**: stages `build` → `release` → `data` (transform) → `sandbox` → JRE 25 with AOT caches (`cds-train.sh`; same flags in training and run, `docker-check.sh` verifies). `.dockerignore` is an allowlist; `/app` root-owned; only this platform's DuckDB native. ~200 MB gzip. App flags: `-Xmx128m`, SerialGC, compact headers (`Dockerfile`).
 - Measured at `--cpus 0.1`, 512 MB: worker ready ~23 s after `docker run` (replacement ~5 s), idle 175–190 MiB; queries ~1 s; a memory bomb through the API gives 422 with no OOM kill. Render free cold start ~40 s. Memory: read `anon` in `memory.stat` (`docker stats` and `memory.peak` include file cache). Don't busy-poll `/api/status` to time things.
 - Render variables: `EMPIRIOLABS_API_KEY`, `API_CLIENT_IP` (the only intentional local difference). A private repository would break the image's download of the public Release.
-- **Netlify**: `pnpm run verify`, publishes `web/dist`; strict CSP and headers. Moving the API or feedback Worker: change `VITE_API_URL`/`VITE_FEEDBACK_URL` **and** the CSP; a custom domain also goes into `API_CORS_ORIGINS` and the Worker's `ALLOWED_ORIGINS`.
+- **Netlify**: `pnpm run verify`, publishes `web/dist`; strict CSP and headers. Moving the API or feedback Worker: change `VITE_API_URL`/`VITE_FEEDBACK_URL` **and** the CSP (and `STATUS_URL` in the Worker for the API); a custom domain also goes into `API_CORS_ORIGINS` and the Worker's `ALLOWED_ORIGINS`.
 - Plan: free for now; US$ 7/month once the site is in use.
 
 ## Roadmap
