@@ -71,6 +71,79 @@ class ReleaseScriptsTest {
     assertThat(dir.resolve("fetched/data/cblolz.duckdb")).doesNotExist();
   }
 
+  @Test
+  void fetchUsesTheDockerfilesReleaseByDefault() throws Exception {
+    assumeTrue(available("bash") && available("curl"), "needs bash and curl");
+    String tag =
+        Files.readAllLines(Path.of("Dockerfile")).stream()
+            .filter(line -> line.startsWith("ARG DATA_TAG="))
+            .map(line -> line.substring("ARG DATA_TAG=".length()))
+            .findFirst()
+            .orElseThrow();
+
+    Process process =
+        start(
+            Map.of("BASE_URL", dir.toUri().toString(), "DEST", dir.toString()),
+            "scripts/fetch-data.sh");
+    String output = new String(process.getInputStream().readAllBytes());
+
+    assertThat(process.waitFor()).isNotZero();
+    assertThat(tag).matches("data-cblol-v\\d+");
+    assertThat(output).contains("/" + tag + "/SHA256SUMS");
+  }
+
+  /** A local repository stands in for GitHub's and a script that logs its arguments for gh. */
+  @Test
+  void publishBumpsOnlyTheDockerfileOnItsOwnBranch() throws Exception {
+    assumeTrue(available("bash") && available("git") && available("realpath"), "needs bash, git");
+    Path repo = dir.resolve("repo");
+    Files.createDirectories(repo.resolve("api/scripts"));
+    Files.copy(Path.of("Dockerfile"), repo.resolve("api/Dockerfile"));
+    Path script = repo.resolve("api/scripts/publish-data.sh");
+    Files.copy(Path.of("scripts/publish-data.sh"), script);
+    Path log = dir.resolve("gh.log");
+    Path gh = Files.createDirectories(dir.resolve("bin")).resolve("gh");
+    Files.writeString(gh, "#!/usr/bin/env bash\necho \"$*\" >> '" + log + "'\n");
+    assertThat(gh.toFile().setExecutable(true)).isTrue();
+    Path out = Files.createDirectories(dir.resolve("out"));
+    Files.writeString(out.resolve("raw-cblol.tar.zst"), "raw");
+    Files.writeString(out.resolve("cblolz.duckdb.zst"), "db");
+    Files.writeString(out.resolve("status"), "ready\n");
+    Files.writeString(out.resolve("tag"), "data-cblol-v99\n");
+    Map<String, String> env =
+        Map.of(
+            "PATH", gh.getParent() + ":" + System.getenv("PATH"),
+            "REPO", "owner/name",
+            "GIT_CONFIG_GLOBAL", "/dev/null",
+            "GIT_AUTHOR_NAME", "t",
+            "GIT_AUTHOR_EMAIL", "t@example.com",
+            "GIT_COMMITTER_NAME", "t",
+            "GIT_COMMITTER_EMAIL", "t@example.com");
+    String git = "cd '" + dir + "' && ";
+    run(env, "-c", git + "cd out && sha256sum raw-cblol.tar.zst cblolz.duckdb.zst > SHA256SUMS");
+    run(
+        env,
+        "-c",
+        git
+            + "git init -q --bare origin.git && cd repo && git init -q -b main && git add -A"
+            + " && git commit -q -m x && git remote add origin ../origin.git"
+            + " && git push -q origin main");
+
+    run(env, script.toString(), out.toString());
+
+    run(
+        env,
+        "-c",
+        git
+            + "cd origin.git && test \"$(git diff --name-only main data/refresh)\" = api/Dockerfile"
+            + " && git show data/refresh:api/Dockerfile | grep -qx 'ARG DATA_TAG=data-cblol-v99'"
+            + " && git show data/refresh:api/Dockerfile"
+            + " | grep -qx \"ARG DATA_SHA256=$(sha256sum < ../out/raw-cblol.tar.zst | cut -d' ' -f1)\"");
+    assertThat(Files.readString(log))
+        .contains("release create data-cblol-v99", "pr create")
+        .doesNotContain("pr edit");
+  }
+
   private static void run(Map<String, String> env, String... command) throws Exception {
     Process process = start(env, command);
     String output = new String(process.getInputStream().readAllBytes());

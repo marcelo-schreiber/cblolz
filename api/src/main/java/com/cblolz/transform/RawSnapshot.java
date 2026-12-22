@@ -8,9 +8,13 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Stream;
 import java.util.zip.GZIPInputStream;
 
@@ -45,6 +49,20 @@ final class RawSnapshot {
           root.resolve("cargo").resolve(table + ".json").toFile(), new TypeReference<>() {});
     } catch (IOException e) {
       throw new UncheckedIOException("Missing or unreadable cargo table " + table, e);
+    }
+  }
+
+  /** The day the snapshot was taken (manifest.json); empty in the test fixture, which has none. */
+  Optional<LocalDate> fetchedOn() {
+    Path manifest = root.resolve("manifest.json");
+    if (!Files.isRegularFile(manifest)) {
+      return Optional.empty();
+    }
+    try {
+      String fetchedAt = json.readTree(manifest.toFile()).path("fetchedAt").asText();
+      return Optional.of(LocalDate.ofInstant(Instant.parse(fetchedAt), ZoneOffset.UTC));
+    } catch (IOException e) {
+      throw new UncheckedIOException("Unreadable " + manifest, e);
     }
   }
 

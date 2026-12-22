@@ -42,6 +42,10 @@ transform:
         [Play-In Round 1, Play-In Last Chance, Round 1, Round 2, Round 3, Round 4, Finals]
     - tournament: CBLOL/2027 Season/Promotion
       playoff-tabs: []
+    # Same format as 2026. While a tournament is on, its later tabs may have no games yet.
+    - tournament: CBLOL/2027 Season/Cup
+      playoff-tabs:
+        [Play-In Round 1, Play-In Last Chance, Round 1, Round 2, Round 3, Round 4, Finals]
   # Games whose Riot timeline and match JSON disagree in a way no rule explains (Riot data errors):
   # their timeline checks warn instead of stopping the build. Each needs a reason.
   accepted-mismatches:

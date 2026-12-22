@@ -7,9 +7,11 @@ import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
 import com.cblolz.RawFiles;
 import com.cblolz.ingest.IngestQueries.NamedQuery;
 import com.cblolz.leaguepedia.LeaguepediaClient;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -26,6 +28,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Function;
+import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -42,7 +45,9 @@ import org.slf4j.LoggerFactory;
  * </pre>
  *
  * Every Leaguepedia response is cached by {@link LeaguepediaClient}, so an interrupted run can
- * simply be started again. The raw snapshot is the project's source of truth.
+ * simply be started again. Games, timelines and Data Dragon files already in the snapshot are kept,
+ * not downloaded again (delete a file to fetch it anew), so refreshing a Release's snapshot only
+ * downloads the new games. The raw snapshot is the project's source of truth.
  */
 public final class RawIngestor {
 
@@ -84,7 +89,31 @@ public final class RawIngestor {
       List<String> missingPages,
       List<String> ddragonVersions,
       List<String> unmatchedGameVersions,
-      int sampleGamesPerTab) {}
+      int sampleGamesPerTab,
+      List<String> incomplete) {}
+
+  /** Whether the scoreboards have a game that the snapshot in the output directory lacks. */
+  public boolean hasNewGames() {
+    Path current = properties.outputDir().resolve("cargo").resolve("scoreboard_games.json");
+    if (!Files.isRegularFile(current)) {
+      return true;
+    }
+    TreeSet<String> known;
+    try {
+      known = names(json.readValue(current.toFile(), new TypeReference<>() {}), "GameId");
+    } catch (IOException e) {
+      throw new UncheckedIOException("Unreadable " + current, e);
+    }
+    NamedQuery games =
+        IngestQueries.forTournaments(properties.tournaments()).stream()
+            .filter(query -> query.name().equals("scoreboard_games"))
+            .findFirst()
+            .orElseThrow();
+    TreeSet<String> found = names(leaguepedia.cargoQuery(games.query()), "GameId");
+    found.removeAll(known);
+    log.info("{} new games since the snapshot: {}", found.size(), found);
+    return !found.isEmpty();
+  }
 
   public Report run() {
     Path out = properties.outputDir();
@@ -178,7 +207,11 @@ public final class RawIngestor {
             missing,
             ddragonVersions,
             unmatched,
-            properties.sampleGamesPerTab());
+            properties.sampleGamesPerTab(),
+            // A sample leaves games out on purpose.
+            properties.sampleGamesPerTab() > 0
+                ? List.of()
+                : Completeness.gaps(cargo, clock.instant()));
     writeText(out.resolve("manifest.json"), pretty(report));
     log.info(
         "Done: {} games, {} timelines, cargo rows {}, Data Dragon {}, missing {}",
@@ -273,8 +306,19 @@ public final class RawIngestor {
       Path dir,
       List<String> missing,
       ContentHook hook) {
-    List<String> titles = new ArrayList<>(titleToId.keySet());
-    int written = 0;
+    List<String> titles = new ArrayList<>();
+    int kept = 0;
+    for (Map.Entry<String, String> page : titleToId.entrySet()) {
+      Path file = dir.resolve(page.getValue() + ".json.gz");
+      if (Files.isRegularFile(file)) {
+        hook.accept(readGzip(file));
+        kept++;
+      } else {
+        titles.add(page.getKey());
+      }
+    }
+    log.info("{}: {} already in the snapshot, {} to download", label, kept, titles.size());
+    int written = kept;
     for (int i = 0; i < titles.size(); i += PAGES_PER_WRITE) {
       List<String> chunk = titles.subList(i, Math.min(i + PAGES_PER_WRITE, titles.size()));
       Map<String, String> contents = leaguepedia.fetchPages(chunk);
@@ -359,6 +403,15 @@ public final class RawIngestor {
             gzip.write(content.getBytes(UTF_8));
           }
         });
+  }
+
+  private static String readGzip(Path file) {
+    try (InputStream raw = Files.newInputStream(file);
+        InputStream in = new GZIPInputStream(raw)) {
+      return new String(in.readAllBytes(), UTF_8);
+    } catch (IOException e) {
+      throw new UncheckedIOException("Unreadable " + file, e);
+    }
   }
 
   private interface Writer {

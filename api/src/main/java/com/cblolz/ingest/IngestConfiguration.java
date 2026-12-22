@@ -38,14 +38,21 @@ class IngestConfiguration {
   }
 
   @Bean
-  ApplicationRunner ingestRunner(RawIngestor ingestor) {
+  ApplicationRunner ingestRunner(RawIngestor ingestor, IngestProperties properties) {
     return args -> {
+      if (properties.onlyIfNewGames() && !ingestor.hasNewGames()) {
+        log.info("No new games on Leaguepedia: the snapshot stays as it is");
+        return;
+      }
       RawIngestor.Report report = ingestor.run();
       if (!report.missingPages().isEmpty() || !report.unmatchedGameVersions().isEmpty()) {
         log.warn(
             "Finished with gaps: missing pages {}, game versions without Data Dragon {}",
             report.missingPages(),
             report.unmatchedGameVersions());
+      }
+      if (!report.incomplete().isEmpty()) {
+        log.warn("Leaguepedia does not have every game played yet: {}", report.incomplete());
       }
     };
   }

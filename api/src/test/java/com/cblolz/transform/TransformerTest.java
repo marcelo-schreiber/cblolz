@@ -1,5 +1,6 @@
 package com.cblolz.transform;
 
+import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -307,6 +308,26 @@ class TransformerTest {
         List.of(TestDatabase.FIXTURE_STAGES.getFirst(), TestDatabase.FIXTURE_STAGES.getFirst());
     assertThatThrownBy(() -> transform(FIXTURE, dir.resolve("cblolz.duckdb"), List.of(), twice))
         .hasMessageContaining("twice");
+  }
+
+  @Test
+  void aTournamentStillOnMayHaveStagesWithoutGames() throws Exception {
+    Path noEnd =
+        fixtureWith("cargo/tournaments.json", "\"Date\": \"2025-02-09\"", "\"Date\": \"\"");
+    Path db = dir.resolve("cblolz.duckdb");
+    transform(noEnd, db, List.of(), split1("Round 1", "Round 9"));
+    assertThat(query(db, "SELECT playoffs FROM games")).containsExactly(List.of("true"));
+
+    // With an end date, the day the snapshot was taken decides.
+    Path tournaments = Path.of("cargo/tournaments.json");
+    Files.copy(FIXTURE.resolve(tournaments), noEnd.resolve(tournaments), REPLACE_EXISTING);
+    Path manifest = noEnd.resolve("manifest.json");
+    Files.writeString(manifest, "{\"fetchedAt\": \"2025-02-03T12:00:00Z\"}");
+    transform(noEnd, db, List.of(), split1("Round 1", "Round 9"));
+
+    Files.writeString(manifest, "{\"fetchedAt\": \"2025-02-10T12:00:00Z\"}");
+    assertThatThrownBy(() -> transform(noEnd, db, List.of(), split1("Round 1", "Round 9")))
+        .hasMessageContaining("Split 1 / round 9");
   }
 
   @Test
