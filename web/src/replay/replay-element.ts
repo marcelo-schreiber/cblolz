@@ -105,6 +105,13 @@ function skipIcon(dir: 1 | -1) {
   </svg>`;
 }
 
+/** A changing number with one cell per digit (see .dg), and the plain text for screen readers. */
+function digits(text: string) {
+  return html`<span class="dg" aria-hidden="true"
+      >${[...text].map((c) => (c >= "0" && c <= "9" ? html`<i>${c}</i>` : c))}</span
+    ><span class="sr">${text}</span>`;
+}
+
 /** The gold lead every five minutes, in words (the chart's text alternative). */
 function goldSummary(): string {
   const parts: string[] = [];
@@ -174,6 +181,7 @@ export class CzReplay extends LitElement {
   private last = 0;
   private ro: ResizeObserver | null = null;
   private sizer: ResizeObserver | null = null;
+  private mapSizer: ResizeObserver | null = null;
 
   static override styles = [
     unsafeCSS(uplotCss),
@@ -188,10 +196,11 @@ export class CzReplay extends LitElement {
       }
       @media (min-width: 1280px) {
         :host {
-          /* The map column is exactly the map (--map-size, set by fitMap); leftover width is spread
-             evenly between the four columns, so the gaps match on both sides. */
-          grid-template-columns: 250px var(--map-size, minmax(0, 1fr)) 250px 250px;
-          justify-content: space-between;
+          /* The map column is exactly the map (--map-size, set by fitMap); the rosters and the feed
+             share the rest evenly. */
+          grid-template-columns:
+            minmax(250px, 1fr) var(--map-size, minmax(0, 1fr)) minmax(250px, 1fr)
+            minmax(250px, 1fr);
           grid-template-areas:
             "hud hud hud hud"
             "blue map feed red"
@@ -216,7 +225,8 @@ export class CzReplay extends LitElement {
         .feed-col {
           grid-area: feed;
           contain: size;
-          overflow-y: auto;
+          overflow: hidden auto;
+          scrollbar-gutter: stable;
         }
         .roster.blue {
           grid-area: blue;
@@ -235,39 +245,13 @@ export class CzReplay extends LitElement {
       @media (min-width: 1280px) and (min-height: 860px) {
         :host {
           grid-template-rows: auto minmax(0, 1fr) auto auto;
-          height: calc(100dvh - 92px);
+          /* The top bar, the way back and the screen's padding (main.css) take the rest. */
+          height: calc(100dvh - 106px);
           row-gap: 10px;
         }
-        :host .map-cell {
-          min-height: 0;
-        }
-        /* Compact cards so all five players fit. */
+        :host .map-cell,
         :host .roster {
           min-height: 0;
-          overflow: auto;
-          gap: 4px;
-        }
-        :host .card {
-          grid-template-columns: 38px 1fr;
-          padding: 4px 6px;
-          gap: 2px 8px;
-        }
-        :host .face img {
-          width: 38px;
-          height: 38px;
-        }
-        :host .its img {
-          min-height: 0;
-          height: 18px;
-        }
-        :host .its {
-          min-height: 0;
-        }
-        :host .its img {
-          width: 18px;
-        }
-        :host .nm {
-          font-size: 15px;
         }
         :host .transport {
           margin-bottom: -10px;
@@ -282,22 +266,21 @@ export class CzReplay extends LitElement {
         clip-path: inset(50%);
         white-space: nowrap;
       }
-      /* Under 1280 px the controls are fixed above the bottom nav (phones) or the screen's edge,
-         with the clock and the lead, and the page keeps room for them at the end. */
+      /* Under 1280 px the controls are fixed to the bottom edge, with the clock and the lead, and
+         the page keeps room for them at the end. */
       @media (max-width: 1279px) {
         :host {
           padding-bottom: 120px;
         }
         :host .transport {
           position: fixed;
-          left: 100px;
-          right: 0;
-          bottom: 0;
+          inset: auto 0 0;
           z-index: 8;
-          box-shadow: 0 -8px 16px #010a13;
+          padding-bottom: max(8px, env(safe-area-inset-bottom));
+          border-width: 1px 0 0;
         }
         :host .now {
-          display: block;
+          display: flex;
         }
         :host .bar {
           flex-wrap: wrap;
@@ -309,20 +292,15 @@ export class CzReplay extends LitElement {
         }
       }
       @media (max-width: 760px) {
-        :host .transport {
-          bottom: 64px;
-          left: 0;
-        }
         /* One row of buttons on phones: the arrows keep their names for screen readers. */
         :host .word {
           display: none;
         }
         :host .bar {
-          gap: 8px;
+          gap: 6px;
         }
         :host .play {
           flex: 1;
-          min-width: 0;
         }
       }
       /* Short viewports (400% zoom, landscape phones): fixed bars would leave no room, so the
@@ -330,7 +308,6 @@ export class CzReplay extends LitElement {
       @media (max-height: 500px) {
         :host .transport {
           position: static;
-          box-shadow: none;
         }
         :host {
           padding-bottom: 0;
@@ -342,12 +319,13 @@ export class CzReplay extends LitElement {
       /* Tablets: map and kill feed side by side, the gold chart, then both rosters side by side. */
       @media (min-width: 761px) and (max-width: 1279px) {
         :host {
-          grid-template-columns: minmax(0, 1fr) 260px;
+          /* The feed is 260 px; the rosters split the width in half (hence the middle column). */
+          grid-template-columns: calc(50% - 8px) minmax(0, 1fr) 260px;
           grid-template-areas:
-            "hud hud"
-            "map feed"
-            "tl tl"
-            "blue red";
+            "hud hud hud"
+            "map map feed"
+            "tl tl tl"
+            "blue red red";
           column-gap: 16px;
         }
         .hud-top {
@@ -362,7 +340,8 @@ export class CzReplay extends LitElement {
         .feed-col {
           grid-area: feed;
           contain: size;
-          overflow-y: auto;
+          overflow: hidden auto;
+          scrollbar-gutter: stable;
         }
         .timeline {
           grid-area: tl;
@@ -382,22 +361,43 @@ export class CzReplay extends LitElement {
         border: 1px solid var(--color-gold-4);
         padding: 8px 10px;
       }
+      /* One line of fixed parts; only the last event, at its end, gives way. */
       .now {
         display: none;
+        gap: 10px;
         margin: 0 0 6px;
-        font: 600 14px/1.2 var(--font-ui);
+        font: 600 14px/1.3 var(--font-ui);
         color: var(--color-ink-2);
+        white-space: nowrap;
       }
       .now b {
         color: var(--color-hex);
       }
       .now .last {
-        color: var(--color-gold-1);
-      }
-      .now {
+        min-width: 0;
         overflow: hidden;
         text-overflow: ellipsis;
-        white-space: nowrap;
+        color: var(--color-gold-1);
+      }
+      /* Rajdhani has no tabular figures (its 1 is a third narrower): numbers that change while
+         the game plays give each digit a cell, so nothing around them trembles. */
+      .dg i {
+        display: inline-block;
+        width: 0.56em;
+        font-style: normal;
+        letter-spacing: 0;
+        text-align: center;
+      }
+      /* Texts that take turns share one cell, as wide as the widest of them. */
+      .hold {
+        display: inline-grid;
+        justify-items: center;
+      }
+      .hold > * {
+        grid-area: 1 / 1;
+      }
+      .hold > .ghost {
+        visibility: hidden;
       }
       .game-line {
         display: none;
@@ -410,9 +410,16 @@ export class CzReplay extends LitElement {
           display: block;
         }
       }
+      /* Over the map, never above it: the end of the game must not push the map down. */
       .winner {
+        position: absolute;
+        top: 12px;
+        z-index: 1;
+        max-width: calc(100% - 24px);
         margin: 0;
         padding: 6px 14px;
+        text-align: center;
+        pointer-events: none;
         font: 700 18px/1.2 var(--font-display);
         color: var(--color-void);
         background: var(--color-gold-2);
@@ -444,11 +451,16 @@ export class CzReplay extends LitElement {
         grid-column: 1 / -1;
         margin: 0;
         padding: 6px 10px;
-        font: 600 13px/1.3 var(--font-ui);
+        font: 600 13px/1.35 var(--font-ui);
         color: var(--color-ink-2);
         border-top: 1px solid var(--color-gold-5);
         justify-content: space-between;
         gap: 8px;
+      }
+      /* Two lines per side that never wrap, so the bar (and the map under it) keeps its height. */
+      .mini .ln {
+        display: block;
+        white-space: nowrap;
       }
       @media (max-width: 1279px) {
         .mini {
@@ -495,6 +507,7 @@ export class CzReplay extends LitElement {
         box-shadow: inset 0 -3px 0 var(--color-red);
       }
       .team .name {
+        min-width: 0;
         padding: 4px 10px;
         color: #fff;
       }
@@ -506,15 +519,39 @@ export class CzReplay extends LitElement {
         background: var(--color-red);
         color: var(--color-void);
       }
+      /* Each number is right-aligned in its own column: words and neighbors stay put. */
       .stat {
+        display: grid;
+        flex: none;
+        grid-template-columns: 6.2em 4.8em;
+        gap: 2px 10px;
         font: 600 14px/1.3 var(--font-ui);
-        text-align: inherit;
+        letter-spacing: 0;
+        text-align: left;
         color: var(--color-ink-2);
         white-space: nowrap;
       }
+      .stat b {
+        display: inline-block;
+        min-width: 1.2em;
+        font-weight: 700;
+        text-align: right;
+        color: var(--color-gold-1);
+      }
+      .stat .au b {
+        min-width: 3.7em;
+      }
+      /* Room for every dragon of the game from the start (--drakes, the side with more), filled
+         from the team's name outwards. */
       .drakes {
-        display: inline-flex;
+        display: flex;
+        flex: none;
         gap: 3px;
+        width: calc(var(--drakes, 0) * 19px);
+        height: 16px;
+      }
+      .team.blue .drakes {
+        flex-direction: row-reverse;
       }
       /* Dragons as initials on their color (N for Nuvem...), never color alone. */
       .drk {
@@ -539,12 +576,21 @@ export class CzReplay extends LitElement {
       .kills {
         font: 700 34px/1 var(--font-ui);
         color: var(--color-gold-1);
-        letter-spacing: 0.06em;
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
+        gap: 10px;
+      }
+      /* Room for two digits a side: the swords stay in the middle. */
+      .kills .b,
+      .kills .r {
+        min-width: 1.12em;
       }
       .kills .b {
+        text-align: right;
         color: var(--color-blue);
       }
       .kills .r {
+        text-align: left;
         color: var(--color-red);
       }
       .clock {
@@ -553,9 +599,14 @@ export class CzReplay extends LitElement {
       }
       .lead {
         font: 600 13px/1.4 var(--font-ui);
-        letter-spacing: 0.1em;
+        letter-spacing: 0.06em;
         text-transform: uppercase;
+        white-space: nowrap;
         color: var(--color-ink-2);
+      }
+      .lead .to {
+        display: none;
+        color: var(--color-gold-2);
       }
       @media (max-width: 1279px) {
         .roster {
@@ -582,8 +633,26 @@ export class CzReplay extends LitElement {
         .team .drakes {
           display: none;
         }
+        .team {
+          padding: 8px 4px;
+          font-size: 14px;
+        }
+        .winner {
+          font-size: 15px;
+        }
         .team .name {
           padding: 3px 6px;
+        }
+        /* The lead points at the side ahead instead of naming it (the names need the width);
+           screen readers still get the name. */
+        .lead .who {
+          position: absolute;
+          width: 1px;
+          overflow: hidden;
+          clip-path: inset(50%);
+        }
+        .lead .to {
+          display: inline;
         }
       }
       .roster {
@@ -609,17 +678,14 @@ export class CzReplay extends LitElement {
         filter: grayscale(1);
       }
       .dead-tag {
+        position: absolute;
+        inset: 16px 0 auto;
         font: 700 13px/1 var(--font-ui);
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
+        text-align: center;
         color: var(--color-void);
         background: var(--color-ink-2);
-        padding: 2px 4px;
-        margin-left: 4px;
-        vertical-align: 2px;
+        padding: 1px 0 2px;
       }
-      /* Only as tall as the portrait: a card whose items wrap to two lines grows, and the level
-         badge must stay on the portrait's corner, not at the bottom of the card. */
       .face {
         position: relative;
         grid-row: span 2;
@@ -629,6 +695,7 @@ export class CzReplay extends LitElement {
         width: 48px;
         height: 48px;
         display: block;
+        color: transparent;
         border: 1px solid var(--color-gold-4);
       }
       .lvl {
@@ -639,39 +706,60 @@ export class CzReplay extends LitElement {
         border: 1px solid var(--color-gold-3);
         color: var(--color-gold-1);
         font: 700 13px/1 var(--font-ui);
-        padding: 2px 3px;
+        box-sizing: border-box;
+        min-width: 22px;
+        padding: 2px;
+        text-align: center;
       }
       .nm {
         display: flex;
         justify-content: space-between;
         gap: 8px;
-        font: 700 16px/1.1 var(--font-ui);
+        font: 700 16px/20px var(--font-ui);
+        white-space: nowrap;
+      }
+      .nm .who {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
       .nm small {
         color: var(--color-ink-3);
         font-weight: 600;
       }
       .kda {
+        flex: none;
+        min-width: 58px;
+        text-align: right;
         color: var(--color-gold-1);
-        font-variant-numeric: tabular-nums;
       }
-      /* Six items and the area/CS line can't share 250 px: the line wraps under the items. */
+      /* Six items (a full build) and the CS on one line: buying never makes a card grow. */
       .its {
+        --item: 22px;
         display: flex;
-        flex-wrap: wrap;
         gap: 2px;
         align-items: center;
-        min-height: 22px;
+        height: 22px;
+      }
+      @media (min-width: 1280px) and (max-width: 1399px) {
+        .its {
+          --item: 19px;
+        }
       }
       .its img {
-        width: 22px;
-        height: 22px;
+        flex: none;
+        box-sizing: border-box;
+        width: var(--item);
+        height: var(--item);
+        /* The name (alt) stays out of sight while the icon loads. */
+        color: transparent;
+        background: var(--color-field);
         border: 1px solid var(--color-gold-5);
       }
       .its .cs {
         margin-left: auto;
         white-space: nowrap;
-        font: 600 13px var(--font-ui);
+        font: 600 13px/1 var(--font-ui);
         color: var(--color-ink-3);
       }
       .map-cell {
@@ -680,12 +768,20 @@ export class CzReplay extends LitElement {
         align-content: start;
         gap: 6px;
       }
+      .map-box {
+        position: relative;
+        display: grid;
+        justify-items: center;
+        width: 100%;
+      }
       /* Below 1280 px the map also fits the height left between the bars, so the whole map is
          visible during playback (tablets, landscape phones). */
       .map {
         /* --free is measured in JS (viewport minus the bars above and below the map). */
         width: max(200px, min(100%, 620px, var(--free, calc(100dvh - 350px))));
         aspect-ratio: 1;
+        /* Or the canvas, still at its old size, would keep the box from shrinking. */
+        min-height: 0;
         border: 1px solid var(--color-gold-4);
         background: #000;
         box-sizing: border-box;
@@ -695,8 +791,12 @@ export class CzReplay extends LitElement {
         display: block;
       }
       .map-tip {
+        width: 100%;
+        height: 1.4em;
         margin: 0;
-        min-height: 1.4em;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
         font: 600 14px/1.4 var(--font-ui);
         color: var(--color-ink-2);
         text-align: center;
@@ -725,73 +825,81 @@ export class CzReplay extends LitElement {
         margin: 0 0 6px;
       }
       .feed .none {
+        align-items: center;
+        height: 34px;
         color: var(--color-ink-3);
         font: 600 13px var(--font-ui);
-        background: none;
-        border: 0;
       }
       .feed li {
         display: flex;
       }
+      /* Every kill takes one line of the same height, in columns: time, killer, victim. The side
+         shows in the color and in where the thick edge is (blue left, red right). */
       .feed li > button {
         flex: 1;
-        display: flex;
+        display: grid;
+        grid-template-columns: 36px minmax(0, 1fr) 14px minmax(0, 1fr);
         align-items: center;
-        flex-wrap: wrap;
-        gap: 4px 6px;
-        padding: 5px 8px;
-        min-height: 32px;
+        gap: 6px;
+        min-width: 0;
+        height: 34px;
+        padding: 0 8px;
         text-align: left;
         text-transform: none;
         letter-spacing: 0;
-        font: 600 13px/1.1 var(--font-ui);
+        font: 600 14px/1.1 var(--font-ui);
         color: var(--color-ink);
-        background: #010a13dd;
+        background: var(--color-field);
         border: 1px solid var(--color-edge);
-        border-right: 3px solid var(--color-blue);
+        border-left: 3px solid var(--color-blue);
         animation: in 0.3s ease-out;
       }
       .feed li.red > button {
-        border-right-color: var(--color-red);
+        border-left: 1px solid var(--color-edge);
+        border-right: 3px solid var(--color-red);
       }
       .feed li > button:hover {
-        border-color: var(--color-gold-3);
-        box-shadow: none;
+        background: var(--color-panel-raised);
       }
-      .feed .tag {
-        font-size: 13px;
-        font-weight: 700;
-        padding: 1px 4px;
-        color: var(--color-void);
-        background: var(--color-blue);
+      .feed .pl {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
       }
-      .feed li.red .tag {
-        background: var(--color-red);
+      .feed .pl > span {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
       }
       .feed img {
+        flex: none;
         width: 22px;
         height: 22px;
       }
       .feed .x {
         color: var(--color-gold-2);
+        text-align: center;
       }
       .feed .when {
         color: var(--color-ink-3);
-        font-variant-numeric: tabular-nums;
       }
+      /* Under the chart the feed keeps room for its four kills from the start. */
       @media (max-width: 760px) {
+        .feed {
+          min-height: calc(4 * 34px + 3 * 4px);
+        }
         .feed li:nth-child(n + 5) {
           display: none;
         }
       }
       @keyframes in {
         from {
-          transform: translateX(20px);
           opacity: 0;
         }
       }
       @media (prefers-reduced-motion: reduce) {
-        .feed li,
         .feed li > button {
           animation: none;
         }
@@ -799,7 +907,8 @@ export class CzReplay extends LitElement {
       .timeline {
         background: var(--color-panel);
         border: 1px solid var(--color-gold-4);
-        padding: 16px 20px 12px;
+        padding: 12px 20px 10px;
+        position: relative;
       }
       .bar {
         display: flex;
@@ -817,6 +926,7 @@ export class CzReplay extends LitElement {
         cursor: pointer;
       }
       button:hover {
+        background: var(--color-panel-raised);
       }
       button[aria-pressed="true"] {
         border-color: var(--color-hex);
@@ -826,6 +936,8 @@ export class CzReplay extends LitElement {
          the longer one, so switching never moves the bar. */
       .play {
         display: inline-grid;
+        align-content: center;
+        justify-content: center;
         white-space: nowrap;
         border-color: var(--color-hex);
       }
@@ -849,6 +961,7 @@ export class CzReplay extends LitElement {
       }
       .gold {
         width: 100%;
+        height: ${GOLD_HEIGHT}px;
         cursor: ew-resize;
         user-select: none;
         touch-action: pan-y;
@@ -860,11 +973,19 @@ export class CzReplay extends LitElement {
         }
       }
       @media (max-width: 760px) {
-        :host .bar button {
-          padding: 6px 10px;
-        }
-        .feed .tag {
+        :host .bar button,
+        :host .vod {
+          box-sizing: border-box;
+          min-width: 44px;
+          min-height: 44px;
+          padding: 6px 9px;
           font-size: 13px;
+          letter-spacing: 0.02em;
+        }
+        :host .vod {
+          display: flex;
+          align-items: center;
+          gap: 6px;
         }
       }
       /* The event readout has its own slot on one line, empty or not, so naming an event never
@@ -872,7 +993,7 @@ export class CzReplay extends LitElement {
       .tl-head {
         display: grid;
         grid-template-columns: auto minmax(0, 1fr);
-        align-items: baseline;
+        align-items: center;
         gap: 2px 16px;
       }
       @media (max-width: 760px) {
@@ -905,8 +1026,8 @@ export class CzReplay extends LitElement {
         }
       }
       .ev-readout {
+        height: 1.4em;
         margin: 2px 0;
-        min-height: 1.4em;
         text-align: end;
         white-space: nowrap;
         overflow: hidden;
@@ -946,10 +1067,26 @@ export class CzReplay extends LitElement {
         gap: 2px 18px;
       }
       details.events {
-        margin-top: 0;
-      }
-      details.events[open] {
         flex-basis: 100%;
+      }
+      /* Beside the map everything is on screen, so the list opens over the chart, not under it. */
+      @media (min-width: 1280px) {
+        :host .tl-foot {
+          flex-wrap: nowrap;
+          justify-content: space-between;
+        }
+        :host details.events {
+          flex: none;
+        }
+        :host .ev-list {
+          position: absolute;
+          inset: auto -1px 40px;
+          z-index: 2;
+          max-height: 230px;
+          padding: 10px;
+          background: var(--color-panel);
+          border: 1px solid var(--color-gold-3);
+        }
       }
       details.events summary {
         cursor: pointer;
@@ -974,9 +1111,15 @@ export class CzReplay extends LitElement {
         letter-spacing: 0;
         font: 600 13px var(--font-ui);
         color: var(--color-ink);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
         padding: 5px 8px;
-        background: #010a13;
+        background: var(--color-field);
         border: 1px solid var(--color-edge);
+      }
+      .ev-list button:hover {
+        background: var(--color-panel-raised);
       }
       .ev-list button[aria-current="true"] {
         border-color: var(--color-hex);
@@ -1088,15 +1231,15 @@ export class CzReplay extends LitElement {
   ) {
     return html`<article class="card ${at.dead ? "dead" : ""}">
       <span class="face"
-        ><img src=${championImage(p.ddragon_key) ?? ""} alt=${p.champion} /><span class="lvl"
+        ><img
+          src=${championImage(p.ddragon_key) ?? ""}
+          alt=${p.champion}
+        />${at.dead ? html`<span class="dead-tag">morto</span>` : nothing}<span class="lvl"
           ><span class="sr">nível </span>${at.level}</span
         ></span
       >
       <span class="nm"
-        ><span
-          >${p.nickname}
-          <small>${roleNames[p.role] ?? p.role}</small
-          >${at.dead ? html`<span class="dead-tag">morto</span>` : nothing}</span
+        ><span class="who">${p.nickname} <small>${roleNames[p.role] ?? p.role}</small></span
         ><span class="kda"
           ><span aria-hidden="true">${k.k}/${k.d}/${k.a}</span
           ><span class="sr"
@@ -1135,12 +1278,18 @@ export class CzReplay extends LitElement {
       const k = e.killer ? playerByNick.get(e.killer) : undefined;
       const v = e.victim ? playerByNick.get(e.victim) : undefined;
       const team = e.team_id === blueTeamId ? game.blue_team : game.red_team;
+      const who = (p: Player | undefined, name: string) =>
+        html`<span class="pl"
+          >${p ? html`<img src=${championImage(p.ddragon_key) ?? ""} alt="" />` : nothing}<span
+            >${name}</span
+          ></span
+        >`;
       return html`<li class=${sideOfTeam(e.team_id)}>
-        <button @click=${() => this.seekAndShow(e)}>
-          <span class="when">${clock(e.t)}</span><span class="tag">${team}</span>
-          ${k ? html`<img src=${championImage(k.ddragon_key) ?? ""} alt="" />` : ""}${e.killer ?? "execução"}
-          <span class="x" aria-hidden="true">⚔</span><span class="sr">abateu</span>
-          ${v ? html`<img src=${championImage(v.ddragon_key) ?? ""} alt="" />` : ""}${e.victim ?? ""}
+        <button @click=${() => this.seekAndShow(e)} title=${describe(e)}>
+          <span class="when">${clock(e.t)}<span class="sr"> ${team}: </span></span>
+          ${who(k, e.killer ?? "execução")}
+          <span class="x"><span aria-hidden="true">⚔</span><span class="sr"> abateu </span></span>
+          ${who(v, e.victim ?? "")}
         </button>
       </li>`;
     };
@@ -1161,41 +1310,63 @@ export class CzReplay extends LitElement {
         ${repeat(feed, (e) => `${e.t}-${e.killer}-${e.victim}`, feedRow)}
       </ol>
     </div>`;
-    // Narrow phones keep the line short (gold, towers, dragons); the rest is in the extra span.
+    // Gold on one line, objectives on the next; narrow phones leave the extra span out.
     const miniSide = (
       name: string,
       x: { gold: number; towers: number; dragons: string[]; barons: number; grubs: number },
     ) =>
-      html`${name}: ${compact(x.gold)} ouro, ${plural(x.towers, "torre", "torres")},
-        ${plural(x.dragons.length, "dragão", "dragões")}<span class="xtra"
-          >${x.dragons.length ? ` (${x.dragons.map((d) => dragonNames[d] ?? d).join(", ")})` : ""},
-          ${plural(x.barons, "barão", "barões")}, ${plural(x.grubs, "larva", "larvas")}</span
+      html`<span class="sr">${name}: </span><span class="ln">${compact(x.gold)} ouro</span
+        ><span class="ln"
+          >${plural(x.towers, "torre", "torres")},
+          ${plural(x.dragons.length, "dragão", "dragões")}<span class="xtra"
+            >, ${plural(x.barons, "barão", "barões")}, ${plural(x.grubs, "larva", "larvas")}</span
+          ></span
         >`;
-    const objectives = (x: { barons: number; grubs: number }) =>
-      `${plural(x.barons, "barão", "barões")} · ${plural(x.grubs, "larva", "larvas")}`;
+    const stat = (x: { gold: number; towers: number; barons: number; grubs: number }) =>
+      html`<span class="stat"
+        ><span class="au"><b>${num(x.gold)}</b> ouro</span
+        ><span><b>${x.towers}</b> ${x.towers === 1 ? "torre" : "torres"}</span
+        ><span class="au"><b>${x.barons}</b> ${x.barons === 1 ? "barão" : "barões"}</span
+        ><span><b>${x.grubs}</b> ${x.grubs === 1 ? "larva" : "larvas"}</span></span
+      >`;
+    const lead =
+      diff === 0
+        ? "ouro igual"
+        : html`${diff > 0 ? html`<span class="to" aria-hidden="true">◂ </span>` : nothing}<span
+              class="who"
+              >${diff > 0 ? game.blue_team : game.red_team} </span
+            >${digits(signedK(Math.abs(diff)))}${diff < 0 ? html`<span class="to" aria-hidden="true"> ▸</span>` : nothing}`;
+    // The widest the lead gets, per side: it holds the score's width (.hold).
+    const leadGhost = (team: string) =>
+      html`<span class="ghost" aria-hidden="true"
+        ><span class="to">◂ </span><span class="who">${team} </span
+        ><span class="dg">+<i>8</i><i>8</i>,<i>8</i>k</span></span
+      >`;
     return html`
       <p class="game-line">${this.label}</p>
       <div class="hud-top" role="group" aria-label="Placar">
         <div class="team blue">
-          <span class="stat"
-            >${num(tally.blue.gold)} ouro · ${plural(tally.blue.towers, "torre", "torres")}<br />${objectives(tally.blue)}</span
-          >${drakes(tally.blue.dragons)}<span class="name">${game.blue_team}</span>
+          ${stat(tally.blue)}${drakes(tally.blue.dragons)}<span class="name"
+            >${game.blue_team}</span
+          >
         </div>
         <div class="center">
           <div class="kills">
-            <span class="b">${tally.blue.kills}</span> <span aria-hidden="true">⚔</span
-            ><span class="sr">a</span> <span class="r">${tally.red.kills}</span
-            ><span class="sr"> em abates</span>
+            <span class="b">${digits(String(tally.blue.kills))}</span>
+            <span><span aria-hidden="true">⚔</span><span class="sr"> a </span></span>
+            <span class="r"
+              >${digits(String(tally.red.kills))}<span class="sr"> em abates</span></span
+            >
           </div>
-          <div class="clock">${clock(t)}</div>
-          <div class="lead">
-            ${diff === 0 ? "ouro igual" : `${diff > 0 ? game.blue_team : game.red_team} ${signedK(Math.abs(diff))}`}
+          <div class="clock">${digits(clock(t))}</div>
+          <div class="lead hold">
+            <span>${lead}</span
+            ><span class="ghost" aria-hidden="true">ouro igual</span
+            >${leadGhost(game.blue_team)}${leadGhost(game.red_team)}
           </div>
         </div>
         <div class="team red">
-          <span class="name">${game.red_team}</span>${drakes(tally.red.dragons)}<span class="stat"
-            >${plural(tally.red.towers, "torre", "torres")} · ${num(tally.red.gold)} ouro<br />${objectives(tally.red)}</span
-          >
+          <span class="name">${game.red_team}</span>${drakes(tally.red.dragons)}${stat(tally.red)}
         </div>
         <p class="mini">
           <span class="b">${miniSide(game.blue_team, tally.blue)}</span
@@ -1204,28 +1375,29 @@ export class CzReplay extends LitElement {
       </div>
       ${this.wide ? html`${roster("blue", game.blue_team, bluePlayers)}` : nothing}
       <div class="map-cell">
-        ${t >= duration ? html`<p class="winner">${game.winner} venceu</p>` : nothing}
-        <div
-          class="map"
-          tabindex="-1"
-          role="img"
-          aria-label="Mapa aos ${clock(t)}"
-          aria-describedby="where"
-          @pointermove=${this.onMapPointer}
-          @pointerdown=${this.onMapPointer}
-          @pointerleave=${() => (this.tip = "")}
-        ></div>
+        <div class="map-box">
+          ${t >= duration ? html`<p class="winner">${game.winner} venceu</p>` : nothing}
+          <div
+            class="map"
+            tabindex="-1"
+            role="img"
+            aria-label="Mapa aos ${clock(t)}"
+            aria-describedby="where"
+            @pointermove=${this.onMapPointer}
+            @pointerdown=${this.onMapPointer}
+            @pointerleave=${() => (this.tip = "")}
+          ></div>
+        </div>
         <p class="sr" id="where">${whereText(t)}</p>
         <p class="map-tip" aria-hidden="true">${this.tip}</p>
       </div>
       <div class="transport" role="group" aria-label="Controles do replay">
         <p class="now" aria-hidden="true">
-          <b>${clock(t)}</b> ·
-          ${diff === 0 ? "ouro igual" : `${diff > 0 ? game.blue_team : game.red_team} ${signedK(Math.abs(diff))}`}${
-            lastEvent
-              ? html`<span class="last"> · ${clock(lastEvent.t)} ${describe(lastEvent)}</span>`
-              : nothing
-          }
+          <b>${digits(clock(t))}</b>
+          <span
+            >${diff === 0 ? "ouro igual" : html`${diff > 0 ? game.blue_team : game.red_team} ${digits(signedK(Math.abs(diff)))}`}</span
+          >
+          ${lastEvent ? html`<span class="last">${clock(lastEvent.t)} ${describe(lastEvent)}</span>` : nothing}
         </p>
         <div class="bar">
           <button class="play" @click=${this.toggle}>
@@ -1313,7 +1485,7 @@ export class CzReplay extends LitElement {
           <ul class="legend" aria-label="Legenda">
             ${Object.entries(MARK).map(([k, m]) => html`<li><span class="g m-${k}" aria-hidden="true">${m.glyph}</span>${m.name}</li>`)}
           </ul>
-          <details class="events">
+          <details class="events" @keydown=${this.onListKey}>
             <summary>Lista de eventos (${markerEvents.length})</summary>
             <ol class="ev-list">
               ${markerEvents.map(
@@ -1340,6 +1512,14 @@ export class CzReplay extends LitElement {
     `;
   }
 
+  /** Escape closes the event list (on wide screens it covers the chart). */
+  private onListKey = (e: KeyboardEvent) => {
+    const list = e.currentTarget as HTMLDetailsElement;
+    if (e.key !== "Escape" || !list.open) return;
+    list.open = false;
+    list.querySelector("summary")?.focus();
+  };
+
   private cycleSpeed = () => {
     this.speed = this.speed === 10 ? 30 : this.speed === 30 ? 60 : 10;
   };
@@ -1361,12 +1541,13 @@ export class CzReplay extends LitElement {
       and the fixed controls (the bars change height with text size and wrapping). */
   private fitMap = () => {
     if (this.wide) {
-      // Largest square that fits the row's height and the width left by the three 250 px columns.
+      // Largest square that fits the row's height and the width left by the three other columns
+      // (at least 250 px each, 20 px apart).
       const cell = this.renderRoot.querySelector<HTMLElement>(".map-cell");
       if (!cell) return;
       const fixed = window.matchMedia("(min-height: 860px)").matches;
       const byHeight = fixed ? cell.clientHeight - 30 : window.innerHeight * 0.62;
-      const byWidth = this.clientWidth - 3 * 250 - 3 * 28;
+      const byWidth = this.clientWidth - 3 * 250 - 3 * 20;
       const size = Math.round(Math.max(260, Math.min(byHeight, byWidth, 680)));
       this.style.setProperty("--map-size", `${size}px`);
       return;
@@ -1377,7 +1558,7 @@ export class CzReplay extends LitElement {
     if (!map || !tr) return;
     // The map's top on the page (it sits below the score bar, so its own size doesn't move it).
     const above = map.getBoundingClientRect().top + window.scrollY;
-    // Fixed controls (and the phones' nav) cover the bottom; the tip line sits under the map.
+    // Fixed controls cover the bottom; the tip line sits under the map.
     const below =
       getComputedStyle(tr).position === "fixed"
         ? window.innerHeight - tr.getBoundingClientRect().top + 30
@@ -1390,6 +1571,12 @@ export class CzReplay extends LitElement {
 
   protected override firstUpdated(): void {
     // Opened at a moment (5 s before it): name the event that is about to happen.
+    const most = (id: number) =>
+      markerEvents.filter((e) => e.event_type === "dragon" && e.team_id === id).length;
+    this.style.setProperty(
+      "--drakes",
+      String(Math.max(most(game.blue_team_id), most(game.red_team_id))),
+    );
     this.nearEvent = markerEvents.find((e) => e.t >= this.t && e.t <= this.t + 6) ?? null;
     this.sizer = new ResizeObserver(this.fitMap);
     this.sizer.observe(this);
@@ -1402,6 +1589,12 @@ export class CzReplay extends LitElement {
     const mapHost = this.renderRoot.querySelector<HTMLElement>(".map")!;
     this.rift = new PixiRift(mapHost);
     void this.rift.ready.then(() => this.paintMap());
+    // Pixi only follows the window: the map also changes size with the bars around it.
+    this.mapSizer = new ResizeObserver(() => {
+      this.rift?.resize();
+      this.paintMap();
+    });
+    this.mapSizer.observe(mapHost);
     const goldHost = this.renderRoot.querySelector<HTMLElement>(".gold")!;
     this.gold = this.makeGold(goldHost);
     this.ro = new ResizeObserver(() =>
@@ -1635,6 +1828,7 @@ export class CzReplay extends LitElement {
     super.disconnectedCallback();
     this.wideQuery.removeEventListener("change", this.onWide);
     this.sizer?.disconnect();
+    this.mapSizer?.disconnect();
     window.removeEventListener("resize", this.fitMap);
     cancelAnimationFrame(this.raf);
     this.rift?.destroy();

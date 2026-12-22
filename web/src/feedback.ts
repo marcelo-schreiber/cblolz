@@ -117,9 +117,9 @@ export function renderFeedback(
       { class: "feedback-row" },
       h("span", { class: "feedback-question", text: "A resposta está certa?" }),
       choices,
+      status,
     ),
     form,
-    status,
   );
 
   let sending = false;

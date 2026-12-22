@@ -284,18 +284,42 @@ describe("a replay from an answer", () => {
     const open = $<HTMLButtonElement>("[data-replay]");
     expect(open.textContent?.trim()).toBe("Assistir ao lance (7:28)");
     open.click();
-    await until(() => document.querySelector("[data-back]") !== null);
+    // The replay's screen opens at once, with the way back; the answer stays as it was behind it.
+    expect($("#replay-screen").hidden).toBe(false);
+    expect($("#replay-screen [data-back]")).not.toBeNull();
+    expect($("#result .result-answer").textContent).toBe("Tutsz abriu o jogo aos 7:28.");
+    await until(() => document.querySelector(".result-error") !== null);
 
     expect(api.replays).toEqual([`/api/games/${GAME}/replay`]);
     expect($(".result-error .result-title").textContent).toBe("Algo deu errado");
     $<HTMLButtonElement>("[data-back]").click();
 
+    expect($("#replay-screen").hidden).toBe(true);
     expect($(".result-answer").textContent).toBe("Tutsz abriu o jogo aos 7:28.");
     expect(document.activeElement).toBe($("[data-replay]"));
   });
 });
 
 describe("the questions this browser asked", () => {
+  it("list the question while it is asked, and drop it if it fails", async () => {
+    let answer: (response: Response) => void = () => {};
+    const api = fakeApi(["ready"], [() => new Promise<Response>((done) => (answer = done))]);
+    const app = launch(api);
+    await until(() => app.status() === "ready");
+
+    const asked = app.submit("Quantos jogos?");
+    await until(() => api.asked.length === 1);
+    // Already in place: the answer must not push the page when it comes.
+    expect($("#examples").hidden).toBe(true);
+    expect($("[data-history]").textContent?.trim()).toBe("Quantos jogos?");
+    expect($<HTMLButtonElement>("[data-history]").disabled).toBe(true);
+
+    answer(json(422, { error: "NO_VALID_SQL", message: "x" }));
+    await asked;
+    expect($("#examples").hidden).toBe(false);
+    expect(document.querySelector("[data-history]")).toBeNull();
+  });
+
   it("replace the examples, open without asking again, and can be erased", async () => {
     const api = fakeApi(["ready"], [() => json(200, ANSWER)]);
     const app = launch(api);
