@@ -8,6 +8,9 @@ import java.util.List;
  * The answer to one question. It is either a short text ({@code items} empty) or a list: {@code
  * answer} says what the list is and {@code items} holds up to 50 label/value pairs. When the data
  * cannot answer it, {@code sql} and {@code data} are null and {@code answer} says what is missing.
+ *
+ * @param numberRefused whether the model wrote a number that is not in the rows, so its text or its
+ *     list was left out (for the API's counts; the response does not say it)
  */
 public record Answer(
     String answer,
@@ -16,11 +19,24 @@ public record Answer(
     List<String> assumptions,
     QueryResult data,
     Usage usage,
-    Chart chart) {
+    Chart chart,
+    boolean numberRefused) {
 
   public Answer {
     items = List.copyOf(items);
     assumptions = List.copyOf(assumptions);
+  }
+
+  /** An answer whose numbers were all accepted. */
+  public Answer(
+      String answer,
+      List<Item> items,
+      String sql,
+      List<String> assumptions,
+      QueryResult data,
+      Usage usage,
+      Chart chart) {
+    this(answer, items, sql, assumptions, data, usage, chart, false);
   }
 
   /** An answer without a chart. */
