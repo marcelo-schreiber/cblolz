@@ -18,6 +18,9 @@ export let duration = 0;
 let kills: GameEvent[] = [];
 /** Events worth a marker on the gold chart (no plates: dozens of them would be noise). */
 export let markerEvents: GameEvent[] = [];
+/** The kinds of marker event this game had, known from the start: void grubs, Atakhan and others come
+    and go with the years, and one that nobody took in the whole game is not worth a counter. */
+export let objectives = new Set<string>();
 /** Blue side's gold lead per minute (positive = blue ahead). */
 export let goldDiff: { minute: number; diff: number }[] = [];
 
@@ -41,6 +44,7 @@ export function load(replay: Replay): void {
   duration = game.duration_seconds;
   kills = events.filter((e) => e.event_type === "kill");
   markerEvents = events.filter((e) => e.event_type !== "turret_plate");
+  objectives = new Set(markerEvents.map((e) => e.event_type));
   goldDiff = teamFrames
     .filter((f) => f.team_id === blueTeamId)
     .map((f) => ({ minute: f.minute, diff: f.gold_diff }));

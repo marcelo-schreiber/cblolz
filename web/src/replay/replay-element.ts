@@ -5,7 +5,8 @@ import { repeat } from "lit/directives/repeat.js";
 import { DRAGON } from "../chart/colors";
 import uPlot from "uplot";
 import uplotCss from "uplot/dist/uPlot.min.css?inline";
-import { clock, compact, dragonNames, eventLabel, num, roleNames, signedK } from "./format";
+import { dragonIcon, dragonName, dragonPath } from "./dragon-icon";
+import { clock, compact, eventLabel, num, roleNames, signedK } from "./format";
 import {
   bluePlayers,
   blueTeamId,
@@ -20,11 +21,13 @@ import {
   kdaAt,
   killsUntil,
   markerEvents,
+  objectives,
   playerByNick,
   playersAt,
   redPlayers,
   sideOfTeam,
   tallyAt,
+  type TeamTally,
 } from "./state";
 import type { GameEvent, Player } from "./types";
 import { PixiRift } from "./rift";
@@ -36,7 +39,11 @@ const GOLD_HEIGHT = 166;
 /** Height of each marker strip (two lanes: objectives outside, kills next to the plot). */
 const MARK_STRIP = 28;
 
-/** One glyph and color per objective, the same in the chart, the legend and the event list. */
+/** Size of a dragon's icon on the chart: larger than the plain marks, so its element shows. */
+const DRAGON_MARK = 14;
+
+/** One glyph and color per objective, the same in the chart, the legend and the event list
+    (a dragon's is its element's icon; the one here is for an unknown element). */
 const MARK: Record<string, { glyph: string; color: string; name: string }> = {
   dragon: { glyph: "◆", color: "#c8aa6e", name: "dragão" },
   void_grub: { glyph: "●", color: "#9d8cff", name: "larva" },
@@ -52,6 +59,20 @@ function markColor(e: GameEvent): string {
   if (e.event_type === "dragon") return DRAGON[e.subtype ?? ""] ?? MARK.dragon!.color;
   if (e.event_type === "kill") return e.team_id === blueTeamId ? "#3aa0ff" : "#ff4655";
   return MARK[e.event_type]?.color ?? "#c8aa6e";
+}
+
+/** The score's counters after gold, towers and dragons, the most important first (a very narrow
+    phone cuts the end of the line). */
+const COUNTERS: { type: string; of: (x: TeamTally) => number; one: string; many: string }[] = [
+  { type: "baron", of: (x) => x.barons, one: "barão", many: "barões" },
+  { type: "atakhan", of: (x) => x.atakhans, one: "atakhan", many: "atakhan" },
+  { type: "void_grub", of: (x) => x.grubs, one: "larva", many: "larvas" },
+  { type: "rift_herald", of: (x) => x.heralds, one: "arauto", many: "arautos" },
+];
+
+/** Those this game had: which objectives exist changes over the years. */
+function counters() {
+  return COUNTERS.filter((c) => objectives.has(c.type));
 }
 
 function plural(n: number, one: string, many: string): string {
@@ -457,19 +478,21 @@ export class CzReplay extends LitElement {
         justify-content: space-between;
         gap: 8px;
       }
-      /* Two lines per side that never wrap, so the bar (and the map under it) keeps its height. */
+      /* Up to three lines per side that never wrap: the bar (and the map under it) keeps its
+         height. */
       .mini .ln {
         display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
         white-space: nowrap;
+      }
+      .mini .b,
+      .mini .r {
+        min-width: 0;
       }
       @media (max-width: 1279px) {
         .mini {
           display: flex;
-        }
-      }
-      @media (max-width: 480px) {
-        .mini .xtra {
-          display: none;
         }
       }
       .mini .b {
@@ -519,6 +542,24 @@ export class CzReplay extends LitElement {
         background: var(--color-red);
         color: var(--color-void);
       }
+      /* The winner's name has a gold tag under it from the start (the bar is tall enough). */
+      .side {
+        display: grid;
+        gap: 5px;
+        min-width: 0;
+        justify-items: start;
+      }
+      .team.blue .side {
+        justify-items: end;
+      }
+      .won {
+        padding: 2px 8px;
+        font: 700 13px/1.2 var(--font-ui);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--color-void);
+        background: var(--color-gold-2);
+      }
       /* Each number is right-aligned in its own column: words and neighbors stay put. */
       .stat {
         display: grid;
@@ -538,7 +579,7 @@ export class CzReplay extends LitElement {
         text-align: right;
         color: var(--color-gold-1);
       }
-      .stat .au b {
+      .stat > :nth-child(odd) b {
         min-width: 3.7em;
       }
       /* Room for every dragon of the game from the start (--drakes, the side with more), filled
@@ -547,24 +588,30 @@ export class CzReplay extends LitElement {
         display: flex;
         flex: none;
         gap: 3px;
-        width: calc(var(--drakes, 0) * 19px);
-        height: 16px;
+        width: calc(var(--drakes, 0) * 21px);
+        height: 18px;
       }
       .team.blue .drakes {
         flex-direction: row-reverse;
       }
-      /* Dragons as initials on their color (N for Nuvem...), never color alone. */
+      /* One silhouette per element, never color alone. */
       .drk {
-        display: inline-grid;
-        place-items: center;
-        width: 16px;
-        height: 16px;
-        font: 700 13px/1 var(--font-ui);
-        color: var(--color-void);
+        flex: none;
+        width: 18px;
+        height: 18px;
+      }
+      .legend .drk,
+      .ev-list .drk {
+        width: 14px;
+        height: 14px;
+        vertical-align: -2px;
+      }
+      .legend .drk {
+        margin-right: 3px;
       }
       ${unsafeCSS(
         Object.entries(DRAGON)
-          .map(([k, c]) => `.d-${k}{background:${c}}`)
+          .map(([k, c]) => `.d-${k}{color:${c}}`)
           .join(""),
       )}
       .center {
@@ -621,6 +668,11 @@ export class CzReplay extends LitElement {
           padding: 8px;
           gap: 8px;
         }
+        /* Closer together: the names need the width. */
+        .drakes {
+          gap: 1px;
+          width: calc(var(--drakes, 0) * 19px);
+        }
         .center {
           padding: 6px 10px;
         }
@@ -628,11 +680,13 @@ export class CzReplay extends LitElement {
           font-size: 26px;
         }
       }
-      /* Phones: names only in the score bar; dragons stay in the rosters' place below. */
-      @media (max-width: 480px) {
+      /* Phones: names only in the score bar; the lines under it count the dragons. */
+      @media (max-width: 600px) {
         .team .drakes {
           display: none;
         }
+      }
+      @media (max-width: 480px) {
         .team {
           padding: 8px 4px;
           font-size: 14px;
@@ -1268,10 +1322,17 @@ export class CzReplay extends LitElement {
       .reverse();
     const drakes = (l: string[]) =>
       html`<span class="drakes"
-        >${l.map((d) => html`<span class="drk d-${d}" title=${dragonNames[d] ?? d}><span aria-hidden="true">${(dragonNames[d] ?? d).charAt(0)}</span></span>`)}<span
-          class="sr"
-          >${l.length ? `, dragões: ${l.map((d) => dragonNames[d] ?? d).join(", ")}` : ""}</span
+        >${l.map((d) => html`<span title=${dragonName(d)}>${dragonIcon(d)}</span>`)}<span class="sr"
+          >${l.length ? `, dragões: ${l.map(dragonName).join(", ")}` : ""}</span
         ></span
+      >`;
+    const teamName = (name: string) =>
+      html`<span class="side"
+        ><span class="name">${name}</span>${
+          name === game.winner
+            ? html`<span class="won"><span class="sr">, </span>Vitória</span>`
+            : nothing
+        }</span
       >`;
     const nowEvent = this.nearEvent;
     const feedRow = (e: GameEvent) => {
@@ -1301,6 +1362,10 @@ export class CzReplay extends LitElement {
     // Not a live region: jumps are announced once by the transport's own region instead.
     // The latest kill or objective, shown in the fixed controls on stacked layouts.
     const lastEvent = [...markerEvents].reverse().find((e) => e.t <= t) ?? null;
+    // The legend shows the dragons this game had, as they are drawn on the chart.
+    const elements = [
+      ...new Set(markerEvents.filter((e) => e.event_type === "dragon").map((e) => e.subtype)),
+    ];
     const feedCol = html`<div class="feed-col">
       <h2 class="feed-title" id="feed-title">
         Abates <span class="sr">até ${clock(t)}; escolha um para ir ao momento</span>
@@ -1310,24 +1375,23 @@ export class CzReplay extends LitElement {
         ${repeat(feed, (e) => `${e.t}-${e.killer}-${e.victim}`, feedRow)}
       </ol>
     </div>`;
-    // Gold on one line, objectives on the next; narrow phones leave the extra span out.
-    const miniSide = (
-      name: string,
-      x: { gold: number; towers: number; dragons: string[]; barons: number; grubs: number },
-    ) =>
-      html`<span class="sr">${name}: </span><span class="ln">${compact(x.gold)} ouro</span
-        ><span class="ln"
-          >${plural(x.towers, "torre", "torres")},
-          ${plural(x.dragons.length, "dragão", "dragões")}<span class="xtra"
-            >, ${plural(x.barons, "barão", "barões")}, ${plural(x.grubs, "larva", "larvas")}</span
-          ></span
-        >`;
-    const stat = (x: { gold: number; towers: number; barons: number; grubs: number }) =>
+    const inGame = counters();
+    const miniSide = (name: string, x: TeamTally) => {
+      const count = (...types: string[]) =>
+        inGame.filter((c) => types.includes(c.type)).map((c) => plural(c.of(x), c.one, c.many));
+      const lines = [
+        [`${compact(x.gold)} ouro`, plural(x.towers, "torre", "torres")],
+        [plural(x.dragons.length, "dragão", "dragões"), ...count("baron")],
+        count("void_grub", "atakhan", "rift_herald"),
+      ].filter((l) => l.length > 0);
+      return html`<span class="sr">${name}: </span
+        >${lines.map((l) => html`<span class="ln">${l.join(", ")}</span>`)}`;
+    };
+    const stat = (x: TeamTally) =>
       html`<span class="stat"
-        ><span class="au"><b>${num(x.gold)}</b> ouro</span
+        ><span><b>${num(x.gold)}</b> ouro</span
         ><span><b>${x.towers}</b> ${x.towers === 1 ? "torre" : "torres"}</span
-        ><span class="au"><b>${x.barons}</b> ${x.barons === 1 ? "barão" : "barões"}</span
-        ><span><b>${x.grubs}</b> ${x.grubs === 1 ? "larva" : "larvas"}</span></span
+        >${inGame.map((c) => html`<span><b>${c.of(x)}</b> ${c.of(x) === 1 ? c.one : c.many}</span>`)}</span
       >`;
     const lead =
       diff === 0
@@ -1346,9 +1410,7 @@ export class CzReplay extends LitElement {
       <p class="game-line">${this.label}</p>
       <div class="hud-top" role="group" aria-label="Placar">
         <div class="team blue">
-          ${stat(tally.blue)}${drakes(tally.blue.dragons)}<span class="name"
-            >${game.blue_team}</span
-          >
+          ${stat(tally.blue)}${drakes(tally.blue.dragons)}${teamName(game.blue_team)}
         </div>
         <div class="center">
           <div class="kills">
@@ -1366,7 +1428,7 @@ export class CzReplay extends LitElement {
           </div>
         </div>
         <div class="team red">
-          <span class="name">${game.red_team}</span>${drakes(tally.red.dragons)}${stat(tally.red)}
+          ${teamName(game.red_team)}${drakes(tally.red.dragons)}${stat(tally.red)}
         </div>
         <p class="mini">
           <span class="b">${miniSide(game.blue_team, tally.blue)}</span
@@ -1483,7 +1545,14 @@ export class CzReplay extends LitElement {
         <p class="sr" id="gold-sum">${goldSummary()}</p>
         <div class="tl-foot">
           <ul class="legend" aria-label="Legenda">
-            ${Object.entries(MARK).map(([k, m]) => html`<li><span class="g m-${k}" aria-hidden="true">${m.glyph}</span>${m.name}</li>`)}
+            ${Object.entries(MARK)
+              .filter(([k]) => objectives.has(k))
+              .map(
+                ([k, m]) =>
+                  html`<li>
+                    ${k === "dragon" ? elements.map(dragonIcon) : html`<span class="g m-${k}" aria-hidden="true">${m.glyph}</span>`}${m.name}
+                  </li>`,
+              )}
           </ul>
           <details class="events" @keydown=${this.onListKey}>
             <summary>Lista de eventos (${markerEvents.length})</summary>
@@ -1495,10 +1564,13 @@ export class CzReplay extends LitElement {
                       aria-current=${String(Math.abs(e.t - t) < 1)}
                       @click=${() => this.seekAndShow(e)}
                     >
-                      <span class="when">${clock(e.t)}</span
-                      ><span class="g m-${e.event_type}" aria-hidden="true"
-                        >${MARK[e.event_type]?.glyph ?? "•"}</span
-                      >
+                      <span class="when">${clock(e.t)}</span>${
+                        e.event_type === "dragon"
+                          ? dragonIcon(e.subtype)
+                          : html`<span class="g m-${e.event_type}" aria-hidden="true"
+                              >${MARK[e.event_type]?.glyph ?? "•"}</span
+                            >`
+                      }
                       ${describe(e)}
                     </button>
                   </li>`,
@@ -1637,7 +1709,7 @@ export class CzReplay extends LitElement {
         ctx.stroke();
         return;
       }
-      // Shapes match the legend: ◆ dragon, ● grub, ⬢ herald, ■ baron, ★ atakhan, ▲ tower, ✦ inhibitor.
+      // Shapes match the legend: the dragon's icon, ● grub, ⬢ herald, ■ baron, ★ atakhan, ▲ tower, ✦ inhibitor.
       const star = (points: number, inner: number) => {
         for (let i = 0; i < points * 2; i++) {
           const a = (i * Math.PI) / points - Math.PI / 2;
@@ -1645,9 +1717,7 @@ export class CzReplay extends LitElement {
           ctx.lineTo(x + rr * Math.cos(a), y + rr * Math.sin(a));
         }
       };
-      if (type === "dragon")
-        (ctx.moveTo(x, y - r), ctx.lineTo(x + r, y), ctx.lineTo(x, y + r), ctx.lineTo(x - r, y));
-      else if (type === "void_grub") ctx.arc(x, y, r * 0.8, 0, Math.PI * 2);
+      if (type === "void_grub") ctx.arc(x, y, r * 0.8, 0, Math.PI * 2);
       else if (type === "baron") ctx.rect(x - r, y - r, r * 2, r * 2);
       else if (type === "tower")
         (ctx.moveTo(x, y - r), ctx.lineTo(x + r, y + r), ctx.lineTo(x - r, y + r));
@@ -1658,6 +1728,20 @@ export class CzReplay extends LitElement {
           ctx.lineTo(x + r * Math.cos((i * Math.PI) / 3), y + r * Math.sin((i * Math.PI) / 3));
       ctx.closePath();
       ctx.fill();
+    };
+    /** The dragon's icon (a 16x16 path) centered on a spot. */
+    const dragon = (
+      ctx: CanvasRenderingContext2D,
+      e: GameEvent,
+      x: number,
+      y: number,
+      k: number,
+    ) => {
+      ctx.save();
+      ctx.translate(x - 8 * k, y - 8 * k);
+      ctx.scale(k, k);
+      ctx.fill(new Path2D(dragonPath(e.subtype)), "evenodd");
+      ctx.restore();
     };
     const opts: uPlot.Options = {
       width: Math.max(200, host.clientWidth),
@@ -1714,7 +1798,8 @@ export class CzReplay extends LitElement {
               ctx.globalAlpha = 1;
               ctx.fillStyle = color;
               ctx.strokeStyle = color;
-              glyph(ctx, e.event_type, x, y, (e.event_type === "kill" ? 3.5 : 5) * dpr);
+              if (e.event_type === "dragon") dragon(ctx, e, x, y, (DRAGON_MARK / 16) * dpr);
+              else glyph(ctx, e.event_type, x, y, (e.event_type === "kill" ? 3.5 : 5) * dpr);
             }
             ctx.globalAlpha = 1;
             const px = u.valToPos(this.t / 60, "x", true);
