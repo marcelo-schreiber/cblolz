@@ -56,7 +56,12 @@ public record Chart(String type, String x, List<String> y, String series) {
     }
     Chart chart =
         new Chart(type.toLowerCase(Locale.ROOT), x, y.contains(null) ? List.of() : y, series);
-    return chart.fits(result) ? chart : null;
+    if (!chart.fits(result)) {
+      return null;
+    }
+    // A bar per row: the browser names it with x and, when x repeats, the columns that tell the
+    // rows apart (year and split), so the model's "series" says nothing more.
+    return "bar".equals(chart.type) ? new Chart(chart.type, x, y, null) : chart;
   }
 
   private boolean fits(QueryResult result) {
@@ -77,7 +82,7 @@ public record Chart(String type, String x, List<String> y, String series) {
     }
     int rows = result.rows().size();
     return switch (type) {
-      case "bar" -> rows >= 2 && series == null;
+      case "bar" -> rows >= 2 && (series == null || y.size() == 1);
       case "pie" -> y.size() == 1 && series == null && rows >= 2 && rows <= MAX_PIE_SLICES;
       case "line" -> rows >= 2 && numeric(columns.get(x)) && (series == null || y.size() == 1);
       case "scatter" -> rows >= 3 && y.size() == 1 && numeric(columns.get(x));
