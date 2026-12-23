@@ -384,6 +384,10 @@ class AskControllerTest {
     ask("5.5.5.5", "{not json")
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.error").value("INVALID_REQUEST"));
+    // BB-005: a 500 with a 10 KB stack trace in the log before.
+    ask("5.5.5.6", "{\"question\": \"a\", \"question\": \"b\"}")
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.error").value("INVALID_REQUEST"));
     mvc.perform(post("/api/ask").contentType(MediaType.TEXT_PLAIN).content("Quantos jogos?"))
         .andExpect(status().isUnsupportedMediaType())
         .andExpect(jsonPath("$.error").value("INVALID_REQUEST"));
