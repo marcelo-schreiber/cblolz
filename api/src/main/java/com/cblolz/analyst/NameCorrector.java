@@ -53,7 +53,13 @@ final class NameCorrector {
       return unchanged;
     }
     Set<String> all = new LinkedHashSet<>(texts);
-    NOT_A_WORD.splitAsStream(question).forEach(all::add);
+    Set<String> words = new HashSet<>();
+    NOT_A_WORD
+        .splitAsStream(question)
+        .forEach(word -> {
+          all.add(word);
+          words.add(word.toLowerCase(Locale.ROOT));
+        });
     String argument = String.join("%", all);
     if (argument.length() > FixedQuery.CLOSEST_NAMES.maxArgumentChars()) {
       return unchanged; // More quoted text than the validator takes.
@@ -71,7 +77,8 @@ final class NameCorrector {
     texts.forEach(text -> searched.add(closest.getOrDefault(text, text).toLowerCase(Locale.ROOT)));
     Set<String> notes = new LinkedHashSet<>();
     for (List<Object> row : rows) {
-      if (searched.contains((String) row.get(2))) {
+      // A question with the right name has no typo: in "o Robo roubo", "roubo" is just a word.
+      if (searched.contains((String) row.get(2)) && !words.contains((String) row.get(2))) {
         notes.add(note((String) row.get(1), (String) row.get(3), (String) row.get(4)));
       }
     }

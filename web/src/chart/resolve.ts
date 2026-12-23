@@ -55,13 +55,13 @@ function nameEachRow(
   y: number[],
 ): Pick<ResolvedChart, "x" | "columns" | "rows"> | null {
   const rows = data.rows as Cell[][];
-  const unique = (used: number[]) =>
-    new Set(rows.map((row) => JSON.stringify(used.map((i) => row[i])))).size === rows.length;
+  const names = (used: number[]) =>
+    new Set(rows.map((row) => JSON.stringify(used.map((i) => row[i])))).size;
   const used = [x];
-  for (let i = 0; i < data.columns.length && !unique(used); i++) {
-    if (i !== x && !y.includes(i)) used.push(i);
+  for (let i = 0; i < data.columns.length && names(used) < rows.length; i++) {
+    if (i !== x && !y.includes(i) && names([...used, i]) > names(used)) used.push(i);
   }
-  if (used.length === 1 || !unique(used)) return null;
+  if (used.length === 1 || names(used) < rows.length) return null;
   used.sort((a, b) => a - b);
   // A bare number says little after the first one: it takes its column's name. One line each under
   // the bars, where they would run into the next name; anywhere else a line break is a space.

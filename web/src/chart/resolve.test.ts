@@ -10,12 +10,12 @@ const chart = (type: AnswerChart["type"], x: string, series: string | null = nul
 });
 
 const bySplit = {
-  columns: ["Ano", "Split", "Jogos", "KDA"],
+  columns: ["Jogador", "Ano", "Split", "Jogos", "KDA"],
   rows: [
-    [2022, 1, 18, 5.57],
-    [2022, 2, 33, 9.34],
-    [2023, 1, 29, 6.13],
-    [2026, null, 14, 2.63],
+    ["tinowns", 2022, 1, 18, 5.57],
+    ["tinowns", 2022, 2, 33, 9.34],
+    ["tinowns", 2023, 1, 29, 6.13],
+    ["tinowns", 2026, null, 14, 2.63],
   ],
 };
 
@@ -49,10 +49,10 @@ describe("resolveChart", () => {
     expect(resolveChart(chart("line", "Ano"), byYear)).toMatchObject({ type: "line", x: 0 });
     expect(resolveChart(chart("line", "Ano", "Split"), bySplit)).toMatchObject({
       type: "line",
-      x: 0,
-      series: 1,
+      x: 1,
+      series: 2,
     });
-    expect(resolveChart(chart("scatter", "Ano"), bySplit)).toMatchObject({ x: 0 });
+    expect(resolveChart(chart("scatter", "Ano"), bySplit)).toMatchObject({ x: 1 });
   });
 
   it("leaves rows that no other column tells apart", () => {

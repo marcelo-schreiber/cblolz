@@ -100,7 +100,11 @@ class NameCorrectorTest {
 
     assertThat(corrector.correct("Qual o KDA do Tinows? E do robbo?", sql))
         .isEqualTo(new Corrected(sql, List.of("Entendi \"tinows\" como o jogador tinowns.")));
-    assertThat(corrector.correct("Qual o KDA do tinowns?", sql).notes()).isEmpty();
+    assertThat(
+            corrector
+                .correct("Quantos barões o Robo roubo?", "SELECT 1 WHERE " + like("n", "robo"))
+                .notes())
+        .isEmpty();
   }
 
   @Test
