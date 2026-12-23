@@ -89,11 +89,6 @@ class ApiExceptionHandler {
 
   @ExceptionHandler(HttpMessageNotReadableException.class)
   ResponseEntity<ApiError> unreadable(HttpMessageNotReadableException e) {
-    for (Throwable cause = e; cause != null; cause = cause.getCause()) {
-      if (cause instanceof BodySizeFilter.TooLarge) {
-        return tooLarge();
-      }
-    }
     return respond(
         HttpStatus.BAD_REQUEST,
         "INVALID_REQUEST",
@@ -139,6 +134,14 @@ class ApiExceptionHandler {
         "RATE_LIMITED",
         "Muitos pedidos seguidos. Espere um pouco.",
         retryAfter);
+  }
+
+  static ResponseEntity<ApiError> tooSlow() {
+    return respond(
+        HttpStatus.REQUEST_TIMEOUT,
+        "INVALID_REQUEST",
+        "O pedido demorou demais para chegar. Tente de novo.",
+        null);
   }
 
   static ResponseEntity<ApiError> tooLarge() {

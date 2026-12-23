@@ -8,6 +8,15 @@ import org.springframework.util.unit.DataSize;
 /** Limits as in application.yml, over the fixture database, with knobs for each test. */
 final class QueryTestSupport {
 
+  /**
+   * 19 billion pairs of rows made on the fly (at the fixture's scale): DuckDB expects a handful, so
+   * {@link PlanCost} lets it through and only the time limits stop it.
+   */
+  static final String SLOW =
+      "WITH t AS MATERIALIZED (SELECT unnest(string_split(s, ',')) AS x FROM (SELECT"
+          + " string_agg(a.role, ',') AS s FROM player_frames a, player_frames b))"
+          + " SELECT count(*) FROM t a, t b WHERE length(a.x || b.x) < 0";
+
   private QueryTestSupport() {}
 
   static QueryProperties limits() {

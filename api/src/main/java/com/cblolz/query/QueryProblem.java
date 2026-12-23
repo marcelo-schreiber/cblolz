@@ -59,7 +59,9 @@ public record QueryProblem(Code code, List<String> args) {
     QUALIFY_PLACEMENT(0),
     /** DuckDB failed in a way the model cannot act on (I/O, permission, internal). */
     DUCKDB_OPAQUE(0),
-    /** The query ran out of memory. */
+    /** DuckDB expects the query to go through far too many rows. */
+    TOO_MANY_ROWS(0),
+    /** The query ran out of memory, or left the worker almost none. */
     MEMORY(0),
     /** The query passed its time: the limit in seconds. */
     TIMEOUT(1),

@@ -88,6 +88,9 @@ public final class QueryFeedback {
       case DUCKDB_OPAQUE ->
           "O banco não conseguiu executar a consulta por um erro interno. Escreva a consulta de"
               + " outro jeito.";
+      case TOO_MANY_ROWS ->
+          "A consulta cruzaria linhas demais. Junte as tabelas pelas chaves (game_id, team_id,"
+              + " player_id) e filtre antes de juntar.";
       case MEMORY ->
           "A consulta usou memória demais e foi interrompida. Agregue ou filtre antes e não repita"
               + " textos ou listas grandes (string_agg, list) dentro de outras expressões.";

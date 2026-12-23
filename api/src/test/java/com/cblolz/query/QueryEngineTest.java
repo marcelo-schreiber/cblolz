@@ -8,6 +8,7 @@ import com.cblolz.TestDatabase;
 import com.cblolz.analyst.QueryFeedback;
 import com.cblolz.query.QueryFailedException.Kind;
 import com.cblolz.query.QueryResult.Truncation;
+import com.cblolz.replay.GameCatalog;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.SQLException;
@@ -198,13 +199,9 @@ class QueryEngineTest {
     assertThat(executor.run("SELECT 42 AS ok").rows()).containsExactly(List.of(42));
   }
 
-  /** 370^4 = 18.7 billion rows. */
-  private static final String SLOW =
-      "SELECT count(*) FROM player_frames a, player_frames b, player_frames c, player_frames d";
-
   @Test
   void slowQueriesAreStopped() {
-    String sql = SLOW;
+    String sql = QueryTestSupport.SLOW;
     QueryEngine executor =
         executorWith(
             limits(TestDatabase.fixture(), Duration.ofSeconds(1), 2, Duration.ofSeconds(2)));
@@ -220,7 +217,7 @@ class QueryEngineTest {
         executorWith(
             limits(TestDatabase.fixture(), Duration.ofSeconds(1), 2, Duration.ofSeconds(2)));
 
-    assertThatThrownBy(() -> executor.run(SLOW))
+    assertThatThrownBy(() -> executor.run(QueryTestSupport.SLOW))
         .isInstanceOfSatisfying(
             QueryFailedException.class,
             e -> {
@@ -321,6 +318,15 @@ class QueryEngineTest {
               assertThat(e.kind()).isEqualTo(Kind.UNAVAILABLE);
               assertThat(QueryFeedback.forModel(e)).doesNotContain("abc");
             });
+  }
+
+  /** The app's own query reads the {@code media} schema too, which generated SQL cannot. */
+  @Test
+  void theCatalogNamesEveryGame() {
+    QueryEngine executor = executorWith(QueryTestSupport.limits());
+
+    assertThat(new GameCatalog(executor).find("LOLTMNT01_191597").label())
+        .isEqualTo("LOUD x paiN Gaming · LTA South 2025 Split 1, rodada 1 · jogo 1");
   }
 
   @Test

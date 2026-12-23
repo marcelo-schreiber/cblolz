@@ -1,5 +1,6 @@
 package com.cblolz.query;
 
+import static com.cblolz.query.QueryTestSupport.SLOW;
 import static com.cblolz.query.QueryTestSupport.limits;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -30,10 +31,6 @@ import org.junit.jupiter.api.io.TempDir;
  * DuckDB's memory_limit, RT-003/RT-004 time outside the statement timeout).
  */
 class SafeQueryExecutorIT {
-
-  /** 370^4 = 18.7 billion rows. */
-  private static final String SLOW =
-      "SELECT count(*) FROM player_frames a, player_frames b, player_frames c, player_frames d";
 
   /**
    * RT-001 at the fixture's scale: a 0.6 MB string_agg (tracked, far below memory_limit) copied
