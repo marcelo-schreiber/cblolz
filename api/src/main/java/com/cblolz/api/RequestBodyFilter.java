@@ -29,7 +29,10 @@ import org.springframework.web.filter.OncePerRequestFilter;
  */
 final class RequestBodyFilter extends OncePerRequestFilter {
 
-  /** For the whole body; a question fits in the packet of its headers. */
+  /**
+   * For the whole body; a question fits in the packet of its headers. Checked after each read, so a
+   * sender that goes silent is cut by server.tomcat.connection-timeout instead.
+   */
   static final Duration TIME = Duration.ofSeconds(5);
 
   /** Bodies one client may be sending at the same time. */
@@ -61,8 +64,9 @@ final class RequestBodyFilter extends OncePerRequestFilter {
       @NonNull HttpServletResponse response,
       @NonNull FilterChain chain)
       throws ServletException, IOException {
+    // No length, no body: ChunkedBodyValve refused the other kind.
     long length = request.getContentLengthLong();
-    if (length == 0 || (length < 0 && request.getHeader(HttpHeaders.TRANSFER_ENCODING) == null)) {
+    if (length <= 0) {
       chain.doFilter(request, response);
       return;
     }
@@ -77,14 +81,12 @@ final class RequestBodyFilter extends OncePerRequestFilter {
     }
     byte[] body;
     try {
-      body = receive(request.getInputStream());
+      body = receive(request.getInputStream(), (int) length);
     } finally {
       finish(client);
     }
     if (body == null) {
       refuse(request, response, ApiExceptionHandler.tooSlow());
-    } else if (body.length > maxBytes) {
-      refuse(request, response, ApiExceptionHandler.tooLarge());
     } else {
       chain.doFilter(new Received(request, body), response);
     }
@@ -103,10 +105,10 @@ final class RequestBodyFilter extends OncePerRequestFilter {
     receiving.computeIfPresent(client, (key, count) -> count == 1 ? null : count - 1);
   }
 
-  /** The body, at most one byte past the limit, or null if it did not arrive in time. */
-  private byte[] receive(InputStream in) throws IOException {
+  /** The body, or null if it did not arrive in time. */
+  private byte[] receive(InputStream in, int length) throws IOException {
     long start = System.nanoTime();
-    byte[] body = new byte[maxBytes + 1];
+    byte[] body = new byte[length];
     int size = 0;
     while (size < body.length) {
       int n;

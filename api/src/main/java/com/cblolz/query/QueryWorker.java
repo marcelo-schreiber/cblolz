@@ -18,6 +18,7 @@ import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -36,6 +37,11 @@ public final class QueryWorker {
   private static final long QUERY_STACK_BYTES = 8L << 20;
 
   private static final long PARENT_POLL_MILLIS = 250;
+
+  /** Queries started so far and running now: whether one had the process for itself. */
+  private static final AtomicLong STARTED = new AtomicLong();
+
+  private static final AtomicInteger RUNNING = new AtomicInteger();
 
   /** Prefix of the temp file DuckDB's driver extracts its native library to. */
   static final String DUCKDB_LIBRARY = "libduckdb_java";
@@ -192,31 +198,30 @@ public final class QueryWorker {
   }
 
   private static Response answer(QueryEngine engine, Request request) {
+    long turn = STARTED.incrementAndGet();
+    boolean alone = RUNNING.incrementAndGet() == 1;
     long before = dataKb();
+    QueryResult result = null;
+    Failure error = null;
     try {
-      QueryResult result =
+      result =
           request.fixed() == null
               ? engine.run(request.sql())
               : engine.runFixed(FixedQuery.valueOf(request.fixed()));
-      return response(request, result, null, before);
     } catch (QueryException e) {
-      return response(request, null, Failure.of(e), before);
+      error = Failure.of(e);
     } catch (RuntimeException e) {
       log.error("Unexpected error running a query", e);
-      return response(
-          request,
-          null,
+      error =
           Failure.of(
               new QueryFailedException(
-                  QueryFailedException.Kind.ERROR, QueryProblem.of(QueryProblem.Code.INTERNAL), e)),
-          before);
+                  QueryFailedException.Kind.ERROR, QueryProblem.of(QueryProblem.Code.INTERNAL), e));
     }
-  }
-
-  private static Response response(
-      Request request, QueryResult result, Failure error, long dataKbBefore) {
-    long dataKb = dataKb();
-    return new Response(request.id(), result, error, peakRssKb(), dataKb, dataKb - dataKbBefore);
+    long after = dataKb();
+    // The memory is the whole process's: with another query beside it, nobody knows whose it was.
+    long growth = alone && STARTED.get() == turn ? after - before : 0;
+    RUNNING.decrementAndGet();
+    return new Response(request.id(), result, error, peakRssKb(), after, growth);
   }
 
   private static ThreadFactory queryThreads() {

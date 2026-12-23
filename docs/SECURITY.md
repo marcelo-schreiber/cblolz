@@ -46,7 +46,7 @@ https YouTube links, checked when the data is built and again in the browser.
 | Wait after a query that ran out of memory or time, or left almost no memory | 1 min, doubling with each new one, up to 1 h |
 | Questions at the same time, across everyone | 2; the next one waits up to 10 s and gets `503 BUSY` with `Retry-After` |
 | SQL queries at the same time | 2 |
-| Request body | 4 KB, 5 s to arrive in full, 5 at the same time per IP |
+| Request body | 4 KB, 5 s to arrive in full, 5 at the same time per IP, never in chunks |
 | Question | up to 500 characters, no control characters (line breaks and tabs are fine) |
 | Headers | 8 KB |
 | Connections | 100 open, 20 queued, closed after 10 s of silence |

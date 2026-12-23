@@ -8,6 +8,8 @@ import com.cblolz.replay.ReplayFiles;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.web.embedded.tomcat.TomcatServletWebServerFactory;
+import org.springframework.boot.web.server.WebServerFactoryCustomizer;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.ApplicationListener;
 import org.springframework.context.annotation.Bean;
@@ -85,12 +87,19 @@ class ApiConfiguration {
     return new ReplayFiles(query.database());
   }
 
+  /** On every path, before any filter: see {@link ChunkedBodyValve}. */
+  @Bean
+  WebServerFactoryCustomizer<TomcatServletWebServerFactory> refuseChunkedBodies() {
+    return tomcat -> tomcat.addEngineValves(new ChunkedBodyValve());
+  }
+
+  /** On every path: the health check also reads a JSON body, if one comes. */
   @Bean
   FilterRegistrationBean<RequestBodyFilter> requestBodyFilter(
       ApiProperties properties, ObjectMapper json) {
     FilterRegistrationBean<RequestBodyFilter> registration =
         new FilterRegistrationBean<>(new RequestBodyFilter(properties, json));
-    registration.addUrlPatterns("/api/*");
+    registration.addUrlPatterns("/*");
     return registration;
   }
 }

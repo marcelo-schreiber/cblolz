@@ -141,7 +141,7 @@ final class WorkerProtocol {
   /**
    * Exactly one of {@code result} and {@code error}, and the worker's memory: the most ever
    * resident, the writable memory it has mapped now (what RLIMIT_DATA counts) and how much of that
-   * came with this query (or with one that ran beside it).
+   * came with this query (0 if another one ran beside it).
    */
   record Response(
       long id, QueryResult result, Failure error, long peakRssKb, long dataKb, long dataGrowthKb) {}

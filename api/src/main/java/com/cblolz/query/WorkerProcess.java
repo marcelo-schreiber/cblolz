@@ -53,6 +53,7 @@ final class WorkerProcess implements AutoCloseable {
 
   /**
    * A query that took at least this much itself, and left less than the room above, is to blame.
+   * With another one beside it nobody is: the other fails as BUSY and, tried again, runs alone.
    */
   private static final long HEAVY_GROWTH_KB = 16 * 1024;
 

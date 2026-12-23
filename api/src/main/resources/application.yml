@@ -7,6 +7,15 @@ spring:
   threads:
     virtual:
       enabled: true
+  # Both on by default. The API takes only JSON, and the form filter reads the whole body of a PUT,
+  # PATCH or DELETE before RequestBodyFilter can limit it (BB-003).
+  mvc:
+    formcontent:
+      filter:
+        enabled: false
+  servlet:
+    multipart:
+      enabled: false
 
 server:
   # Render injects PORT; 8080 for local runs.

@@ -24,6 +24,8 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executors;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -220,15 +222,13 @@ class AskApiIT {
     assertThat(malformed.statusCode()).isEqualTo(400);
     assertThat(json(malformed).path("error").asText()).isEqualTo("INVALID_REQUEST");
 
-    // Chunked (no Content-Length): counted while read.
-    byte[] big =
-        ("{\"question\": \"" + "x".repeat(10_000) + "\"}").getBytes(StandardCharsets.UTF_8);
+    // Chunked (no Content-Length): refused unread.
+    byte[] body = "{\"question\": \"Quantos jogos?\"}".getBytes(StandardCharsets.UTF_8);
     HttpResponse<String> chunked =
         post(
             "10.0.0.6",
-            HttpRequest.BodyPublishers.ofInputStream(() -> new ByteArrayInputStream(big)));
-    assertThat(chunked.statusCode()).isEqualTo(413);
-    assertThat(json(chunked).path("error").asText()).isEqualTo("PAYLOAD_TOO_LARGE");
+            HttpRequest.BodyPublishers.ofInputStream(() -> new ByteArrayInputStream(body)));
+    assertThat(chunked.statusCode()).isEqualTo(411);
 
     HttpResponse<String> notFound =
         http.send(
@@ -283,10 +283,15 @@ class AskApiIT {
     List<CompletableFuture<Slow>> sent = new ArrayList<>();
     try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
       for (int i = 0; i < 8; i++) {
-        sent.add(CompletableFuture.supplyAsync(() -> trickle("10.0.0.50", 4000), pool));
+        sent.add(
+            CompletableFuture.supplyAsync(
+                () -> trickle("POST /api/ask", "application/json", "10.0.0.50", LENGTH + 4000, "{"),
+                pool));
       }
       CompletableFuture<Slow> tooLarge =
-          CompletableFuture.supplyAsync(() -> trickle("10.0.0.51", 8000), pool);
+          CompletableFuture.supplyAsync(
+              () -> trickle("POST /api/ask", "application/json", "10.0.0.51", LENGTH + 8000, "{"),
+              pool);
 
       List<Slow> results = sent.stream().map(CompletableFuture::join).toList();
       List<Slow> refused = results.stream().filter(r -> r.status().contains(" 429")).toList();
@@ -303,18 +308,37 @@ class AskApiIT {
     }
   }
 
+  /** BB-003: the ways around the limits above: chunks, Spring's form filter, the health check. */
+  @ParameterizedTest
+  @CsvSource({
+    "POST /api/ask, application/json, Transfer-Encoding: chunked, 411",
+    "POST /api/status, application/json, Transfer-Encoding: chunked, 411",
+    "POST /x, application/json, Transfer-Encoding: chunked, 411",
+    "PUT /api/ask, application/x-www-form-urlencoded, Content-Length: 200000000, 413",
+    "GET /actuator/health, application/json, Content-Length: 200000000, 413"
+  })
+  void aSlowBodyIsNotWaitedForOnAnyPath(String request, String type, String framing, int status) {
+    Slow result = trickle(request, type, "10.0.0.52", framing, "0");
+
+    assertThat(result.status()).contains(" " + status);
+    assertThat(result.millis()).isLessThan(3000);
+  }
+
   /** The status line, and how long the server kept the connection open. */
   private record Slow(String status, long millis) {}
 
-  private Slow trickle(String ip, int length) {
+  private static final String LENGTH = "Content-Length: ";
+
+  /** Sends {@code first} and then a 0 at a time until the server closes the connection. */
+  private Slow trickle(String request, String type, String ip, String framing, String first) {
     long start = System.nanoTime();
     try (Socket socket = new Socket("localhost", port)) {
       socket.setSoTimeout(200);
       OutputStream out = socket.getOutputStream();
       out.write(
-          ("POST /api/ask HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\n"
-                  + "X-Forwarded-For: %s\r\nContent-Length: %d\r\n\r\n{")
-              .formatted(ip, length)
+          ("%s HTTP/1.1\r\nHost: localhost\r\nContent-Type: %s\r\n"
+                  + "X-Forwarded-For: %s\r\n%s\r\n\r\n%s")
+              .formatted(request, type, ip, framing, first)
               .getBytes(StandardCharsets.US_ASCII));
       StringBuilder response = new StringBuilder();
       while (System.nanoTime() - start < 20_000_000_000L) {
@@ -325,7 +349,7 @@ class AskApiIT {
           }
           response.append((char) b);
         } catch (SocketTimeoutException e) {
-          out.write(' ');
+          out.write('0');
         } catch (SocketException e) {
           break;
         }
