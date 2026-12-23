@@ -15,7 +15,7 @@ An LLM turns the question into SQL; the app validates it and runs it on a read-o
 - Qual a taxa de vitória de quem tinha 5 mil de ouro de vantagem aos 15 minutos em 2026?
 - Quem mais morreu antes dos 10 minutos em 2024?
 
-**Data today:** 1,269 games: CBLOL 2022–2024, LTA South 2025, CBLOL 2026 (Cup, splits and playoffs) and the promotion series for 2026 and 2027, with titles and final placings, individual awards (some tournaments only) and each player's team history.
+**Data today:** 2,075 games: CBLOL 2018–2024, LTA South 2025, CBLOL 2026 (Cup, splits and playoffs) and the promotion series (for 2018 to 2020, 2026 and 2027), with titles and final placings, individual awards (some tournaments only) and each player's team history. Before 2022 Riot's data has no level-up times, ability casts or turret plates.
 
 | Per game | What's stored |
 | --- | --- |
@@ -99,7 +99,7 @@ With 25 questions, runs vary by about ±5 points, so the top three were a tie; t
 | Cold start after sleeping, on Render | ~40 s |
 | Idle memory | ~175–190 MiB |
 | Memory-bomb query through the API | refused; peaks ~270 MiB, no OOM kill |
-| Image | ~230 MB compressed; database 50 MB and replays 15 MB for 1,269 games |
+| Image | ~245 MB compressed; database 74 MB and replays 24 MB for 2,075 games |
 
 **Cost guardrails:** US$ 0.11 per day in total, US$ 0.01 per client per day, and 5 questions a minute per IP. The prompt, which carries the whole schema, is mostly served from the provider's cache after the first question.
 
