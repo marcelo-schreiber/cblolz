@@ -176,6 +176,7 @@ final class SqlPrompt {
           "weekofyear");
 
   private final String sqlSystem;
+  private final Set<String> vocabulary;
 
   SqlPrompt(DatabaseSchema schema) {
     String functions =
@@ -199,6 +200,12 @@ final class SqlPrompt {
       }
     }
     this.sqlSystem = text.toString();
+    this.vocabulary = WordCheck.vocabulary(schema);
+  }
+
+  /** The words of the schema's comments, which an answer may use. */
+  Set<String> vocabulary() {
+    return vocabulary;
   }
 
   /** The system prompt of every SQL call. */

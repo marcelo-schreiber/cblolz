@@ -63,6 +63,8 @@ public record QueryProblem(Code code, List<String> args) {
     TOO_MANY_ROWS(0),
     /** DuckDB expects an aggregate to keep the values of far too many rows (string_agg, list). */
     TOO_MANY_COLLECTED(0),
+    /** A cell or a column name has a web address no name of the database has. */
+    ADDRESS(0),
     /** The query ran out of memory, or left the worker almost none. */
     MEMORY(0),
     /** The query passed its time: the limit in seconds. */

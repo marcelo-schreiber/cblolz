@@ -48,6 +48,26 @@ class QueryEngineTest {
     return executorWith(limits());
   }
 
+  /** PI-013: a right-to-left override or a zero-width space shows a text as another one. */
+  @Test
+  void charactersNobodySeesNeverComeBack() {
+    QueryResult result =
+        executor()
+            .run(
+                "SELECT 'DU\u200BOL\u202E' AS \"Ti\u2066me\", '\u200F' || 'x' AS b,"
+                    + " ['a\u200Db'] AS c");
+
+    assertThat(result.columns()).extracting(column -> column.name()).startsWith("Time");
+    assertThat(result.rows()).containsExactly(List.of("DUOL", "x", "[ab]"));
+  }
+
+  /** The fixture has no such name; what matters is that the query fits the schema. */
+  @Test
+  void theNamesWithADotCanBeRead() {
+    assertThat(executor().runFixed(FixedQuery.DOTTED_NAMES).rows())
+        .allSatisfy(row -> assertThat((String) row.get(0)).contains("."));
+  }
+
   @Test
   void returnsColumnsAndJsonFriendlyValues() {
     QueryResult result =

@@ -3,7 +3,6 @@ package com.cblolz.analyst;
 import com.cblolz.query.QueryResult;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -68,7 +67,6 @@ final class NumberCheck {
   private static final Pattern DIGITS = Pattern.compile("\\d+");
   private static final Pattern DECIMAL = Pattern.compile("\\d+\\.\\d+");
   private static final Pattern CLOCK = Pattern.compile("(\\d{1,4}):(\\d{2})(?!\\d)");
-  private static final Pattern MARKS = Pattern.compile("\\p{M}+");
 
   private enum Unit {
     NONE,
@@ -204,7 +202,7 @@ final class NumberCheck {
 
   /** Lower case without accents, and every form of a digit (９, ⁹, ٩) as the plain one. */
   private static String fold(String text) {
-    String plain = MARKS.matcher(Normalizer.normalize(text, Normalizer.Form.NFKD)).replaceAll("");
+    String plain = ReplyText.fold(text);
     StringBuilder folded = new StringBuilder(plain.length());
     plain
         .codePoints()

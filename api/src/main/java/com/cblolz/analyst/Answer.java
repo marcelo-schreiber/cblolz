@@ -9,8 +9,8 @@ import java.util.List;
  * answer} says what the list is and {@code items} holds up to 50 label/value pairs. When the data
  * cannot answer it, {@code sql} and {@code data} are null and {@code answer} says what is missing.
  *
- * @param numberRefused whether the model wrote a number that is not in the rows, so its text or its
- *     list was left out (for the API's counts; the response does not say it)
+ * @param textRefused whether the model wrote something that is not from the rows, so its text or
+ *     its list was left out (for the API's counts; the response does not say it)
  */
 public record Answer(
     String answer,
@@ -20,14 +20,14 @@ public record Answer(
     QueryResult data,
     Usage usage,
     Chart chart,
-    boolean numberRefused) {
+    boolean textRefused) {
 
   public Answer {
     items = List.copyOf(items);
     assumptions = List.copyOf(assumptions);
   }
 
-  /** An answer whose numbers were all accepted. */
+  /** An answer whose text was accepted. */
   public Answer(
       String answer,
       List<Item> items,
