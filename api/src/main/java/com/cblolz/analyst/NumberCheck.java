@@ -92,7 +92,8 @@ final class NumberCheck {
   private final List<Row> rows = new ArrayList<>();
 
   /**
-   * @param result the rows as the model saw them
+   * @param result the rows as the model saw them, before any cell was cut to fit its prompt: half a
+   *     number is not one of the data's
    * @param shown how many of them fit in its prompt, which tells it to say so
    */
   NumberCheck(String sql, QueryResult result, int shown) {

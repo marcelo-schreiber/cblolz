@@ -23,6 +23,10 @@ class ApiMetricsTest {
     assertThat(metrics.summary())
         .isEqualTo("API_STATS interval=15m {OK=2, RATE_LIMITED_LIMIT=1} spent_today_usd=0.0012");
     assertThat(metrics.summary()).isNull();
+
+    budget.reserve(new BigDecimal("0.001")).settle(new BigDecimal("0.0018"));
+    assertThat(metrics.summary())
+        .isEqualTo("API_STATS interval=15m {OVER_RESERVATION=1} spent_today_usd=0.0030");
     metrics.close();
   }
 

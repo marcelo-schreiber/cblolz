@@ -408,7 +408,7 @@ class AnalystTest {
     BigDecimal worst =
         properties()
             .worstCaseCostUsd(
-                LlmClient.Message.chars(
+                PromptTokens.atMost(
                     List.of(
                         LlmClient.Message.system(new SqlPrompt(engine.schema()).sqlSystem()),
                         LlmClient.Message.user(SqlPrompt.question("Teste?")))),
@@ -702,8 +702,45 @@ class AnalystTest {
 
     BigDecimal worst = analyst(engine, production, budget("0.11")).worstCaseQuestionUsd();
 
-    // ~US$ 0.0066 (2026-12-13): a client may ask until it spent ~0.0034 (~15 to 30 questions).
-    assertThat(worst).isLessThan(new BigDecimal("0.007"));
+    // ~US$ 0.0074 with the real database (2026-12-22): a client may ask until it spent ~0.0026
+    // (~18 questions at the usual ~0.00014).
+    assertThat(worst).isLessThan(new BigDecimal("0.0078"));
+    // Two at once (api.max-concurrent-questions) fit while the day's spending is unknown.
+    assertThat(worst.multiply(BigDecimal.TWO))
+        .isLessThanOrEqualTo(production.dailyBudgetUntilKnownUsd());
+  }
+
+  /** PI-010: a single row of long texts went to the writer whole, whatever its size. */
+  @Test
+  void aWideRowReachesTheWriterCutAndItsCallIsReservedInFull() {
+    QueryResult wide =
+        new QueryResult(
+            List.of(
+                new QueryResult.Column("Total", "BIGINT"),
+                new QueryResult.Column("Textos", "VARCHAR")),
+            List.of(List.of(1234L, "\uD802\uDD00".repeat(5_000))),
+            java.util.Set.of());
+    llm.thenSql("SELECT 1 AS n").then("O total é 1.234.");
+    BigDecimal[] reserved = new BigDecimal[1];
+    DailyBudget budget = budget("0.11");
+    LlmClient spy =
+        (messages, mode) -> {
+          reserved[0] = budget.reservedToday();
+          return llm.complete(messages, mode);
+        };
+
+    Answer answer =
+        new Analyst(spy, engine, properties(), budget, json, now::get, sleeps::add, result -> wide)
+            .ask("Teste?");
+
+    assertThat(answer.answer()).isEqualTo("O total é 1.234.");
+    List<LlmClient.Message> sent = llm.calls().get(1).messages();
+    assertThat(sent.get(1).text()).contains("1234", "…", QueryFeedback.note(Truncation.CELL_TEXT));
+    int bytes = sent.get(1).text().getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+    assertThat(bytes).isLessThan(AnswerPrompt.MAX_ROWS_BYTES + 500);
+    // One token per byte of everything the visitor or the model wrote.
+    assertThat(reserved[0])
+        .isGreaterThanOrEqualTo(properties().worstCaseCostUsd(bytes, Mode.ANSWER));
   }
 
   /** The page shows text as is: markdown marks from the model would appear as asterisks. */

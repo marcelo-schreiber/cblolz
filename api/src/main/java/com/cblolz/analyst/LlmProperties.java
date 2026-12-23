@@ -37,6 +37,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param maxLlmCalls LLM calls per question
  * @param maxQuestionLength characters of a question
  * @param dailyBudgetUsd estimated spending per UTC day, for all questions together
+ * @param dailyBudgetUntilKnownUsd the part of it the web app may spend after a start, until the
+ *     provider says what the day already cost ({@link SpendingSeed})
  * @param rateLimitRetries new attempts after HTTP 429 or 5xx
  * @param retryBackoff first wait before such a new attempt (doubles each time)
  * @param models what each model accepts and costs
@@ -61,12 +63,10 @@ public record LlmProperties(
     int maxLlmCalls,
     int maxQuestionLength,
     BigDecimal dailyBudgetUsd,
+    BigDecimal dailyBudgetUntilKnownUsd,
     int rateLimitRetries,
     Duration retryBackoff,
     Map<String, ModelProfile> models) {
-
-  /** Characters per prompt token assumed for a worst case (real tokenizers give 3 to 4 on text). */
-  static final int CHARS_PER_TOKEN_FLOOR = 2;
 
   /** Tokens the provider adds around the messages (roles, separators), generously. */
   static final int PROMPT_OVERHEAD_TOKENS = 64;
@@ -80,6 +80,7 @@ public record LlmProperties(
     Objects.requireNonNull(questionTimeout, "llm.question-timeout");
     Objects.requireNonNull(answerReserve, "llm.answer-reserve");
     Objects.requireNonNull(dailyBudgetUsd, "llm.daily-budget-usd");
+    Objects.requireNonNull(dailyBudgetUntilKnownUsd, "llm.daily-budget-until-known-usd");
     Objects.requireNonNull(retryBackoff, "llm.retry-backoff");
     apiKey = apiKey == null ? "" : apiKey.strip();
     models = Map.copyOf(Objects.requireNonNull(models, "llm.models"));
@@ -141,6 +142,7 @@ public record LlmProperties(
         maxLlmCalls,
         maxQuestionLength,
         dailyBudgetUsd,
+        dailyBudgetUntilKnownUsd,
         rateLimitRetries,
         retryBackoff,
         models);
@@ -167,6 +169,7 @@ public record LlmProperties(
         maxLlmCalls,
         maxQuestionLength,
         dailyBudgetUsd,
+        dailyBudgetUntilKnownUsd,
         rateLimitRetries,
         retryBackoff,
         models);
@@ -201,19 +204,17 @@ public record LlmProperties(
   }
 
   /**
-   * The most one call of {@code model} with this prompt may cost: every prompt token uncached and
-   * every output token used. Prompt tokens are taken as one per {@link #CHARS_PER_TOKEN_FLOOR}
-   * characters, fewer characters per token than any tokenizer gives for Portuguese text and SQL.
+   * The most one call of {@code model} may cost with a prompt of up to {@code promptTokens} ({@link
+   * PromptTokens}): every prompt token uncached and every output token used.
    */
-  public BigDecimal worstCaseCostUsd(String model, int promptChars, LlmClient.Mode mode) {
+  public BigDecimal worstCaseCostUsd(String model, int promptTokens, LlmClient.Mode mode) {
     ModelProfile profile = models.get(model);
     if (profile == null) {
       throw new IllegalArgumentException("No profile for " + model);
     }
-    long promptTokens = PROMPT_OVERHEAD_TOKENS + promptChars / CHARS_PER_TOKEN_FLOOR + 1;
     return profile
         .inputPrice()
-        .multiply(BigDecimal.valueOf(promptTokens))
+        .multiply(BigDecimal.valueOf((long) PROMPT_OVERHEAD_TOKENS + promptTokens))
         .add(profile.outputPrice().multiply(BigDecimal.valueOf(maxOutputTokens(mode))))
         .divide(MILLION, MathContext.DECIMAL64);
   }
@@ -222,10 +223,10 @@ public record LlmProperties(
    * The most one call may cost over the whole model chain: each model may be tried in turn (the
    * next only after the one before failed, maybe after the provider billed it).
    */
-  public BigDecimal worstCaseCostUsd(int promptChars, LlmClient.Mode mode) {
+  public BigDecimal worstCaseCostUsd(int promptTokens, LlmClient.Mode mode) {
     BigDecimal total = BigDecimal.ZERO;
     for (String name : modelChain()) {
-      total = total.add(worstCaseCostUsd(name, promptChars, mode));
+      total = total.add(worstCaseCostUsd(name, promptTokens, mode));
     }
     return total;
   }

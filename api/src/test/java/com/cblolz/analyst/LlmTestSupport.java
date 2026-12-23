@@ -71,6 +71,7 @@ final class LlmTestSupport {
         4,
         500,
         new BigDecimal(dailyBudget),
+        new BigDecimal("0.02"),
         2,
         Duration.ofMillis(10),
         MODELS);
@@ -98,6 +99,7 @@ final class LlmTestSupport {
         p.maxLlmCalls(),
         p.maxQuestionLength(),
         p.dailyBudgetUsd(),
+        p.dailyBudgetUntilKnownUsd(),
         p.rateLimitRetries(),
         p.retryBackoff(),
         p.models());

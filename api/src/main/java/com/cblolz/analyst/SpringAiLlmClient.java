@@ -133,11 +133,14 @@ public final class SpringAiLlmClient implements LlmClient {
               Kind.LLM_UNAVAILABLE.userMessage(),
               "LLM call failed: " + e.getClass().getSimpleName() + ": " + e.getMessage(),
               e)
-          .withCostUsd(
-              properties.worstCaseCostUsd(properties.model(), Message.chars(messages), mode));
+          .withCostUsd(worstCaseCostUsd(messages, mode));
     }
     long millis = Duration.ofNanos(System.nanoTime() - start).toMillis();
-    return reply(response, millis);
+    return reply(response, millis, worstCaseCostUsd(messages, mode));
+  }
+
+  private BigDecimal worstCaseCostUsd(List<Message> messages, Mode mode) {
+    return properties.worstCaseCostUsd(properties.model(), PromptTokens.atMost(messages), mode);
   }
 
   /** Request options for this call: model, limits, output format and reasoning. */
@@ -181,7 +184,10 @@ public final class SpringAiLlmClient implements LlmClient {
     return options.build();
   }
 
-  private LlmReply reply(ChatResponse response, long millis) {
+  /**
+   * @param unknownCostUsd what the call counts as when the provider does not say its tokens
+   */
+  private LlmReply reply(ChatResponse response, long millis, BigDecimal unknownCostUsd) {
     String content =
         response.getResult() == null || response.getResult().getOutput().getText() == null
             ? ""
@@ -205,7 +211,9 @@ public final class SpringAiLlmClient implements LlmClient {
         cached,
         completion,
         reasoning,
-        cost(prompt, cached, completion),
+        prompt > 0 && cached >= 0 && completion >= 0
+            ? cost(prompt, cached, completion)
+            : unknownCostUsd,
         millis,
         properties.model());
   }

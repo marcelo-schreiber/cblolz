@@ -15,6 +15,7 @@ import json
 import os
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlsplit
 
 # Markers in the app's prompts, which are in Portuguese.
 QUESTION_MARK = "Pergunta:"
@@ -55,7 +56,7 @@ class Handler(BaseHTTPRequestHandler):
             content = json.dumps({"sql": sql, "assumptions": [], "cannot_answer": None})
         else:
             content = "Fake LLM answer."
-        body = json.dumps(
+        self.reply(
             {
                 "id": "fake",
                 "object": "chat.completion",
@@ -66,7 +67,19 @@ class Handler(BaseHTTPRequestHandler):
                 ],
                 "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
             }
-        ).encode()
+        )
+
+    def do_GET(self):
+        """GET /v1/account/usage: nothing spent since the time asked for (the app asks at its start)."""
+        url = urlsplit(self.path)
+        if url.path != "/v1/account/usage":
+            self.send_error(404)
+            return
+        since = parse_qs(url.query).get("from", [None])[0]
+        self.reply({"spend": {"currency": "USD", "total": 0, "model": 0, "from": since}})
+
+    def reply(self, content):
+        body = json.dumps(content).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))

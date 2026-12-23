@@ -2,11 +2,11 @@ package com.cblolz.analyst;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.time.Duration;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,22 +24,20 @@ class AnalystLiveIT {
 
   @Autowired private LlmProperties properties;
   @Autowired private Analyst analyst;
+  @Autowired private ObjectMapper json;
 
-  /** The account endpoint checks the key without spending credit. */
+  /**
+   * The account endpoint takes the key and answers for the window asked for, without spending
+   * credit. Prints nothing of the account.
+   */
   @Test
-  void theKeyIsAccepted() throws Exception {
-    HttpRequest request =
-        HttpRequest.newBuilder(URI.create(properties.baseUrl() + "/v1/account/usage?limit=5"))
-            .header("Authorization", "Bearer " + properties.apiKey())
-            .timeout(Duration.ofSeconds(20))
-            .build();
-    HttpResponse<String> response =
-        HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
+  void theKeyIsAcceptedAndTodaysSpendingCanBeRead() throws Exception {
+    DailyBudget budget = new DailyBudget(properties.dailyBudgetUsd(), Clock.systemUTC());
 
-    assertThat(response.statusCode()).as("GET /v1/account/usage").isEqualTo(200);
-    // The provider's own cost of the last calls, to compare with the estimate from tokens.
-    String body = response.body();
-    System.out.println("LIVE_ACCOUNT_USAGE " + body.substring(0, Math.min(3000, body.length())));
+    BigDecimal spent =
+        new SpendingSeed(properties, budget, json).spentOn(LocalDate.now(ZoneOffset.UTC));
+
+    assertThat(spent.signum()).as("today's spending is an amount").isNotNegative();
   }
 
   @Test

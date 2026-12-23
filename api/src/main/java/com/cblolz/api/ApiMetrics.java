@@ -14,9 +14,10 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Counters of what happened to the questions (answered, refused by the rate limit, busy, heavy
- * queries, answers with a number refused, each kind of error) and the day's estimated LLM spending,
- * written to the log as one {@code API_STATS} line per interval when anything happened. Nothing
- * about who asked: no IP, no question. Not exposed over HTTP.
+ * queries, answers with a number refused, LLM calls above their reservation, each kind of error)
+ * and the day's estimated LLM spending, written to the log as one {@code API_STATS} line per
+ * interval when anything happened. Nothing about who asked: no IP, no question. Not exposed over
+ * HTTP.
  */
 final class ApiMetrics implements AutoCloseable {
 
@@ -64,6 +65,10 @@ final class ApiMetrics implements AutoCloseable {
         drained.put(event, value);
       }
     });
+    long overReservation = budget.drainOverReservation();
+    if (overReservation > 0) {
+      drained.put("OVER_RESERVATION", overReservation);
+    }
     return drained;
   }
 

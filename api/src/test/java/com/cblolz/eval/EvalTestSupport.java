@@ -81,6 +81,7 @@ final class EvalTestSupport {
         4,
         500,
         new BigDecimal("0.11"),
+        new BigDecimal("0.11"),
         0,
         Duration.ofMillis(10),
         Map.of("model-a", cheap, "model-b", cheap));

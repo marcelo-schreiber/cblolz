@@ -10,7 +10,8 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.web.servlet.MockMvc;
 
-@SpringBootTest
+/** Without a key, whatever .env has: the web app would ask the provider for the day's spending. */
+@SpringBootTest(properties = "llm.api-key=")
 @AutoConfigureMockMvc
 class CblolzApplicationIT {
 

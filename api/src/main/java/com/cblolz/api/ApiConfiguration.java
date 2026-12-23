@@ -1,11 +1,15 @@
 package com.cblolz.api;
 
 import com.cblolz.analyst.DailyBudget;
+import com.cblolz.analyst.LlmProperties;
+import com.cblolz.analyst.SpendingSeed;
 import com.cblolz.query.SqlExecutor;
 import com.cblolz.replay.ReplayService;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
+import org.springframework.context.ApplicationListener;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
@@ -20,6 +24,18 @@ class ApiConfiguration {
   @Bean(destroyMethod = "close")
   ApiMetrics apiMetrics(DailyBudget budget) {
     return new ApiMetrics(budget);
+  }
+
+  /** Only here: the ask command and the evals have a budget of their own, from zero. */
+  @Bean(destroyMethod = "close")
+  SpendingSeed spendingSeed(LlmProperties properties, DailyBudget budget, ObjectMapper json) {
+    return new SpendingSeed(properties, budget, json);
+  }
+
+  /** After the app is ready, so that it delays neither the start nor the health check. */
+  @Bean
+  ApplicationListener<ApplicationReadyEvent> startSpendingSeed(SpendingSeed seed) {
+    return event -> seed.start();
   }
 
   @Bean
