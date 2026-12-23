@@ -698,3 +698,22 @@
     From the site's feedback (2026-12-22): the player is tinowns, the question said "tinows", and the
     answer was that there is no data. NameCorrector fixes the name in the SQL and the answer says
     which name it used. 5 rows: 7.67, 5.91, 6.49, 3.65, 2.63.
+
+- id: chart-asked-in-words-kda-by-year
+  subset: dev
+  category: trap
+  question: qual o kda do jogador tinows entre 2022 e 2026, coloque em grafico
+  reference_sql: |
+    SELECT g.year,
+      round((sum(s.kills) + sum(s.assists)) / greatest(sum(s.deaths), 1), 2) AS kda
+    FROM player_game_stats s
+    JOIN players p ON p.id = s.player_id
+    JOIN games g ON g.id = s.game_id
+    WHERE p.nickname = 'tinowns' AND g.year BETWEEN 2022 AND 2026
+    GROUP BY g.year
+  order_matters: false
+  verified: false
+  notes: >
+    The user's question on the site (2026-12-23), refused 3 times in 5: the model read "coloque em
+    grafico" as something the site cannot do. No chart type here: line and bar are both right. Dev
+    from the start: the prompt was tuned on it. 5 rows: 7.67, 5.91, 6.49, 3.65, 2.63.

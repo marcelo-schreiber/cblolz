@@ -15,7 +15,7 @@ import java.util.stream.Collectors;
  * The chart the answer call may ask for (roadmap 16.1): a type and the result's columns to draw,
  * never values, so the LLM gains no free-text channel (every name it gives must be one of the
  * result's own column names, which the API already sends). The browser draws the rows the SQL
- * returned. Anything that does not fit the rows is dropped, never repaired.
+ * returned. Anything that does not fit the rows is dropped; only a line over names becomes bars.
  *
  * @param type {@code bar}, {@code line}, {@code pie} or {@code scatter}
  * @param x the column along the x axis (the names for bar and pie)
@@ -54,8 +54,13 @@ public record Chart(String type, String x, List<String> y, String series) {
     if (type == null || x == null) {
       return null;
     }
-    Chart chart =
-        new Chart(type.toLowerCase(Locale.ROOT), x, y.contains(null) ? List.of() : y, series);
+    type = type.toLowerCase(Locale.ROOT);
+    if ("line".equals(type)
+        && result.columns().stream().anyMatch(c -> c.name().equals(x) && !numeric(c))) {
+      // A year taken from a date is text: no axis for a line, but good names for bars.
+      type = "bar";
+    }
+    Chart chart = new Chart(type, x, y.contains(null) ? List.of() : y, series);
     if (!chart.fits(result)) {
       return null;
     }
