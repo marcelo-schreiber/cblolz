@@ -17,14 +17,14 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 /** What goes on the wire to the provider for each model profile, and how replies are read. */
-class SpringAiLlmClientTest {
+class OpenAiLlmClientTest {
 
   private static final List<Message> MESSAGES =
       List.of(Message.system("sistema"), Message.user("pergunta"));
 
   private final FakeLlmServer server;
 
-  SpringAiLlmClientTest() throws Exception {
+  OpenAiLlmClientTest() throws Exception {
     server = new FakeLlmServer();
   }
 
@@ -33,8 +33,8 @@ class SpringAiLlmClientTest {
     server.close();
   }
 
-  private SpringAiLlmClient client(String model, Thinking thinking) {
-    return new SpringAiLlmClient(LlmTestSupport.properties(server.baseUrl(), model, thinking));
+  private OpenAiLlmClient client(String model, Thinking thinking) {
+    return new OpenAiLlmClient(LlmTestSupport.properties(server.baseUrl(), model, thinking));
   }
 
   private JsonNode sent(String model, Thinking thinking, Mode mode) {
@@ -131,6 +131,7 @@ class SpringAiLlmClientTest {
     JsonNode body = sent("qwen3-7-flash", Thinking.ON, Mode.ANSWER);
 
     JsonNode schema = body.path("response_format").path("json_schema");
+    assertThat(schema.path("name").asText()).isEqualTo("answer");
     assertThat(schema.path("strict").asBoolean()).isTrue();
     assertThat(schema.toString()).contains("items", "label", "value");
     assertThat(body.path("enable_thinking").asBoolean()).isFalse();
@@ -209,8 +210,8 @@ class SpringAiLlmClientTest {
   @Test
   void aSlowProviderTimesOut() {
     server.then(new FakeLlmServer.Response(200, FakeLlmServer.completion("x", 1, 0, 1, 0), 3000));
-    SpringAiLlmClient client =
-        new SpringAiLlmClient(
+    OpenAiLlmClient client =
+        new OpenAiLlmClient(
             LlmTestSupport.properties(
                 server.baseUrl(),
                 "sk-test-key",
@@ -222,14 +223,14 @@ class SpringAiLlmClientTest {
     assertThatThrownBy(() -> client.complete(MESSAGES, Mode.ANSWER))
         .isInstanceOfSatisfying(
             AnalystException.class, e -> assertThat(e.kind()).isEqualTo(Kind.LLM_UNAVAILABLE));
-    // The OpenAI SDK would send it again by itself, and the provider may bill both.
+    // The provider may have billed it: no new attempt.
     assertThat(server.requests()).hasSize(1);
   }
 
   /** PI-014: an outage of the provider used up the day's budget with nothing billed. */
   @Test
   void aCallThatNeverConnectedCostsNothing() {
-    SpringAiLlmClient client = client("qwen3-7-flash", Thinking.OFF);
+    OpenAiLlmClient client = client("qwen3-7-flash", Thinking.OFF);
     server.close();
 
     assertThatThrownBy(() -> client.complete(MESSAGES, Mode.SQL))
@@ -243,8 +244,8 @@ class SpringAiLlmClientTest {
 
   @Test
   void withoutAKeyNothingIsSent() {
-    SpringAiLlmClient client =
-        new SpringAiLlmClient(
+    OpenAiLlmClient client =
+        new OpenAiLlmClient(
             LlmTestSupport.properties(
                 server.baseUrl(), " ", "qwen3-7-flash", Thinking.OFF, Duration.ofSeconds(1), "1"));
 

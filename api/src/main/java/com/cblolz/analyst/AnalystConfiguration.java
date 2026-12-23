@@ -21,7 +21,7 @@ class AnalystConfiguration {
   /** The models of llm.model-priority, each next one when the provider fails for the one before. */
   @Bean
   LlmClient llmClient(LlmProperties properties) {
-    return FallbackLlmClient.of(properties, SpringAiLlmClient::new);
+    return FallbackLlmClient.of(properties, OpenAiLlmClient::new);
   }
 
   @Bean

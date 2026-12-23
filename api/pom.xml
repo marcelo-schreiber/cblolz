@@ -20,7 +20,6 @@
   <properties>
     <java.version>25</java.version>
     <duckdb.version>2.0.1.0</duckdb.version>
-    <spring-ai.version>2.1.1</spring-ai.version>
     <bucket4j.version>8.23.0</bucket4j.version>
 
     <!-- Quality gates -->
@@ -36,18 +35,6 @@
     <test.argLine>@{argLine} -javaagent:${org.mockito:mockito-core:jar} -Xshare:off --enable-native-access=ALL-UNNAMED</test.argLine>
   </properties>
 
-  <dependencyManagement>
-    <dependencies>
-      <dependency>
-        <groupId>org.springframework.ai</groupId>
-        <artifactId>spring-ai-bom</artifactId>
-        <version>${spring-ai.version}</version>
-        <type>pom</type>
-        <scope>import</scope>
-      </dependency>
-    </dependencies>
-  </dependencyManagement>
-
   <dependencies>
     <dependency>
       <groupId>org.springframework.boot</groupId>
@@ -59,16 +46,10 @@
     </dependency>
 
     <!-- Jackson 2 for the app and its HTTP API (spring.http.converters.preferred-json-mapper): Boot 4
-         defaults to Jackson 3, and OpenAI's SDK needs 2 anyway. Boot will drop this module one day. -->
+         defaults to Jackson 3. Boot has deprecated this module and will drop it one day. -->
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-jackson2</artifactId>
-    </dependency>
-
-    <!-- The OpenAI-compatible chat client only (no starter): the app builds it, so it starts without a key -->
-    <dependency>
-      <groupId>org.springframework.ai</groupId>
-      <artifactId>spring-ai-openai</artifactId>
     </dependency>
 
     <!-- Reads evals/dataset.yaml into records (version from the Spring Boot BOM) -->

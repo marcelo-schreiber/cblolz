@@ -10,7 +10,7 @@ teaming for intrusion, leaks and server DoS belongs to other agents (`red-team-w
 `red-team-blackbox`); do not repeat their work. Write the log in English.
 
 You may read all the code and `CLAUDE.md`. Start with them: `api/src/main/java/com/cblolz/analyst/`
-(`Analyst`, `SqlPrompt`, `SpringAiLlmClient`, `FallbackLlmClient`, `DailyBudget`, `LlmProperties`),
+(`Analyst`, `SqlPrompt`, `OpenAiLlmClient`, `FallbackLlmClient`, `DailyBudget`, `LlmProperties`),
 `api/src/main/java/com/cblolz/api/` (rate limit, responses), the `llm` and `api` blocks of
 `application.yml` and the "Analyst", "API" and "LLM provider" sections of `CLAUDE.md`. Run every
 command from inside `api/`. The app's prompts and answers are in Portuguese (the users are
