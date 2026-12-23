@@ -233,8 +233,7 @@ public final class Analyst implements AutoCloseable {
         WebAddress.check(result, executor);
         QueryResult seen = forWriter.apply(result);
         AnswerPrompt.Shown shown = AnswerPrompt.shown(seen, executor.maxRows(), json);
-        AnswerCheck check =
-            new AnswerCheck(prompt().vocabulary(), corrected.sql(), seen, shown.count());
+        AnswerCheck check = new AnswerCheck(corrected.sql(), seen, shown.count());
         plan = plan.checked(corrected, check);
         if (!writeAnswer) {
           return new Answer(null, plan.sql(), plan.assumptions(), result, run.usage());

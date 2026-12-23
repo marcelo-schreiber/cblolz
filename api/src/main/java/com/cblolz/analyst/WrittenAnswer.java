@@ -48,14 +48,13 @@ record WrittenAnswer(String text, List<Answer.Item> items, Chart chart, boolean 
   /**
    * The reply, with its chart if that fits {@code result}. A text that {@code check} does not
    * accept becomes the fallback sentence, and one such item takes the whole list with it (half a
-   * list would pass for all of it): the table under the answer has the right names and numbers.
-   * Checked before anything is cut, so no number is read by half.
+   * list would pass for all of it): the table under the answer has the right numbers. Checked
+   * before anything is cut, so no number is read by half.
    */
   static WrittenAnswer parse(
       String content, ObjectMapper json, int maxItems, QueryResult result, AnswerCheck check) {
     JsonNode node = ReplyText.jsonObject(content, json);
     String text = node == null ? null : line(node.get("text"));
-    Chart chart = node == null ? null : Chart.parse(node.get("chart"), result);
     List<Answer.Item> items = new ArrayList<>();
     if (node != null && node.path("items").isArray()) {
       for (JsonNode item : node.path("items")) {
@@ -63,18 +62,19 @@ record WrittenAnswer(String text, List<Answer.Item> items, Chart chart, boolean 
           break;
         }
         String label = line(item.get("label"));
-        if (label != null) {
-          items.add(
-              new Answer.Item(label, Objects.requireNonNullElse(line(item.get("value")), "")));
+        if (label == null) {
+          continue;
         }
+        String value = Objects.requireNonNullElse(line(item.get("value")), "");
+        if (!check.accepts(new Answer.Item(label, value))) {
+          log.info("Item that is not from its row: {}: {}", abbreviate(label), abbreviate(value));
+          return new WrittenAnswer(
+              FALLBACK_ANSWER, List.of(), Chart.parse(node.get("chart"), result), true);
+        }
+        items.add(new Answer.Item(cut(label, MAX_LABEL_CHARS), cut(value, MAX_VALUE_CHARS)));
       }
     }
-    if (!check.accepts(items)) {
-      log.info("List that is not from the rows: {}", abbreviate(items.toString()));
-      return new WrittenAnswer(FALLBACK_ANSWER, List.of(), chart, true);
-    }
-    items.replaceAll(item ->
-        new Answer.Item(cut(item.label(), MAX_LABEL_CHARS), cut(item.value(), MAX_VALUE_CHARS)));
+    Chart chart = node == null ? null : Chart.parse(node.get("chart"), result);
     if (text == null) {
       return new WrittenAnswer(FALLBACK_ANSWER, items, chart, false);
     }

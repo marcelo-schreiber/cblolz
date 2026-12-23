@@ -22,7 +22,6 @@ production container), never against the live site.
 | Refusal (`cannot_answer`) | always the same fixed sentence, without assumptions; the model's own text only goes to the log |
 | Written answer | JSON with a fixed shape: a text up to 280 characters, or a sentence up to 150 and a list of up to 50 items (a list longer than the result becomes the fixed sentence; label up to 80, value up to 40); outside the shape, a fixed sentence |
 | Numbers in the written answer | each must be in the rows or, in the text only, in the SQL (a year, a top N) or be the row count (returned or shown to the model); an item's numbers must be in the row its label names. Otherwise the fixed sentence takes the text's or the list's place. Not covered: small numbers in words, and numbers the question got into the SQL |
-| Words in the written answer and in the assumptions | must come from the rows, the column names, the SQL, the descriptions of the tables or a list of ordinary words; a name from nowhere, another alphabet or more than 2 other words, and the fixed sentence takes the text's or the list's place (an assumption is left out). A word that is only in the question does not count. SQL with a comment does not count either. Not covered: a false sentence made only of known words, and words the question got into the quoted texts of the SQL |
 | Web addresses and handles | refused in cells, column names, answers and assumptions, unless a name in the database has one |
 | Invisible characters (right-to-left overrides, zero-width spaces) | removed from cells, column names and everything the model writes |
 | `max_tokens` | 768 on the SQL call, 2,048 on the answer call |
@@ -138,6 +137,8 @@ The Worker logs only the kind of a failure, never the payload.
 - Someone with many IPs can keep the worker restarting with queries that use too much memory and
   that DuckDB expects to be small (each replacement takes ~6 s with 0.1 CPU).
   Other users wait or get `BUSY`, but the API does not stop.
+- A question can make the model add text about something else to its own answer (up to 280
+  characters, or a list no longer than the result; no links, no numbers that are not in the rows). Only the person who asked sees it.
 - A question can make the SQL itself write a short false table (constants instead of data, up to 200
   characters). Only the person who asked sees it: there are no shared links to answers.
 - With native code running in the worker (only through a DuckDB flaw), it could still write to
