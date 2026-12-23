@@ -4,12 +4,12 @@ import java.util.regex.Pattern;
 
 /**
  * Queries written here, never by the LLM: the replay of one game ({@code GET
- * /api/games/{id}/replay}) and the labels of every game. The app names one and gives its argument;
- * the worker runs the SQL below as a prepared statement with the argument bound, so no text of the
- * request becomes SQL. They skip {@link SqlValidator} (they read the {@code media} schema, which
- * generated SQL may not) but keep everything else: the worker's memory cap, the statement timeout,
- * the deadline after which the app kills the worker, and a row and size limit of their own (a
- * replay is far more than {@code query.max-rows}).
+ * /api/games/{id}/replay}), the labels of every game and the names people ask about. The app names
+ * one and gives its argument; the worker runs the SQL below as a prepared statement with the
+ * argument bound, so no text of the request becomes SQL. They skip {@link SqlValidator} (they read
+ * the {@code media} schema, which generated SQL may not) but keep everything else: the worker's
+ * memory cap, the statement timeout, the deadline after which the app kills the worker, and a row
+ * and size limit of their own (a replay is far more than {@code query.max-rows}).
  */
 public enum FixedQuery {
   /** One row: the game, its teams and its video links. */
@@ -98,6 +98,25 @@ public enum FixedQuery {
       LEFT JOIN media.game_vods v ON v.game_id = g.id
       WHERE CAST(? AS VARCHAR) IS NOT NULL
       ORDER BY g.id
+      """),
+  /**
+   * Every name a question may give, to fix a misspelled one: players, teams and champions, and as
+   * OTHER the names that are only known not to be a typo. The argument is ignored.
+   */
+  NAMES(
+      20_000,
+      """
+      SELECT kind, name FROM (
+        SELECT 'PLAYER' AS kind, nickname AS name FROM players
+        UNION SELECT 'TEAM', unnest([name, organization, short_name]) FROM teams
+        UNION SELECT 'CHAMPION', name FROM champions
+        UNION SELECT 'OTHER', real_name FROM players
+        UNION SELECT 'OTHER', unnest([team_name, organization]) FROM player_teams
+        UNION SELECT 'OTHER', unnest([name_pt, name_en]) FROM items
+        UNION SELECT 'OTHER', name FROM awards
+      )
+      WHERE name IS NOT NULL AND CAST(? AS VARCHAR) IS NOT NULL
+      ORDER BY kind, name
       """);
 
   /** A games.id: Leaguepedia's GameId, letters, digits and underscores. */
