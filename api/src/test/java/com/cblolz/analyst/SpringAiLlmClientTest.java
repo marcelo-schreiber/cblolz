@@ -225,6 +225,21 @@ class SpringAiLlmClientTest {
             AnalystException.class, e -> assertThat(e.kind()).isEqualTo(Kind.LLM_UNAVAILABLE));
   }
 
+  /** PI-014: an outage of the provider used up the day's budget with nothing billed. */
+  @Test
+  void aCallThatNeverConnectedCostsNothing() {
+    SpringAiLlmClient client = client("qwen3-7-flash", Thinking.OFF);
+    server.close();
+
+    assertThatThrownBy(() -> client.complete(MESSAGES, Mode.SQL))
+        .isInstanceOfSatisfying(
+            AnalystException.class,
+            e -> {
+              assertThat(e.kind()).isEqualTo(Kind.LLM_UNAVAILABLE);
+              assertThat(e.costUsd()).isEqualByComparingTo("0");
+            });
+  }
+
   @Test
   void withoutAKeyNothingIsSent() {
     SpringAiLlmClient client =
