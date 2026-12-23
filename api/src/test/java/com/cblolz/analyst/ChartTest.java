@@ -65,6 +65,13 @@ class ChartTest {
         .isEqualTo(new Chart("bar", "rota", List.of("abates"), null));
   }
 
+  /** "KDA by year, in a chart" (2026-12-23) lost it when the SQL made the year a text. */
+  @Test
+  void aLineOverNamesBecomesBars() throws Exception {
+    assertThat(parse("{\"type\":\"line\",\"x\":\"jogador\",\"y\":[\"abates\"]}", result(5)))
+        .isEqualTo(new Chart("bar", "jogador", List.of("abates"), null));
+  }
+
   @Test
   void dropsAnythingThatDoesNotFitTheRows() throws Exception {
     String[] bad = {
@@ -78,7 +85,8 @@ class ChartTest {
       "{\"type\":\"bar\",\"x\":\"jogador\",\"y\":[\"abates\",\"abates\"]}",
       "{\"type\":\"bar\",\"x\":\"jogador\",\"y\":[\"abates\",\"ouro\",\"minuto\",\"abates\"]}",
       "{\"type\":\"bar\",\"x\":\"jogador\",\"y\":[\"abates\"],\"series\":\"nada\"}",
-      "{\"type\":\"line\",\"x\":\"jogador\",\"y\":[\"abates\"]}",
+      "{\"type\":\"line\",\"x\":\"nada\",\"y\":[\"abates\"]}",
+      "{\"type\":\"line\",\"x\":\"jogador\",\"y\":[\"rota\"]}",
       "{\"type\":\"scatter\",\"x\":\"jogador\",\"y\":[\"abates\"]}",
       "{\"type\":\"pie\",\"x\":\"jogador\",\"y\":[\"abates\",\"ouro\"]}",
       "{\"type\":\"bar\",\"x\":\"jogador\",\"y\":[1]}",
