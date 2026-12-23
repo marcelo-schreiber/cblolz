@@ -6,7 +6,7 @@ Folders: `api/` backend (Java, Maven, Dockerfile, scripts, evals, data; Render, 
 
 ## Status (2026-12-19)
 
-Live and complete: data pipeline (Leaguepedia → raw JSON → DuckDB), sandboxed SQL, analyst loop, API, evals in CI, Docker on Render, feedback Worker, the HUD front end (Lit), charts in answers (16.1) and the game replay with gold chart, objective markers, minimap and YouTube link (16.2–16.4). Data: Release `data-cblol-v4` (CBLOL 2022–2024, LTA South 2025, CBLOL 2026, promotions for 2026/2027). Evals: 86.1–88.9% on the 36-item set (4 check the chart; repeat=2; dev 95–97.5%) with the leaner prompts of 2026-12-19, against 80.6–83.3% before. Next steps: see **Roadmap**.
+Live and complete: data pipeline (Leaguepedia → raw JSON → DuckDB), sandboxed SQL, analyst loop, API, evals in CI, Docker on Render, feedback Worker, the HUD front end (Lit, the replay in Vue), charts in answers (16.1) and the game replay with gold chart, objective markers, minimap and YouTube link (16.2–16.4). Data: Release `data-cblol-v4` (CBLOL 2022–2024, LTA South 2025, CBLOL 2026, promotions for 2026/2027). Evals: 86.1–88.9% on the 36-item set (4 check the chart; repeat=2; dev 95–97.5%) with the leaner prompts of 2026-12-19, against 80.6–83.3% before. Next steps: see **Roadmap**.
 
 ## Language (user decision)
 
@@ -21,7 +21,7 @@ Live and complete: data pipeline (Leaguepedia → raw JSON → DuckDB), sandboxe
 - Pins for Trivy findings: `libc6 libc-bin locales login passwd` in the final image's `apt-get install`; none above Spring Boot's BOM and no exception in `api/.trivyignore` since Boot 4.
 - **Jackson 2** in the app and its HTTP API (`spring-boot-jackson2`, `spring.http.converters.preferred-json-mapper`), though Boot 4 defaults to 3: moving is a rename over ~50 files. Boot has deprecated that module. On a Boot major, check every key of `application*.yml` against its metadata: a renamed one is ignored in silence (`server.error.*` became `spring.web.error.*`).
 - **No Spring AI** (2026-12-23): 1.1 crashes on Boot 4 (`NoSuchMethodError` on every call), and 2.x brings OpenAI's Java SDK (image +78 MB, app memory +50 MB, first question 9 s: refused by the user). `OpenAiLlmClient` makes the one call the app needs over Spring's RestClient.
-- Node 26, pnpm 12 (`packageManager`, `PNPM_VERSION` in `netlify.toml`; pnpm only). Vite 8, TypeScript 7 strict, Vitest 5 + happy-dom, Prettier, self-hosted fonts. No app framework; libraries over hand-rolled code (user decision): lit-html for views, uPlot for charts, PixiJS for the replay map.
+- Node 26, pnpm 12 (`packageManager`, `PNPM_VERSION` in `netlify.toml`; pnpm only). Vite 8, TypeScript 7 strict, Vitest 5 + happy-dom, Prettier, self-hosted fonts. Libraries over hand-rolled code (user decision): lit-html for the page's views, Vue 3 for the replay (user decision, 2026-12-23, after trying it next to Svelte), uPlot for charts, PixiJS for the replay map. `vue-tsc` needs TypeScript's JavaScript compiler, which 7 no longer has: `scripts/vue-check.cjs` runs it with TypeScript 6 (`typescript6`; remove once `vue-tsc` works with 7).
 - `feedback/`: wrangler 4, no runtime dependencies, `ws` overridden in `pnpm-workspace.yaml` for a GHSA (remove once miniflare depends on ≥ 8.23.0).
 - Deploy: Render free (512 MB, 0.1 CPU): the app must stay light.
 
@@ -52,7 +52,7 @@ Feedback (in `feedback/`): `pnpm dev` (local D1), `pnpm run verify`, `pnpm run d
 - Tests: `*Test` unit (Surefire), `*IT` integration (Failsafe). No test touches the network.
 - **Secrets** only in the environment or `api/.env` (git-ignored). **Claude never reads or prints `.env`**, only runs the app with it. Secret-holding classes mask `toString()`.
 - Base package `com.cblolz`.
-- Front end: everything from the API was written by an LLM and goes in **as text only** (`textContent`, never `innerHTML`; `render.test.ts`). No inline script or style (CSP).
+- Front end: everything from the API was written by an LLM and goes in **as text only** (`textContent`, never `innerHTML` or `v-html`; `render.test.ts`, `replay.test.ts`). No inline script or style (CSP).
 - **Page copy: the minimum**: title, question box, examples (or the visitor's own questions), result, FAQ (the only explanatory section, one or two short plain sentences per answer) and credits. Short error and waiting messages.
 - **SEO**: `<title>`, description, `og:*`, the line under the `h1` and the FAQ name the covered tournaments (change them with the data, in the same change as the Release). The `h1` is just "Pergunte sobre o CBLOL"; the line under it stays short, "splits, playoffs and promotions", without naming LTA South or the Cup (user requests). Examples name a year and show what other sites don't list (timeline, item purchases); each example and the placeholder is an eval item. Nothing above the `h1`. The site address is in `web/index.html`, `robots.txt` and `sitemap.xml`. Keep the `google-site-verification` meta tag.
 - **Design**: follow `web/DESIGN.md` (HUD look: flat, no gradients or glows, gold panel frames, one teal action color, dark only, mobile first, keyboard and screen-reader access), tokens of `web/src/styles/tokens.css` (no loose hex, px or fonts). Fonts: Cinzel (wordmark, state titles) and Rajdhani, from @fontsource.
@@ -60,7 +60,7 @@ Feedback (in `feedback/`): `pnpm dev` (local D1), `pnpm run verify`, `pnpm run d
 ## Quality gates
 
 - `./mvnw verify`: Spotless, `-Xlint:all -Werror`, tests, line coverage ≥ `coverage.minLines` (0.70), enforcer, COMMENT on every table/view/column.
-- `pnpm run verify`: Prettier, strict `tsc`, Vitest, build (+ wrangler dry-run in `feedback/`).
+- `pnpm run verify`: Prettier, strict `tsc`, `vue-tsc`, Vitest, build (+ wrangler dry-run in `feedback/`).
 - CI: gitleaks over history; Trivy on the image and both lockfiles (binary pinned by SHA-256; fixable HIGH/CRITICAL fail; exceptions in `api/.trivyignore`); Docker image + `docker-check.sh`; weekly Dependabot; eval accuracy (workflow `Evals`).
 
 ## Data
@@ -165,8 +165,9 @@ Security never depends on the prompt. SQL runs in a separate **worker** process.
 - `GET /api/status` in the corner (`Conectando`, `Pronto`, `Acordando`, `Sem conexão`, `Indisponível`): the first check wakes Render while the person types; rechecked every 60 s with the tab visible; a question with the server asleep waits up to 2 min; `Retry-After` disables the button. `?q=` only fills the box (each question spends budget).
 - Result: answer text + table, and a chart (`web/src/chart/`, uPlot in the `cz-chart` shadow root; the pie is SVG) with "Gráfico"/"Dados" tabs; "Baixar imagem" saves a PNG card (`chart/export.ts`).
 - History (`history.ts`): the last 12 questions and answers in `localStorage`; "Suas perguntas" replaces the examples (which stay in the HTML for crawlers), with "Apagar"; reopening shows the saved answer without calling the API. Read back through `parseAskResponse`, shown as text.
-- **Replay** (`web/src/replay/`, loaded on demand, ~107 KB gzip): **not a tab**, reached only from answers (user decision): "Assistir ao jogo", or "Assistir ao lance (m:ss)" opening 5 s before the play; one per row for multi-game results; "Voltar à resposta". Minimap (PixiJS), kill feed, gold-difference chart with objective markers that doubles as the scrubber, rosters. "YouTube" link (action color) from `VodGameStart` + the replay's time (approximate), or the game's `vod_url`.
-- Champion/item icons and the minimap are hot-linked from Data Dragon at each game's patch (`ddragon_version` comes with the replay; CSP `img-src`/`connect-src` allow `https://ddragon.leagueoflegends.com`). PixiJS decodes without workers (a blob: worker would need `worker-src`).
+- **Replay** (`web/src/replay/`, Vue, loaded on demand, ~135 KB gzip): **not a tab**, reached only from answers (user decision): "Assistir ao jogo", or "Assistir ao lance (m:ss)" opening 5 s before the play; one per row for multi-game results; "Voltar à resposta". Minimap (PixiJS), kill feed, gold-difference chart with objective markers that doubles as the scrubber, rosters. "YouTube" link (action color) from `VodGameStart` + the replay's time (approximate), or the game's `vod_url`. `timeline.ts` answers everything about the game at a time (plain TypeScript, no DOM), `words.ts` says it in Portuguese, `gold-chart.ts` and `rift.ts` draw, and each `.vue` file is one part of the screen. `view.ts` mounts it and returns how to stop it: `app.ts` must call that when leaving (it frees the map).
+- **Event icons** are League's own (user decision, 2026-12-23: no text glyphs as icons), one set in `replay/icons/` for every patch: CommunityDragon's folder of a patch lacks what did not exist yet, one patch (10.17) is missing and it would be one more host in the CSP. A new kind of objective needs a file there and a line in `event-icons.ts`. Controls are SVG paths (`control-icons.ts`).
+- Champion/item icons and the minimap are hot-linked from Data Dragon at each game's patch (`ddragon_version` comes with the replay; CSP `img-src`/`connect-src` allow `https://ddragon.leagueoflegends.com`). Checked for all 1,271 games on 2026-12-23 (11,698 images): the only ones missing were Ornn's upgraded items (7xxx) before 12.7, which `timeline.ts` takes from 12.7.1. PixiJS decodes without workers (a blob: worker would need `worker-src`).
 
 ## Feedback (`feedback/`)
 

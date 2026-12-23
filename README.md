@@ -165,13 +165,13 @@ Tests never touch the network: Leaguepedia and the LLM are faked with fixtures.
 | Path | What |
 | --- | --- |
 | [`api/`](api/) | Java 25 + Spring Boot: ingestion, transform, query worker, API, evals, Dockerfile |
-| [`web/`](web/) | Vite + TypeScript site, no framework |
+| [`web/`](web/) | Vite + TypeScript site; the replay is in Vue |
 | [`feedback/`](feedback/) | Cloudflare Worker + D1 that stores right/wrong votes on answers |
 | [`docs/SECURITY.md`](docs/SECURITY.md) | Sandbox, API limits and what gets logged |
 | [`CLAUDE.md`](CLAUDE.md) | Full design notes, decisions and every command |
 
 ## License and credits
 
-Code under [MIT](LICENSE). Data derived from [Leaguepedia](https://lol.fandom.com) under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/); champion and item names from Riot's Data Dragon.
+Code under [MIT](LICENSE). Data derived from [Leaguepedia](https://lol.fandom.com) under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/); champion and item names from Riot's Data Dragon. The game icons in `web/src/replay/icons/` are Riot Games' art, outside the MIT license.
 
 cblolz isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.

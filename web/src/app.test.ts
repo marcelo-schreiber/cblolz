@@ -1,6 +1,25 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import page from "../index.html?raw";
 import { start, type App, type AppOptions } from "./app";
+import game from "./replay/game.fixture.json";
+
+// The replay's map (WebGL) and chart (canvas) have nothing to draw on here.
+const freed = vi.hoisted(() => vi.fn());
+vi.mock("./replay/rift", () => ({
+  PixiRift: class {
+    ready = Promise.resolve();
+    frame() {}
+    resize() {}
+    destroy = freed;
+  },
+}));
+vi.mock("uplot", () => ({
+  default: class {
+    redraw() {}
+    setSize() {}
+    destroy() {}
+  },
+}));
 
 type Reply = () => Response | Promise<Response>;
 
@@ -15,7 +34,7 @@ function json(status: number, body: unknown, headers: Record<string, string> = {
  * A fake API: queued replies per path; the last status reply repeats. A status of "offline" fails
  * like a fetch blocked by CORS; statusDelayMs holds each status reply (a sleeping server).
  */
-function fakeApi(statuses: string[], answers: Reply[], statusDelayMs = 0) {
+function fakeApi(statuses: string[], answers: Reply[], statusDelayMs = 0, replay?: unknown) {
   const asked: string[] = [];
   const replays: string[] = [];
   let statusCalls = 0;
@@ -29,6 +48,7 @@ function fakeApi(statuses: string[], answers: Reply[], statusDelayMs = 0) {
     }
     if (path.startsWith("/api/games/")) {
       replays.push(path);
+      if (replay) return json(200, replay);
       return json(404, { error: "NOT_FOUND", message: "Jogo não encontrado." });
     }
     asked.push(JSON.parse(String(init?.body)).question);
@@ -297,6 +317,31 @@ describe("a replay from an answer", () => {
     expect($("#replay-screen").hidden).toBe(true);
     expect($(".result-answer").textContent).toBe("Tutsz abriu o jogo aos 7:28.");
     expect(document.activeElement).toBe($("[data-replay]"));
+  });
+
+  it("shows the replay from just before the play, and frees it on the way back", async () => {
+    const api = fakeApi(["ready"], [() => json(200, PLAY)], 0, game);
+    const app = launch(api);
+    await until(() => app.status() === "ready");
+    await app.submit("Primeiro abate da final?");
+    $<HTMLButtonElement>("[data-replay]").click();
+    await until(() => document.querySelector(".replay") !== null);
+
+    expect($("#replay-title").textContent).toBe(
+      "Replay: FURIA x LØS · CBLOL 2026 Split 2 Playoffs",
+    );
+    expect($<HTMLInputElement>("#replay-screen input[type=range]").value).toBe("443");
+    expect(document.activeElement).toBe($("#replay-screen [data-back]"));
+    expect(freed).not.toHaveBeenCalled();
+
+    $<HTMLButtonElement>("#replay-screen [data-back]").click();
+    expect(freed).toHaveBeenCalledOnce();
+    expect($("#replay-screen").childElementCount).toBe(0);
+    expect(document.activeElement).toBe($("[data-replay]"));
+
+    // And it opens again.
+    $<HTMLButtonElement>("[data-replay]").click();
+    await until(() => document.querySelector(".replay") !== null);
   });
 });
 

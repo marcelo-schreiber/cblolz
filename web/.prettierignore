@@ -2,4 +2,4 @@ dist/
 node_modules/
 pnpm-lock.yaml
 DESIGN.md
-src/trial/game.json
+src/replay/game.fixture.json

@@ -12,20 +12,13 @@
     "preview": "vite preview",
     "test": "vitest run",
     "format": "prettier --write .",
-    "check:svelte": "svelte-check --tsconfig tsconfig.svelte.json --fail-on-warnings",
     "check:vue": "node scripts/vue-check.cjs --noEmit",
-    "trial": "vite --open /trial.html",
-    "trial:csp": "vite build --config vite.trial.config.ts && vite preview --config vite.trial.config.ts --open /trial.html",
-    "verify": "prettier --check . && tsc --noEmit && svelte-check --tsconfig tsconfig.svelte.json --fail-on-warnings && node scripts/vue-check.cjs --noEmit && vitest run && vite build"
+    "verify": "prettier --check . && tsc --noEmit && pnpm run check:vue && vitest run && vite build"
   },
   "devDependencies": {
-    "@sveltejs/ts-content-mapper": "0.2.2",
-    "@sveltejs/vite-plugin-svelte": "7.4.0",
     "@vitejs/plugin-vue": "6.1.2",
     "happy-dom": "21.0.4",
     "prettier": "3.10.3",
-    "prettier-plugin-svelte": "4.2.0",
-    "svelte-check": "4.8.2",
     "typescript": "7.1.2",
     "typescript6": "npm:typescript@6.0.3",
     "vite": "8.4.4",
@@ -38,7 +31,6 @@
     "@fontsource/rajdhani": "5.3.1",
     "lit": "3.3.3",
     "pixi.js": "8.24.0",
-    "svelte": "5.63.0",
     "uplot": "1.6.32",
     "vue": "3.5.48"
   }

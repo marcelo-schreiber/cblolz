@@ -244,7 +244,7 @@ export function start(root: ParentNode, options: AppOptions): App {
     // the click on; the answer waits behind it, as it was.
     backTo = { index, scroll: window.scrollY };
     const loading = renderLoading(game.label, "replay");
-    showReplayScreen(renderReplayWait(loading));
+    showReplayScreen((screen) => screen.replaceChildren(renderReplayWait(loading)));
     const stopLoading = countSeconds(loading);
     const [outcome, view] = await Promise.all([
       fetchReplay(game.id, call),
@@ -257,16 +257,28 @@ export function start(root: ParentNode, options: AppOptions): App {
       const error = outcome.ok
         ? { kind: "network" as const, code: "BAD_RESPONSE", message: "Não consegui abrir o jogo." }
         : outcome.error;
-      showReplayScreen(renderReplayWait(renderError(error)));
+      showReplayScreen((screen) => screen.replaceChildren(renderReplayWait(renderError(error))));
       return;
     }
-    showReplayScreen(view.renderReplay(replay, game));
+    showReplayScreen((screen) => {
+      closeReplay = view.mountReplay(screen, replay, game);
+    });
   }
 
-  function showReplayScreen(content: HTMLElement) {
+  /** Stops the replay on screen (its playback and its map) and takes it out of the page. */
+  let closeReplay = () => {};
+
+  function clearReplayScreen() {
+    closeReplay();
+    closeReplay = () => {};
+    replayScreen.replaceChildren();
+  }
+
+  function showReplayScreen(draw: (screen: HTMLElement) => void) {
+    clearReplayScreen();
     page.hidden = true;
     replayScreen.hidden = false;
-    replayScreen.replaceChildren(content);
+    draw(replayScreen);
     window.scrollTo?.(0, 0);
     replayScreen.querySelector<HTMLElement>("[data-back]")?.focus({ preventScroll: true });
   }
@@ -277,9 +289,8 @@ export function start(root: ParentNode, options: AppOptions): App {
   function backToAnswer() {
     if (!current) return;
     generation++;
-    // Taking the replay out of the page stops its playback and frees the map.
     replayScreen.hidden = true;
-    replayScreen.replaceChildren();
+    clearReplayScreen();
     page.hidden = false;
     window.scrollTo?.(0, backTo.scroll);
     current.view
@@ -381,7 +392,8 @@ export function start(root: ParentNode, options: AppOptions): App {
       form.requestSubmit();
     }
   });
-  // The answer's replay buttons, and "Voltar à resposta" (render.ts and replay/view.ts draw them).
+  // The answer's replay buttons, and "Voltar à resposta" (render.ts and replay/ReplayScreen.vue
+  // draw them).
   const onResultClick = (event: Event) => {
     const target = event.target as Element | null;
     const replay = target?.closest?.<HTMLElement>("[data-replay]");
@@ -434,6 +446,7 @@ export function start(root: ParentNode, options: AppOptions): App {
     stop() {
       stopped = true;
       server.stop();
+      closeReplay();
       document.removeEventListener("visibilitychange", refresh);
       for (const timer of timers) clearInterval(timer);
       timers.clear();

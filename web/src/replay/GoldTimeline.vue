@@ -1,0 +1,184 @@
+<!-- The gold-difference chart, which is also the scrubber, with its legend and the event list. -->
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, useTemplateRef, watch } from "vue";
+import { clock } from "./format";
+import type { GameEvent } from "./types";
+import { GoldChart } from "./gold-chart";
+import { keyAction, type KeyAction } from "./keys";
+import { EVENTS } from "./event-icons";
+import type { Timeline } from "./timeline";
+import { describe, goldSummary } from "./words";
+import EventIcon from "./EventIcon.vue";
+import EventList from "./EventList.vue";
+
+const { timeline, t } = defineProps<{
+  timeline: Timeline;
+  t: number;
+  focused: GameEvent | null;
+}>();
+const emit = defineEmits<{
+  seek: [t: number, event: GameEvent | null];
+  hover: [event: GameEvent | null];
+  show: [event: GameEvent];
+  action: [action: KeyAction];
+}>();
+
+const host = useTemplateRef("host");
+let chart: GoldChart | undefined;
+
+onMounted(() => {
+  chart = new GoldChart(host.value!, timeline, {
+    seek: (to, event) => emit("seek", to, event),
+    hover: (event) => emit("hover", event),
+  });
+  chart.setTime(t);
+});
+onBeforeUnmount(() => chart?.destroy());
+watch(
+  () => t,
+  (now) => chart?.setTime(now),
+);
+
+const legend = computed(() =>
+  Object.entries(EVENTS).filter(([type]) => timeline.objectives.has(type)),
+);
+/** The dragons this game had, as they are drawn on the chart. */
+const elements = computed(() => [
+  ...new Set(timeline.markers.filter((e) => e.event_type === "dragon").map((e) => e.subtype)),
+]);
+
+function onKeydown(e: KeyboardEvent) {
+  const action = keyAction("gold", e);
+  if (!action) return;
+  e.preventDefault();
+  emit("action", action);
+}
+</script>
+
+<template>
+  <section class="timeline" aria-labelledby="gold-title">
+    <div class="tl-head">
+      <h2 id="gold-title">
+        Vantagem de ouro
+        <span class="tl-hint"
+          >(acima {{ timeline.teamName("blue") }}, abaixo {{ timeline.teamName("red") }})</span
+        >
+      </h2>
+      <p class="ev-readout">
+        {{ focused ? `${clock(focused.t)} · ${describe(timeline, focused)}` : "" }}
+      </p>
+    </div>
+    <div
+      ref="host"
+      class="gold"
+      tabindex="0"
+      role="group"
+      aria-roledescription="gráfico"
+      aria-label="Vantagem de ouro por minuto"
+      aria-describedby="gold-help gold-sum"
+      @keydown="onKeydown"
+    ></div>
+    <p id="gold-help" class="visually-hidden">
+      Espaço assiste ou pausa; setas vão ao evento anterior ou seguinte; Home e End, ao início e ao
+      fim.
+    </p>
+    <p id="gold-sum" class="visually-hidden">{{ goldSummary(timeline) }}</p>
+    <div class="tl-foot">
+      <ul class="legend" aria-label="Legenda">
+        <li v-for="[type, { name }] in legend" :key="type">
+          <template v-if="type === 'dragon'">
+            <EventIcon v-for="subtype in elements" :key="String(subtype)" :type :subtype />
+          </template>
+          <EventIcon v-else :type />
+          {{ name }}
+        </li>
+      </ul>
+      <EventList :timeline :t @show="emit('show', $event)" />
+    </div>
+  </section>
+</template>
+
+<style scoped>
+.timeline {
+  position: relative;
+  padding: 12px 20px 10px;
+  background: var(--color-panel);
+  border: 1px solid var(--color-gold-4);
+}
+/* The event readout has its own slot on one line, empty or not, so naming an event never pushes
+   the chart down. */
+.tl-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 2px 16px;
+}
+h2 {
+  margin: 0 0 2px;
+  font: 700 16px/1.3 var(--font-ui);
+  color: var(--color-gold-2);
+}
+.tl-hint {
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--color-ink-2);
+}
+.ev-readout {
+  height: 1.4em;
+  margin: 2px 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: end;
+  font: 600 14px/1.4 var(--font-ui);
+  color: var(--color-gold-1);
+}
+.gold {
+  width: 100%;
+  height: 166px;
+  cursor: ew-resize;
+  user-select: none;
+  touch-action: pan-y;
+}
+/* Legend and the event list share one row, so the map gets the height. */
+.tl-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 18px;
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin: 2px 0;
+  padding: 0;
+  list-style: none;
+  font: 600 13px/1.4 var(--font-ui);
+  color: var(--color-ink-2);
+}
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+@media (max-width: 760px) {
+  .tl-head {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ev-readout {
+    text-align: start;
+  }
+}
+@media (min-width: 761px) {
+  .timeline {
+    grid-area: tl;
+  }
+}
+@media (min-width: 1280px) {
+  .tl-foot {
+    flex-wrap: nowrap;
+    justify-content: space-between;
+  }
+}
+</style>

@@ -1,5 +1,5 @@
 // Checks the replay document before anything draws it. Text goes into the page only as text
-// (lit-html escapes it); what becomes a URL is checked here: icon names, item ids and video links.
+// (Vue escapes it); what becomes a URL is checked here: icon names, item ids and video links.
 import type { Game, Player, Replay } from "./types";
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;

@@ -2,7 +2,7 @@
 import "pixi.js/unsafe-eval"; // no eval at runtime: works under a CSP without 'unsafe-eval'
 import { Application, Assets, Container, Graphics, Sprite, type Texture } from "pixi.js";
 import { mapToUnit } from "./format";
-import { championImage, mapImage, players, type PlayerAt } from "./state";
+import type { PlayerAt, Timeline } from "./timeline";
 import type { GameEvent } from "./types";
 
 const BLUE = 0x3aa0ff;
@@ -26,7 +26,10 @@ export class PixiRift {
   /** Where each champion was drawn last (CSS pixels), for hover and tap. */
   private drawn: { nick: string; x: number; y: number }[] = [];
 
-  constructor(private host: HTMLElement) {
+  constructor(
+    private host: HTMLElement,
+    private timeline: Timeline,
+  ) {
     this.ready = this.init();
   }
 
@@ -47,13 +50,9 @@ export class PixiRift {
     // Pixi sets touch-action: none, which stops a swipe on a phone-sized map from scrolling.
     this.app.canvas.style.touchAction = "pan-y";
     this.host.append(this.app.canvas);
-    const map = mapImage();
-    const urls = [
-      map,
-      ...players
-        .map((p) => championImage(p.ddragon_key))
-        .filter((u): u is string => u !== undefined),
-    ];
+    const { players } = this.timeline;
+    const map = this.timeline.mapImage();
+    const urls = [map, ...players.map((p) => this.timeline.championImage(p)).filter(Boolean)];
     // No decoding in a worker: it would start from a blob: URL, which the CSP does not allow.
     Assets.setPreferences({ preferWorkers: false });
     const tex = (await Assets.load(urls)) as Record<string, Texture>;
@@ -65,7 +64,7 @@ export class PixiRift {
       const root = new Container();
       const glow = new Graphics();
       const ring = new Graphics();
-      const face = new Sprite(tex[championImage(p.ddragon_key) ?? ""]);
+      const face = new Sprite(tex[this.timeline.championImage(p)]);
       face.anchor.set(0.5);
       const mask = new Graphics().circle(0, 0, 1).fill(0xffffff);
       face.mask = mask;
@@ -95,7 +94,7 @@ export class PixiRift {
     }
     const r = Math.max(10, this.size * 0.03);
     for (const [nick, t] of this.tokens) {
-      const side = players.find((p) => p.nickname === nick)!.side;
+      const side = this.timeline.player(nick)!.side;
       const color = side === "blue" ? BLUE : RED;
       t.glow
         .clear()
@@ -155,7 +154,7 @@ export class PixiRift {
       const k = age / 20;
       const color =
         e.event_type === "kill"
-          ? players.find((p) => p.nickname === e.killer)?.side === "blue"
+          ? this.timeline.player(e.killer)?.side === "blue"
             ? BLUE
             : RED
           : GOLD;

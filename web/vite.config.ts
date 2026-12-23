@@ -1,4 +1,3 @@
-import { svelte } from "@sveltejs/vite-plugin-svelte";
 import vue from "@vitejs/plugin-vue";
 import { defineConfig } from "vitest/config";
 
@@ -9,10 +8,7 @@ import { defineConfig } from "vitest/config";
 // API's api.cors.allowed-origins. /feedback goes the same way to `wrangler dev` (cd feedback && pnpm
 // dev), which lets a request without Origin through like the API does.
 export default defineConfig({
-  // Trial (src/trial/): the replay in Svelte and in Vue.
-  plugins: [svelte(), vue()],
-  // Tests run in Node, where Svelte would resolve to its server build.
-  ...(process.env.VITEST ? { resolve: { conditions: ["browser"] } } : {}),
+  plugins: [vue()],
   server: {
     port: 5173,
     proxy: {

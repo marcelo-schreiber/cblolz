@@ -14,12 +14,14 @@ lives in `src/styles/tokens.css`; `src/styles/main.css` uses only tokens.
 - **The answer first.** In a result, the answer leads; assumptions, notes and the rows follow.
 - **Nothing moves by itself.** Hovering changes colors, never sizes, borders or line heights. What
   changes while a game plays, loads or is typed has its room from the start: fixed columns and
-  heights, one line with an ellipsis, `.hold` for texts that take turns, `.dg` for changing numbers
-  (Rajdhani has no tabular figures, so `tabular-nums` does nothing with it). Things that appear
+  heights, one line with an ellipsis, one grid cell for texts that take turns, `Digits.vue` for changing
+  numbers (Rajdhani has no tabular figures, so `tabular-nums` does nothing with it). Things that appear
   late (the winner, "morto", the event list beside the map) go over what is there.
 - **Dark only.** The look is the game client's; there is no light theme.
-- **Text from the API is text.** Views use lit-html templates, which escape every value; never
-  `unsafeHTML`, `innerHTML` or inline styles (CSP).
+- **Text from the API is text.** Views use lit-html templates and the replay Vue ones, which escape
+  every value; never `unsafeHTML`, `v-html`, `innerHTML` or static inline styles (CSP).
+- **Icons are pictures, never text glyphs** (user decision): League's own for what is in the game,
+  SVG paths (`control-icons.ts`) for controls.
 
 ## Color
 
@@ -71,18 +73,19 @@ lives in `src/styles/tokens.css`; `src/styles/main.css` uses only tokens.
 - **Replay button** (`.btn-replay`): opens a game's replay. Outlined in teal, tracked capitals: under
   the answer when it is about one game ("Assistir ao jogo", "Assistir ao lance (m:ss)", with the
   game's name beside it), or a "Replay" column of the table when each row is a game (button and game's name).
-- **Replay** (`cz-replay`, PixiJS map + uPlot gold chart): the score bar, both rosters with
+- **Replay** (`replay/`, Vue, PixiJS map + uPlot gold chart): the score bar, both rosters with
   Data Dragon icons, the map, the controls (play, previous/next event, minute slider, speed, the
   YouTube link) and the gold lead with objective markers. It has its own screen
   (`#replay-screen`, up to `--replay-max` wide) in place of the page, so it never scrolls
-  sideways; it opens on the click, with the wait inside it, and "← Voltar à resposta" brings the
+  sideways; it opens on the click, with the wait inside it, and "Voltar à resposta" brings the
   page back where it was, focus on the button that opened it. Each kill in the feed is one line, its
   thick edge on the left for the blue side and on the right for the red.
   The score bar marks the winner from the start (a gold "Vitória" tag under the name) and counts
   only the objectives the game had: grubs, Atakhan and the herald come and go with the years.
-- **Dragon icons** (`replay/dragon-icon.ts`): one flat silhouette per element, in its color, the same
-  in the score bar, on the gold chart, in its legend and in the event list; a plain gold diamond when
-  the element is unknown.
+- **Event icons** (`replay/event-icons.ts`, `replay/icons/`): League's minimap icons, in their own
+  colors, the same in the score bar, on the gold chart, in its legend, in the feed and in the event
+  list; the plain dragon when the element is unknown. Kills are the client's crossed swords: gold on
+  the page, the killer's side color on the chart.
 - **Chart** (`cz-chart`, uPlot): flat teal bars and lines with a faint wash under a single line,
   every value printed on bars, scatter series told apart by shape as well as color, the pie as SVG
   with a legend that lists every value. Tooltips on hover and tap; never drag-to-zoom.

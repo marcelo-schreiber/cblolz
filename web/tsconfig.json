@@ -15,8 +15,7 @@
     "verbatimModuleSyntax": true,
     "isolatedModules": true,
     "skipLibCheck": true,
-    "noEmit": true,
-    "allowImportingTsExtensions": true
+    "noEmit": true
   },
-  "include": ["src", "vite.config.ts", "vite.trial.config.ts"]
+  "include": ["src", "vite.config.ts"]
 }

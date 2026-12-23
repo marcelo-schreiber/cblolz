@@ -3,13 +3,14 @@
  * an LLM and may hold anything, so it only ever reaches the page as text: lit-html escapes every
  * interpolated value (it sets text, never HTML), and nothing here uses unsafeHTML.
  */
-import { html, nothing, render, type TemplateResult } from "lit";
+import { html, nothing, render, svg, type TemplateResult } from "lit";
 import type { AnswerData, AnswerItem, AskError, AskResponse, GameRef } from "./api";
 import type { SavedAnswer } from "./history";
 import { clock } from "./chart/chart-format";
 import type { CzChart } from "./chart/chart-element";
 import "./chart/chart-element";
 import { resolveChart, type ResolvedChart } from "./chart/resolve";
+import { CONTROL, type ControlName } from "./control-icons";
 import { columnLabel, formatCell, formatWait, isNumericColumn } from "./format";
 
 type Child = Node | string | null | undefined | false;
@@ -360,6 +361,21 @@ export function renderLoading(
   );
 }
 
+/** Decorative: the words beside it say what the button does. */
+function controlIcon(name: ControlName): TemplateResult {
+  const { box, d } = CONTROL[name];
+  return html`<svg
+    class="control-icon"
+    viewBox="0 0 ${box} ${box}"
+    width="16"
+    height="16"
+    aria-hidden="true"
+    focusable="false"
+  >
+    ${svg`<path fill="currentColor" d=${d}></path>`}
+  </svg>`;
+}
+
 /**
  * The replay's screen before the replay: the way back where the replay has it, and `content` (the
  * wait, or why the game did not open).
@@ -369,7 +385,7 @@ export function renderReplayWait(content: HTMLElement): HTMLElement {
   return toElement(
     html`<div>
       <button class="replay-back-link" type="button" data-back>
-        <span aria-hidden="true">←</span> Voltar à resposta
+        ${controlIcon("back")} Voltar à resposta
       </button>
       ${content}
     </div>`,
