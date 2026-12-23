@@ -11,3 +11,6 @@ CVE-2026-47884
 CVE-2026-47890
 # Header predicate bypass in WebFlux functional endpoints: no RouterFunction.
 CVE-2026-47892
+# SameSite attribute dropped from response cookies by WebFlux on the Jetty reactive adapter (spring-web;
+# checked 2026-12-23): the server is Tomcat with servlet MVC, no Jetty, and the API sets no cookies.
+CVE-2026-47889
