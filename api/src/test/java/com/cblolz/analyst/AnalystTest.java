@@ -126,9 +126,11 @@ class AnalystTest {
     assertThat(answer.data().rows()).containsExactly(List.of("tinowns", 1L));
     assertThat(answer.sql()).contains("LIKE '%tinowns%'").doesNotContain("tinows%");
     assertThat(answer.assumptions())
-        .containsExactly("Entendi o nome como tinowns.", "Considerei todos os jogos.");
+        .containsExactly(
+            "Entendi \"tinows\" como o jogador tinowns.", "Considerei todos os jogos.");
     assertThat(llm.modes()).containsExactly(Mode.SQL, Mode.ANSWER);
-    assertThat(llm.calls().get(1).lastUserText()).contains("Entendi o nome como tinowns.");
+    assertThat(llm.calls().get(1).lastUserText())
+        .contains("Entendi \"tinows\" como o jogador tinowns.");
   }
 
   @Test

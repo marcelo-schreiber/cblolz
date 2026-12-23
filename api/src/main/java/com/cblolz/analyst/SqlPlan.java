@@ -39,16 +39,11 @@ record SqlPlan(String sql, List<String> assumptions, String cannotAnswer) {
   }
 
   /**
-   * This plan with misspelled names fixed and, first in the assumptions, the names it now uses:
-   * whoever asked must see it when the guess is wrong. The sentence has only names of the database,
-   * never the text of the question.
+   * This plan with misspelled names fixed and, first in the assumptions, how they were read:
+   * whoever asked must see it when the guess is wrong.
    */
   SqlPlan withNames(NameCorrector.Corrected corrected) {
-    if (corrected.names().isEmpty()) {
-      return this;
-    }
-    List<String> notes = new ArrayList<>();
-    notes.add("Entendi o nome como " + String.join(" e ", corrected.names()) + ".");
+    List<String> notes = new ArrayList<>(corrected.notes());
     notes.addAll(assumptions);
     return new SqlPlan(
         corrected.sql(), notes.subList(0, Math.min(notes.size(), MAX_ASSUMPTIONS)), cannotAnswer);

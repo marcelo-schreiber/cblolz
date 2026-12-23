@@ -48,18 +48,19 @@ class NameCorrectorTest {
 
   @ParameterizedTest
   @CsvSource({
-    "tinows, tinowns, tinowns",
-    "tinwons, tinowns, tinowns",
-    "robbo, robo, Robo",
-    "dinquedo, dynquedo, dyNquedo",
-    "paimgaming, paingaming, paiN Gaming",
-    "sejuanni, sejuani, Sejuani",
+    "tinows, tinowns, o jogador tinowns",
+    "tinwons, tinowns, o jogador tinowns",
+    "robbo, robo, o jogador Robo",
+    "dinquedo, dynquedo, o jogador dyNquedo",
+    "paimgaming, paingaming, o time paiN Gaming",
+    "sejuanni, sejuani, o campeão Sejuani",
   })
   void fixesAMisspelledName(String wrong, String right, String shown) {
-    assertThat(corrector.correct("SELECT 1 FROM x WHERE " + like("y", wrong) + " AND z = 2"))
+    assertThat(corrector.correct("", "SELECT 1 FROM x WHERE " + like("y", wrong) + " AND z = 2"))
         .isEqualTo(
             new Corrected(
-                "SELECT 1 FROM x WHERE " + like("y", right) + " AND z = 2", List.of(shown)));
+                "SELECT 1 FROM x WHERE " + like("y", right) + " AND z = 2",
+                List.of("Entendi \"%s\" como %s.".formatted(wrong, shown))));
   }
 
   @ParameterizedTest
@@ -76,18 +77,30 @@ class NameCorrectorTest {
       })
   void leavesTheRestAsItIs(String text) {
     String sql = "SELECT 1 FROM x WHERE " + like("p.nickname", text);
-    assertThat(corrector.correct(sql)).isEqualTo(new Corrected(sql, List.of()));
+    assertThat(corrector.correct("", sql)).isEqualTo(new Corrected(sql, List.of()));
   }
 
   @Test
   void fixesEveryNameOfTheQueryAndNothingElse() {
     String sql = "SELECT 'tinows' FROM x WHERE a ILIKE '%%%s%%' AND %s AND %s";
     Corrected corrected =
-        corrector.correct(sql.formatted("Tinows", like("b", "cariock"), like("c", "loud")));
+        corrector.correct("", sql.formatted("Tinows", like("b", "cariock"), like("c", "loud")));
 
     assertThat(corrected.sql())
         .isEqualTo(sql.formatted("tinowns", like("b", "cariok"), like("c", "loud")));
-    assertThat(corrected.names()).containsExactlyInAnyOrder("tinowns", "CarioK");
+    assertThat(corrected.notes())
+        .containsExactlyInAnyOrder(
+            "Entendi \"tinows\" como o jogador tinowns.",
+            "Entendi \"cariock\" como o jogador CarioK.");
+  }
+
+  @Test
+  void saysHowTheNameWasReadWhenTheModelFixedItItself() {
+    String sql = "SELECT 1 FROM x WHERE " + like("p.nickname", "tinowns");
+
+    assertThat(corrector.correct("Qual o KDA do Tinows? E do robbo?", sql))
+        .isEqualTo(new Corrected(sql, List.of("Entendi \"tinows\" como o jogador tinowns.")));
+    assertThat(corrector.correct("Qual o KDA do tinowns?", sql).notes()).isEmpty();
   }
 
   @Test
@@ -120,9 +133,9 @@ class NameCorrectorTest {
             });
     String sql = "SELECT 1 FROM x WHERE " + like("p.nickname", "tinows");
 
-    assertThat(busy.correct(sql)).isEqualTo(new Corrected(sql, List.of()));
+    assertThat(busy.correct("", sql)).isEqualTo(new Corrected(sql, List.of()));
     // Neither asks the worker: no LIKE, and more quoted text than the validator takes.
-    assertThat(corrector.correct("SELECT count(*) FROM games").names()).isEmpty();
-    assertThat(corrector.correct(sql + " OR " + like("n", "x".repeat(200))).names()).isEmpty();
+    assertThat(corrector.correct("", "SELECT count(*) FROM games").notes()).isEmpty();
+    assertThat(corrector.correct("", sql + " OR " + like("n", "x".repeat(1000))).notes()).isEmpty();
   }
 }

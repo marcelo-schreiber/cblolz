@@ -100,6 +100,19 @@ class SafeQueryExecutorIT {
     assertThat(environment).contains("MALLOC_ARENA_MAX=2").doesNotContain("PATH=", "HOME=");
   }
 
+  @Test
+  void runsAFixedQueryWithAnArgumentAsLongAsItMayBe() {
+    SafeQueryExecutor executor = executor(limits());
+    String words = "tinows%" + "y".repeat(FixedQuery.CLOSEST_NAMES.maxArgumentChars() - 7);
+
+    assertThat(executor.runFixed(FixedQuery.CLOSEST_NAMES, words).rows())
+        .containsExactly(List.of("tinows", "tinows", "tinowns", "tinowns", "player"));
+    assertThatThrownBy(() -> executor.runFixed(FixedQuery.CLOSEST_NAMES, words + "y"))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> executor.runFixed(FixedQuery.GAME, "x".repeat(65)))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
   /** RT-001: memory DuckDB does not count stops at the cap; the next query gets a new worker. */
   @Test
   void aQueryThatEscapesDuckDbsMemoryLimitStopsAtTheWorkersCap() throws IOException {

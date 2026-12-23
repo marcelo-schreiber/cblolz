@@ -101,20 +101,21 @@ public enum FixedQuery {
       """),
   /**
    * For each text of the argument (separated by %) that is in no name of the database, the most
-   * similar player, team or champion (or one word of it): the text, the name in lower-case letters
-   * and digits, and the name as it is. The other names only tell that a text is not a typo. The
-   * threshold was measured on the names of 2026-12: it fixes 52 of 54 typos and changes 2 of 247
-   * other texts (players of other leagues, runes, rounds).
+   * similar player, team or champion (or one word of it): the text, the text and the name in
+   * lower-case letters and digits, the name as it is and what it names. The other names only tell
+   * that a text is not a typo. The threshold was measured on the names of 2026-12: it fixes 52 of
+   * 54 typos and changes 2 of 247 other texts (players of other leagues, runes, rounds).
    */
   CLOSEST_NAMES(
-      200,
+      1000,
       """
       WITH candidates AS (
-        SELECT nickname AS name FROM players
-        UNION SELECT unnest([name, organization, short_name]) FROM teams
-        UNION SELECT name FROM champions
+        SELECT 'player' AS kind, nickname AS name FROM players
+        UNION SELECT 'team', unnest([name, organization, short_name]) FROM teams
+        UNION SELECT 'champion', name FROM champions
       ), words AS (
-        SELECT name FROM candidates UNION SELECT unnest(string_split(name, ' ')) FROM candidates
+        SELECT kind, name FROM candidates
+        UNION SELECT kind, unnest(string_split(name, ' ')) FROM candidates
       ), known AS (
         SELECT name FROM candidates
         UNION SELECT unnest([real_name, country]) FROM players
@@ -123,20 +124,22 @@ public enum FixedQuery {
         UNION SELECT name FROM awards
         UNION SELECT keystone FROM player_game_stats
       ), plain AS (
-        SELECT source, name,
+        SELECT source, kind, name,
           regexp_replace(strip_accents(lower(name)), '[^a-z0-9]', '', 'g') AS plain
         FROM (
-          SELECT 'typed' AS source, unnest(string_split(CAST(? AS VARCHAR), '%')) AS name
-          UNION ALL SELECT 'word', name FROM words
-          UNION ALL SELECT 'known', name FROM known
+          SELECT 'typed' AS source, NULL AS kind,
+            unnest(string_split(CAST(? AS VARCHAR), '%')) AS name
+          UNION ALL SELECT 'word', kind, name FROM words
+          UNION ALL SELECT 'known', NULL, name FROM known
         )
       )
-      SELECT DISTINCT ON (t.name) t.name AS typed, w.plain AS closest, w.name AS name
+      SELECT DISTINCT ON (t.name) t.name AS typed, t.plain AS typed_plain, w.plain AS closest,
+        w.name AS name, w.kind AS kind
       FROM plain t JOIN plain w ON w.source = 'word' AND w.plain <> ''
       WHERE t.source = 'typed' AND jaro_winkler_similarity(t.plain, w.plain) >= 0.91
         AND NOT EXISTS (
           SELECT 1 FROM plain k WHERE k.source = 'known' AND contains(k.plain, t.plain))
-      ORDER BY t.name, jaro_winkler_similarity(t.plain, w.plain) DESC, w.name
+      ORDER BY t.name, jaro_winkler_similarity(t.plain, w.plain) DESC, w.name, w.kind
       """);
 
   /** A games.id: Leaguepedia's GameId, letters, digits and underscores. */
@@ -151,6 +154,11 @@ public enum FixedQuery {
   FixedQuery(int maxRows, String sql) {
     this.maxRows = maxRows;
     this.sql = sql;
+  }
+
+  /** A game id, or for {@link #CLOSEST_NAMES} the words of a question and of its SQL. */
+  public int maxArgumentChars() {
+    return this == CLOSEST_NAMES ? 1000 : 64;
   }
 
   public int maxRows() {

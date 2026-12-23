@@ -227,7 +227,7 @@ public final class Analyst implements AutoCloseable {
         log.info("Refused: {}", ReplyText.abbreviate(plan.cannotAnswer()));
         return new Answer(SqlPlan.REFUSAL, null, List.of(), null, run.usage());
       }
-      plan = plan.withNames(names.correct(plan.sql()));
+      plan = plan.withNames(names.correct(question, plan.sql()));
       try {
         QueryResult result = runSql(plan.sql(), run);
         if (!writeAnswer) {
