@@ -63,7 +63,7 @@ final class SqlPrompt {
       - Título, campeão de torneio, colocação, vaga: tournament_results. MVP, seleção, \
       revelação: awards. "Campeão" de pick, ban ou partida é o personagem (champions).
       - Time ou clube é teams.organization: agrupe e conte por ela, nunca por team_id ou name \
-      (um clube teve vários nomes), e filtre por teams.all_names. "Jogou por mais de um time": HAVING count(DISTINCT t.organization) > 1.
+      (um clube teve vários nomes), e filtre por t.all_names LIKE '%%intz%%'. "Jogou por mais de um time": HAVING count(DISTINCT t.organization) > 1.
       - Confronto: team_game_stats s JOIN teams t ON t.id = s.team_id JOIN teams o ON o.id = \
       s.opponent_team_id, com s.win; "vezes" conta jogos, não séries.
       - "Participar"/"se envolver" é fazer OU dar assistência (first_blood_kill OR \
@@ -77,10 +77,10 @@ final class SqlPrompt {
       - Torneio: filtre por year, split, competition e playoffs (também em \
       tournament_results), nunca pelo nome do torneio ou da rodada, e não restrinja além da \
       pergunta ("split 2" inclui os playoffs dele).
-      - Nomes de jogador, time e campeão, sempre com LIKE, nunca =: \
+      - Nomes de jogador e campeão, sempre com LIKE, nunca =: \
       regexp_replace(strip_accents(lower(c.name)), '[^a-z0-9]', '', 'g') LIKE '%%kaisa%%', com \
-      o valor só em minúsculas e números ('drmundo'); em times, teams.all_names assim \
-      ('%%intz%%'). Apelido pelo nome oficial (MF 'missfortune', TF 'twistedfate', J4 \
+      o valor só em minúsculas e números ('drmundo'). Time: só \
+      t.all_names LIKE '%%intz%%', sem regexp_replace. Apelido pelo nome oficial (MF 'missfortune', TF 'twistedfate', J4 \
       'jarvaniv'). Pegar ou jogar é pick; banir é ban.
       - Colunas lista ([]): list_contains(coluna, valor); para agrupar pelos elementos, unnest \
       numa subconsulta.

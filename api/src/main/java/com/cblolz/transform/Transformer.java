@@ -27,6 +27,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.SQLException;
+import java.text.Normalizer;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -42,6 +43,7 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -930,13 +932,17 @@ public final class Transformer {
 
   /**
    * What a question may call a team: its name then and its club's name now, so "Flamengo" and "LØS"
-   * both find the games of Flamengo Esports. An "Ø" is not an accent to DuckDB's strip_accents, so
-   * the names are repeated with a plain "O".
+   * both find the games of Flamengo Esports. Already in lower-case letters and digits, like the
+   * texts the prompt asks for: the model compares it with a plain LIKE. The "Ø" is there as "o" and
+   * left out ("los ls"), the two ways a question may be read.
    */
   static String allNames(String name, String organization) {
-    String names = name.equals(organization) ? name : name + ", " + organization;
-    String plain = names.replace('Ø', 'O').replace('ø', 'o');
-    return plain.equals(names) ? names : names + ", " + plain;
+    return Stream.of(name, organization)
+        .map(Transformer::lower)
+        .flatMap(text -> Stream.of(text.replace('ø', 'o'), text))
+        .map(text -> Normalizer.normalize(text, Normalizer.Form.NFD).replaceAll("[^a-z0-9]", ""))
+        .distinct()
+        .collect(Collectors.joining(" "));
   }
 
   static String role(String leaguepediaRole) {

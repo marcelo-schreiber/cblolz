@@ -19,7 +19,7 @@ COMMENT ON COLUMN teams.name IS 'Nome usado nos jogos, ex.: ''LOUD'', ''paiN Gam
 COMMENT ON COLUMN teams.short_name IS 'Sigla, ex.: ''PAIN'', ''FUR'', ''VKS''. NULL em nomes antigos.';
 COMMENT ON COLUMN teams.country IS 'País, em inglês.';
 COMMENT ON COLUMN teams.organization IS 'Clube: o mesmo em todos os nomes que ele teve (''Isurus'' reúne ''Isurus Estral'' e ''Isurus'').';
-COMMENT ON COLUMN teams.all_names IS 'Nome e clube juntos, só para filtrar por time: acha também os nomes antigos. O RED é ''redcanids'' (''red'' acharia o Redemption).';
+COMMENT ON COLUMN teams.all_names IS 'Nomes do time e do clube, já em minúsculas e números, só para filtrar por time: LIKE ''%intz%''. Acha também os nomes antigos. O RED é ''redcanids'' (''red'' acharia o Redemption).';
 COMMENT ON COLUMN teams.leaguepedia_page IS 'Página atual do time no Leaguepedia.';
 
 CREATE TABLE players (

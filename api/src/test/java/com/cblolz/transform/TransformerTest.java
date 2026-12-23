@@ -134,11 +134,12 @@ class TransformerTest {
 
   @Test
   void aTeamIsFoundByItsOldNameAndByItsClub() {
-    assertThat(Transformer.allNames("LOUD", "LOUD")).isEqualTo("LOUD");
-    assertThat(Transformer.allNames("Vorax", "Liberty")).isEqualTo("Vorax, Liberty");
-    // strip_accents leaves the Ø alone, and a question may say "los".
-    assertThat(Transformer.allNames("Flamengo Esports", "LØS"))
-        .isEqualTo("Flamengo Esports, LØS, Flamengo Esports, LOS");
+    assertThat(Transformer.allNames("LOUD", "LOUD")).isEqualTo("loud");
+    assertThat(Transformer.allNames("Vorax", "Liberty")).isEqualTo("vorax liberty");
+    assertThat(Transformer.allNames("KaBuM! e-Sports", "Leviatán"))
+        .isEqualTo("kabumesports leviatan");
+    // The Ø has no accent to take off: a question may say "los", and the SQL "ls".
+    assertThat(Transformer.allNames("Flamengo Esports", "LØS")).isEqualTo("flamengoesports los ls");
   }
 
   @Test
