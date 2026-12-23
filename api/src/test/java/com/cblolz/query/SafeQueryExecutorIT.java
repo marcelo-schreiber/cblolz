@@ -38,7 +38,8 @@ class SafeQueryExecutorIT {
    * Under the cap, malloc fails and DuckDB turns it into an error (the worker may also just die).
    */
   private static final String MEMORY_BOMB =
-      "WITH t AS (SELECT string_agg(a.role, '') AS s FROM player_frames a, player_frames b),"
+      "WITH t AS (SELECT string_agg(a.role, '') AS s FROM player_frames a, player_frames b"
+          + " WHERE a.minute + b.minute >= 0),"
           + " g AS MATERIALIZED (SELECT a.role FROM player_frames a, player_frames b LIMIT 2000)"
           + " SELECT sum(length(t.s || g.role)) FROM t, g";
 

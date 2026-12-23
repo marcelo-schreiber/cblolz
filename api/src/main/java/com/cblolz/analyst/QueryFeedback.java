@@ -91,6 +91,9 @@ public final class QueryFeedback {
       case TOO_MANY_ROWS ->
           "A consulta cruzaria linhas demais. Junte as tabelas pelas chaves (game_id, team_id,"
               + " player_id) e filtre antes de juntar.";
+      case TOO_MANY_COLLECTED ->
+          "string_agg ou list juntaria linhas demais. Filtre ou agrupe antes, ou traga uma linha por"
+              + " item.";
       case MEMORY ->
           "A consulta usou memória demais e foi interrompida. Agregue ou filtre antes e não repita"
               + " textos ou listas grandes (string_agg, list) dentro de outras expressões.";

@@ -61,6 +61,8 @@ public record QueryProblem(Code code, List<String> args) {
     DUCKDB_OPAQUE(0),
     /** DuckDB expects the query to go through far too many rows. */
     TOO_MANY_ROWS(0),
+    /** DuckDB expects an aggregate to keep the values of far too many rows (string_agg, list). */
+    TOO_MANY_COLLECTED(0),
     /** The query ran out of memory, or left the worker almost none. */
     MEMORY(0),
     /** The query passed its time: the limit in seconds. */

@@ -140,12 +140,13 @@ class QueryEngineTest {
 
   @Test
   void cutsAGiantTextInsideDuckDb() {
-    // ~1.4 million champion names, ~10 MB, built and cut inside DuckDB.
+    // 136,900 texts of ~40 characters, built and cut inside DuckDB. The filter keeps every row;
+    // DuckDB expects a fifth, so PlanCost lets it run.
     QueryResult result =
         executor()
             .run(
-                "SELECT string_agg(s.champion, ',') AS everything"
-                    + " FROM player_frames a, player_frames b, player_game_stats s");
+                "SELECT string_agg(a.game_id || b.game_id, ',') AS everything"
+                    + " FROM player_frames a, player_frames b WHERE a.minute + b.minute >= 0");
 
     assertThat((String) result.rows().get(0).get(0)).hasSize(2001).endsWith("…");
     assertThat(result.truncations()).containsExactly(Truncation.CELL_TEXT);
@@ -170,7 +171,8 @@ class QueryEngineTest {
         executor()
             .run(
                 "SELECT a.player_id, a.minute, string_agg(b.role, ',') AS t"
-                    + " FROM player_frames a, player_frames b GROUP BY 1, 2");
+                    + " FROM player_frames a, player_frames b WHERE a.minute + b.minute >= 0"
+                    + " GROUP BY 1, 2");
 
     assertThat(result.rows()).hasSizeBetween(100, 199);
     assertThat(result.truncations())
@@ -182,11 +184,12 @@ class QueryEngineTest {
   void runningOutOfDuckDbMemoryFailsTheQueryNotTheProcess() {
     QueryEngine executor = executor();
 
-    // ~50 million rows aggregated into one ~300 MB string: tracked by DuckDB's memory_limit.
+    // 136,900 copies of a ~2.5 KB text joined into one of ~340 MB: tracked by memory_limit.
     assertThatThrownBy(() ->
             executor.run(
-                "SELECT length(string_agg(a.role, ',')) AS n"
-                    + " FROM player_frames a, player_frames b, player_frames c"))
+                "WITH t AS (SELECT string_agg(role, ',') AS s FROM player_frames)"
+                    + " SELECT length(string_agg(t.s || b.role, ',')) AS n"
+                    + " FROM t, player_frames a, player_frames b WHERE a.minute + b.minute >= 0"))
         .isInstanceOfSatisfying(
             QueryFailedException.class,
             e -> {
@@ -399,8 +402,8 @@ class QueryEngineTest {
   @Test
   void anErrorQuotingAHugeValueReachesTheModelShort() {
     String sql =
-        "WITH t AS (SELECT string_agg(a.game_id, '') AS s FROM player_frames a, player_frames b)"
-            + " SELECT CAST(s AS INTEGER) FROM t";
+        "WITH t AS (SELECT string_agg(a.game_id, '') AS s FROM player_frames a, player_frames b"
+            + " WHERE a.minute + b.minute >= 0) SELECT CAST(s AS INTEGER) FROM t";
 
     assertThatThrownBy(() -> executor().run(sql))
         .isInstanceOfSatisfying(
