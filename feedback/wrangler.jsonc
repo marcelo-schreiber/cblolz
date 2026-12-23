@@ -1,5 +1,5 @@
 // The feedback Worker: the site (web/) posts "right/wrong" on an answer here, and it lands in D1.
-// Nothing here touches Render. Deploy with `pnpm run deploy` after `wrangler login`.
+// Its schedule keeps the API on Render awake. Deploy with `pnpm run deploy` after `wrangler login`.
 {
 	"$schema": "node_modules/wrangler/config-schema.json",
 	"name": "cblolz-feedback",
@@ -7,6 +7,10 @@
 	"compatibility_date": "2026-11-24",
 	"workers_dev": true,
 	"preview_urls": false,
+	// Every 10 minutes (UTC): Render's free plan sleeps after 15 without requests.
+	"triggers": {
+		"crons": ["*/10 * * * *"]
+	},
 	"vars": {
 		// Exact origins, comma-separated (like the API's API_CORS_ORIGINS). A request without Origin
 		// (curl, the Vite dev proxy) passes; CORS only stops other sites' visitors' browsers.

@@ -1,8 +1,8 @@
 /**
  * cblolz feedback: POST /feedback stores a visitor's "right/wrong" on an answer in D1, as a
  * candidate for the eval dataset. It runs on Cloudflare, apart from the API, so Render does no work
- * for it. Errors use the API's {error, message} shape (messages in Portuguese: the site may show
- * them).
+ * for it. On a schedule, it also keeps the API awake. Errors use the API's {error, message} shape
+ * (messages in Portuguese: the site may show them).
  */
 import { MAX_BODY_BYTES, parseFeedback, type Feedback } from "./payload";
 
@@ -27,6 +27,8 @@ export interface Env {
 }
 
 const PATH = "/feedback";
+
+const STATUS_URL = "https://cblolz.onrender.com/api/status";
 
 const COUNT_DAY = `INSERT INTO feedback_days (day, received) VALUES (?1, 1)
   ON CONFLICT (day) DO UPDATE SET received = received + 1`;
@@ -226,5 +228,13 @@ export default {
       console.error("FEEDBACK_FAILED", cause instanceof Error ? cause.name : typeof cause);
       return error(500, "INTERNAL", "Erro interno.");
     }
+  },
+
+  /** Render's free plan sleeps after 15 minutes without requests: this one keeps the API awake. */
+  async scheduled(): Promise<void> {
+    const response = await fetch(STATUS_URL, { signal: AbortSignal.timeout(120_000) });
+    // Never read: while the server wakes up, the body is Render's large waiting page.
+    await response.body?.cancel();
+    console.log("KEEP_AWAKE", response.status);
   },
 };

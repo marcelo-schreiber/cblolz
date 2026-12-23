@@ -198,3 +198,21 @@ describe("secondsUntilUtcMidnight", () => {
     expect(secondsUntilUtcMidnight(new Date("2026-12-12T00:00:00Z"))).toBe(86_400);
   });
 });
+
+describe("the schedule", () => {
+  it("calls the API's status and never reads the body", async () => {
+    const cancel = vi.fn();
+    const fetch = vi.fn(async () => new Response(new ReadableStream({ cancel })));
+    vi.stubGlobal("fetch", fetch);
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    try {
+      await worker.scheduled();
+    } finally {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    }
+
+    expect(fetch).toHaveBeenCalledWith("https://cblolz.onrender.com/api/status", expect.anything());
+    expect(cancel).toHaveBeenCalledOnce();
+  });
+});
