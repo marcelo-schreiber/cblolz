@@ -2,75 +2,44 @@ package com.cblolz.analyst;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.cblolz.TestDatabase;
 import com.cblolz.analyst.NameCorrector.Corrected;
 import com.cblolz.query.DatabaseSchema;
 import com.cblolz.query.FixedQuery;
+import com.cblolz.query.QueryEngine;
 import com.cblolz.query.QueryFailedException;
 import com.cblolz.query.QueryProblem;
+import com.cblolz.query.QueryProperties;
 import com.cblolz.query.QueryResult;
+import com.cblolz.query.ReadOnlyDatabase;
 import com.cblolz.query.SqlExecutor;
+import com.cblolz.query.SqlValidator;
+import com.cblolz.replay.ReplayServiceTest;
 import java.util.List;
-import java.util.Set;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+/** Misspelled names against the fixture database (LOUD x paiN Gaming). */
 class NameCorrectorTest {
 
-  private static final List<List<Object>> NAMES =
-      List.of(
-          List.of("PLAYER", "tinowns"),
-          List.of("PLAYER", "Robo"),
-          List.of("PLAYER", "Trigo"),
-          List.of("PLAYER", "Kiari"),
-          List.of("PLAYER", "Kiara"),
-          List.of("PLAYER", "DoRun"),
-          List.of("TEAM", "FURIA"),
-          List.of("TEAM", "KaBuM! Ilha das Lendas"),
-          List.of("CHAMPION", "Kai'Sa"),
-          List.of("CHAMPION", "Miss Fortune"),
-          List.of("OTHER", "Lâmina de Doran"));
+  private static ReadOnlyDatabase database;
+  private static NameCorrector corrector;
 
-  private int failures;
-  private int loads;
+  @BeforeAll
+  static void open() throws Exception {
+    QueryProperties limits = ReplayServiceTest.limits(TestDatabase.fixture());
+    database = new ReadOnlyDatabase(limits);
+    corrector = new NameCorrector(new QueryEngine(database, new SqlValidator(10_000, 64), limits));
+  }
 
-  private final NameCorrector corrector =
-      new NameCorrector(
-          new SqlExecutor() {
-            @Override
-            public QueryResult run(String sql) {
-              throw new UnsupportedOperationException();
-            }
-
-            @Override
-            public QueryResult runFixed(FixedQuery query, String argument) {
-              assertThat(query).isEqualTo(FixedQuery.NAMES);
-              loads++;
-              if (failures-- > 0) {
-                throw new QueryFailedException(
-                    QueryFailedException.Kind.BUSY,
-                    QueryProblem.of(QueryProblem.Code.NO_SLOT),
-                    null);
-              }
-              return new QueryResult(
-                  List.of(
-                      new QueryResult.Column("kind", "VARCHAR"),
-                      new QueryResult.Column("name", "VARCHAR")),
-                  NAMES,
-                  Set.of());
-            }
-
-            @Override
-            public DatabaseSchema schema() {
-              throw new UnsupportedOperationException();
-            }
-
-            @Override
-            public int maxRows() {
-              return 50;
-            }
-          });
+  @AfterAll
+  static void close() throws Exception {
+    database.close();
+  }
 
   private static String like(String column, String text) {
     return "regexp_replace(strip_accents(lower(%s)), '[^a-z0-9]', '', 'g') LIKE '%%%s%%'"
@@ -79,73 +48,81 @@ class NameCorrectorTest {
 
   @ParameterizedTest
   @CsvSource({
-    "p.nickname, tinows, tinowns, tinowns",
-    "p.nickname, tinwons, tinowns, tinowns",
-    "t.organization, furya, furia, FURIA",
-    "t.organization, kabun, kabum, KaBuM!",
-    "c.name, misfortuni, missfortune, Miss Fortune",
-    "s.champion, kaisaa, kaisa, Kai'Sa",
+    "tinows, tinowns, tinowns",
+    "tinwons, tinowns, tinowns",
+    "robbo, robo, Robo",
+    "dinquedo, dynquedo, dyNquedo",
+    "paimgaming, paingaming, paiN Gaming",
+    "sejuanni, sejuani, Sejuani",
   })
-  void fixesAMisspelledName(String column, String wrong, String right, String shown) {
-    assertThat(corrector.correct("SELECT 1 FROM x WHERE " + like(column, wrong) + " AND y = 2"))
+  void fixesAMisspelledName(String wrong, String right, String shown) {
+    assertThat(corrector.correct("SELECT 1 FROM x WHERE " + like("y", wrong) + " AND z = 2"))
         .isEqualTo(
             new Corrected(
-                "SELECT 1 FROM x WHERE " + like(column, right) + " AND y = 2", List.of(shown)));
+                "SELECT 1 FROM x WHERE " + like("y", right) + " AND z = 2", List.of(shown)));
   }
 
   @ParameterizedTest
-  @CsvSource({
-    // Part of a name, or a name.
-    "p.nickname, tinow",
-    "p.nickname, tinowns",
-    // Too short to guess, too far, or as close to two names.
-    "p.nickname, robu",
-    "p.nickname, faker",
-    "p.nickname, kiaro",
-    // One letter from DoRun, but a name the database has elsewhere.
-    "p.nickname, doran",
-    // A name of another kind, or a column that is not a name.
-    "t.organization, tinows",
-    "g.round_name, trigu",
-  })
-  void leavesTheRestAsItIs(String column, String text) {
-    String sql = "SELECT 1 FROM x WHERE " + like(column, text);
+  @ValueSource(
+      strings = {
+        // A name, or part of one.
+        "tinowns",
+        "tinow",
+        "pain",
+        // Like no name.
+        "faker",
+        "semifinals",
+        "",
+      })
+  void leavesTheRestAsItIs(String text) {
+    String sql = "SELECT 1 FROM x WHERE " + like("p.nickname", text);
     assertThat(corrector.correct(sql)).isEqualTo(new Corrected(sql, List.of()));
   }
 
   @Test
-  void readsEachComparisonWithItsOwnColumn() {
-    String sql = "SELECT p.nickname FROM x WHERE %s AND (%s OR %s)";
-    assertThat(
-            corrector.correct(
-                sql.formatted(
-                    like("t.organization", "furya"),
-                    "p.nickname ILIKE '%Tinows%'",
-                    like("p.nickname", "trigoo"))))
-        .isEqualTo(
-            new Corrected(
-                sql.formatted(
-                    like("t.organization", "furia"),
-                    "p.nickname ILIKE '%tinowns%'",
-                    like("p.nickname", "trigo")),
-                List.of("FURIA", "tinowns", "Trigo")));
-  }
+  void fixesEveryNameOfTheQueryAndNothingElse() {
+    String sql = "SELECT 'tinows' FROM x WHERE a ILIKE '%%%s%%' AND %s AND %s";
+    Corrected corrected =
+        corrector.correct(sql.formatted("Tinows", like("b", "cariock"), like("c", "loud")));
 
-  @ParameterizedTest
-  @ValueSource(strings = {"SELECT count(*) FROM games", "SELECT 1 WHERE nickname LIKE '%", ""})
-  void doesNotLoadTheNamesWithoutAComparison(String sql) {
-    assertThat(corrector.correct(sql).sql()).isEqualTo(sql);
-    assertThat(loads).isZero();
+    assertThat(corrected.sql())
+        .isEqualTo(sql.formatted("tinowns", like("b", "cariok"), like("c", "loud")));
+    assertThat(corrected.names()).containsExactlyInAnyOrder("tinowns", "CarioK");
   }
 
   @Test
-  void runsTheSqlAsItIsWhenTheNamesCannotBeReadAndTriesAgain() {
-    failures = 1;
+  void runsTheSqlAsItIsWhenTheNamesCannotBeRead() {
+    NameCorrector busy =
+        new NameCorrector(
+            new SqlExecutor() {
+              @Override
+              public QueryResult run(String sql) {
+                throw new UnsupportedOperationException();
+              }
+
+              @Override
+              public QueryResult runFixed(FixedQuery query, String argument) {
+                throw new QueryFailedException(
+                    QueryFailedException.Kind.BUSY,
+                    QueryProblem.of(QueryProblem.Code.NO_SLOT),
+                    null);
+              }
+
+              @Override
+              public DatabaseSchema schema() {
+                throw new UnsupportedOperationException();
+              }
+
+              @Override
+              public int maxRows() {
+                return 50;
+              }
+            });
     String sql = "SELECT 1 FROM x WHERE " + like("p.nickname", "tinows");
 
-    assertThat(corrector.correct(sql).names()).isEmpty();
-    assertThat(corrector.correct(sql).names()).containsExactly("tinowns");
-    assertThat(corrector.correct(sql).names()).containsExactly("tinowns");
-    assertThat(loads).isEqualTo(2);
+    assertThat(busy.correct(sql)).isEqualTo(new Corrected(sql, List.of()));
+    // Neither asks the worker: no LIKE, and more quoted text than the validator takes.
+    assertThat(corrector.correct("SELECT count(*) FROM games").names()).isEmpty();
+    assertThat(corrector.correct(sql + " OR " + like("n", "x".repeat(200))).names()).isEmpty();
   }
 }

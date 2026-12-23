@@ -4,12 +4,12 @@ import java.util.regex.Pattern;
 
 /**
  * Queries written here, never by the LLM: the replay of one game ({@code GET
- * /api/games/{id}/replay}), the labels of every game and the names people ask about. The app names
- * one and gives its argument; the worker runs the SQL below as a prepared statement with the
- * argument bound, so no text of the request becomes SQL. They skip {@link SqlValidator} (they read
- * the {@code media} schema, which generated SQL may not) but keep everything else: the worker's
- * memory cap, the statement timeout, the deadline after which the app kills the worker, and a row
- * and size limit of their own (a replay is far more than {@code query.max-rows}).
+ * /api/games/{id}/replay}), the labels of every game and the names closest to a misspelled one. The
+ * app names one and gives its argument; the worker runs the SQL below as a prepared statement with
+ * the argument bound, so no text of the request becomes SQL. They skip {@link SqlValidator} (they
+ * read the {@code media} schema, which generated SQL may not) but keep everything else: the
+ * worker's memory cap, the statement timeout, the deadline after which the app kills the worker,
+ * and a row and size limit of their own (a replay is far more than {@code query.max-rows}).
  */
 public enum FixedQuery {
   /** One row: the game, its teams and its video links. */
@@ -100,23 +100,43 @@ public enum FixedQuery {
       ORDER BY g.id
       """),
   /**
-   * Every name a question may give, to fix a misspelled one: players, teams and champions, and as
-   * OTHER the names that are only known not to be a typo. The argument is ignored.
+   * For each text of the argument (separated by %) that is in no name of the database, the most
+   * similar player, team or champion (or one word of it): the text, the name in lower-case letters
+   * and digits, and the name as it is. The other names only tell that a text is not a typo. The
+   * threshold was measured on the names of 2026-12: it fixes 52 of 54 typos and changes 2 of 247
+   * other texts (players of other leagues, runes, rounds).
    */
-  NAMES(
-      20_000,
+  CLOSEST_NAMES(
+      200,
       """
-      SELECT kind, name FROM (
-        SELECT 'PLAYER' AS kind, nickname AS name FROM players
-        UNION SELECT 'TEAM', unnest([name, organization, short_name]) FROM teams
-        UNION SELECT 'CHAMPION', name FROM champions
-        UNION SELECT 'OTHER', real_name FROM players
-        UNION SELECT 'OTHER', unnest([team_name, organization]) FROM player_teams
-        UNION SELECT 'OTHER', unnest([name_pt, name_en]) FROM items
-        UNION SELECT 'OTHER', name FROM awards
+      WITH candidates AS (
+        SELECT nickname AS name FROM players
+        UNION SELECT unnest([name, organization, short_name]) FROM teams
+        UNION SELECT name FROM champions
+      ), words AS (
+        SELECT name FROM candidates UNION SELECT unnest(string_split(name, ' ')) FROM candidates
+      ), known AS (
+        SELECT name FROM candidates
+        UNION SELECT unnest([real_name, country]) FROM players
+        UNION SELECT unnest([team_name, organization]) FROM player_teams
+        UNION SELECT unnest([name_pt, name_en]) FROM items
+        UNION SELECT name FROM awards
+        UNION SELECT keystone FROM player_game_stats
+      ), plain AS (
+        SELECT source, name,
+          regexp_replace(strip_accents(lower(name)), '[^a-z0-9]', '', 'g') AS plain
+        FROM (
+          SELECT 'typed' AS source, unnest(string_split(CAST(? AS VARCHAR), '%')) AS name
+          UNION ALL SELECT 'word', name FROM words
+          UNION ALL SELECT 'known', name FROM known
+        )
       )
-      WHERE name IS NOT NULL AND CAST(? AS VARCHAR) IS NOT NULL
-      ORDER BY kind, name
+      SELECT DISTINCT ON (t.name) t.name AS typed, w.plain AS closest, w.name AS name
+      FROM plain t JOIN plain w ON w.source = 'word' AND w.plain <> ''
+      WHERE t.source = 'typed' AND jaro_winkler_similarity(t.plain, w.plain) >= 0.91
+        AND NOT EXISTS (
+          SELECT 1 FROM plain k WHERE k.source = 'known' AND contains(k.plain, t.plain))
+      ORDER BY t.name, jaro_winkler_similarity(t.plain, w.plain) DESC, w.name
       """);
 
   /** A games.id: Leaguepedia's GameId, letters, digits and underscores. */
