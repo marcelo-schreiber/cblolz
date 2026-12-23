@@ -18,7 +18,7 @@ Live and complete: data pipeline (Leaguepedia → raw JSON → DuckDB), sandboxe
 
 - **Always the latest LTS** of Java and Node (user request), pinned in `{api,web,feedback}/.tool-versions`.
 - Java 25 (Temurin; `--release 25` and enforcer; images pinned by digest), Maven Wrapper → Maven 3.10.2 (SHA-256 pinned). Spring Boot 3.5.16, Spring AI 1.1.8 (only `spring-ai-openai`, no starter), duckdb_jdbc 2.0.1.0.
-- Pins above the BOM for Trivy findings: `tomcat.version`, `jackson-bom.version` (remove once Spring Boot's catches up), `libc6 libc-bin locales login passwd` in the final image's `apt-get install`. Spring Framework 6.2's three findings (fixed only in 7.x, don't apply) are in `api/.trivyignore` with the reason.
+- Pins above the BOM for Trivy findings: `tomcat.version`, `jackson-bom.version` (remove once Spring Boot's catches up), `libc6 libc-bin locales login passwd` in the final image's `apt-get install`. Spring Framework 6.2's four findings (fixed only in 7.x, don't apply) are in `api/.trivyignore` with the reason.
 - Node 26, pnpm 12 (`packageManager`, `PNPM_VERSION` in `netlify.toml`; pnpm only). Vite 8, TypeScript 7 strict, Vitest 5 + happy-dom, Prettier, self-hosted fonts. No app framework; libraries over hand-rolled code (user decision): lit-html for views, uPlot for charts, PixiJS for the replay map.
 - `feedback/`: wrangler 4, no runtime dependencies, `ws` overridden in `pnpm-workspace.yaml` for a GHSA (remove once miniflare depends on ≥ 8.23.0).
 - Deploy: Render free (512 MB, 0.1 CPU): the app must stay light.
