@@ -2,7 +2,7 @@ package com.cblolz.api;
 
 import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.http.HttpServletRequest;
-import org.springframework.boot.web.servlet.error.ErrorController;
+import org.springframework.boot.webmvc.error.ErrorController;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -29,7 +29,7 @@ class ApiErrorController implements ErrorController {
     }
     return switch (status) {
       case METHOD_NOT_ALLOWED -> body(status, "METHOD_NOT_ALLOWED", "Use POST /api/ask.");
-      case PAYLOAD_TOO_LARGE -> ApiExceptionHandler.tooLarge();
+      case CONTENT_TOO_LARGE -> ApiExceptionHandler.tooLarge();
       case UNSUPPORTED_MEDIA_TYPE ->
           body(status, "INVALID_REQUEST", "Envie o corpo como application/json.");
       default ->

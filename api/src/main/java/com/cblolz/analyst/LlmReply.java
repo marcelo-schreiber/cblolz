@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 
 /**
  * What one LLM call returned and cost. The cost is estimated from the tokens and the model's
- * prices: Spring AI does not pass the provider's own cost field through.
+ * prices: the provider's own cost field is not read.
  *
  * @param cachedTokens prompt tokens served from the provider's cache (cheaper)
  * @param reasoningTokens part of {@code completionTokens} spent reasoning

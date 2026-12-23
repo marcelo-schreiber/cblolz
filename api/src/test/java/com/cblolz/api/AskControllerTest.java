@@ -40,6 +40,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.http.MediaType;
+import org.springframework.http.converter.HttpMessageConverter;
+import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
@@ -72,8 +74,15 @@ class AskControllerTest {
           .setControllerAdvice(
               new ApiExceptionHandler(
                   Clock.fixed(Instant.parse("2026-12-09T23:00:00Z"), ZoneOffset.UTC)))
+          .setMessageConverters(jackson2())
           .addFilters(new RequestBodyFilter(properties, new ObjectMapper()))
           .build();
+
+  /** The app's converter (preferred-json-mapper): MockMvc alone would take Jackson 3. */
+  @SuppressWarnings("removal")
+  private static HttpMessageConverter<?> jackson2() {
+    return new MappingJackson2HttpMessageConverter();
+  }
 
   @BeforeEach
   void worstCase() {
@@ -168,7 +177,7 @@ class AskControllerTest {
     when(analyst.ask(eq("cara"), any(BigDecimal.class)))
         .thenThrow(failure(AnalystException.Kind.NO_VALID_SQL).withCostUsd(new BigDecimal("0.01")));
 
-    ask("3.0.0.1", "{\"question\": \"cara\"}").andExpect(status().isUnprocessableEntity());
+    ask("3.0.0.1", "{\"question\": \"cara\"}").andExpect(status().isUnprocessableContent());
     ask("3.0.0.1", "{\"question\": \"cara\"}")
         .andExpect(status().isTooManyRequests())
         .andExpect(jsonPath("$.error").value("DAILY_LIMIT"))
@@ -189,11 +198,11 @@ class AskControllerTest {
             failure(AnalystException.Kind.NO_VALID_SQL).withCostUsd(new BigDecimal("0.005")));
 
     ask("3.0.0.3", "{\"question\": \"Quantos jogos?\"}")
-        .andExpect(status().isUnprocessableEntity());
+        .andExpect(status().isUnprocessableContent());
     verify(analyst).ask(eq("Quantos jogos?"), eq(new BigDecimal("0.01")));
     // US$ 0.005 left, the worst case is 0.004: one more question, capped at what is left.
     ask("3.0.0.3", "{\"question\": \"Quantos jogos?\"}")
-        .andExpect(status().isUnprocessableEntity());
+        .andExpect(status().isUnprocessableContent());
     verify(analyst).ask(eq("Quantos jogos?"), eq(new BigDecimal("0.005")));
     // US$ 0 left (the start check also refuses it); with US$ 0.003 left the worst case does too.
     ask("3.0.0.3", "{\"question\": \"Quantos jogos?\"}")
@@ -203,7 +212,7 @@ class AskControllerTest {
     when(analyst.ask(eq("três"), any(BigDecimal.class)))
         .thenThrow(
             failure(AnalystException.Kind.NO_VALID_SQL).withCostUsd(new BigDecimal("0.007")));
-    ask("3.0.0.4", "{\"question\": \"três\"}").andExpect(status().isUnprocessableEntity());
+    ask("3.0.0.4", "{\"question\": \"três\"}").andExpect(status().isUnprocessableContent());
     ask("3.0.0.4", "{\"question\": \"três\"}")
         .andExpect(status().isTooManyRequests())
         .andExpect(jsonPath("$.error").value("DAILY_LIMIT"))
@@ -375,7 +384,7 @@ class AskControllerTest {
     when(analyst.ask(any(), any(BigDecimal.class)))
         .thenThrow(failure(AnalystException.Kind.NO_VALID_SQL).withHeavyQueries(2));
 
-    ask("4.4.4.5", "{\"question\": \"q\"}").andExpect(status().isUnprocessableEntity());
+    ask("4.4.4.5", "{\"question\": \"q\"}").andExpect(status().isUnprocessableContent());
     ask("4.4.4.5", "{\"question\": \"q\"}").andExpect(status().isTooManyRequests());
   }
 
@@ -402,7 +411,7 @@ class AskControllerTest {
     String big = "{\"question\": \"" + "x".repeat(300) + "\"}";
 
     ask("6.6.6.6", big)
-        .andExpect(status().isPayloadTooLarge())
+        .andExpect(status().isContentTooLarge())
         .andExpect(jsonPath("$.error").value("PAYLOAD_TOO_LARGE"));
     verify(analyst, never()).ask(any());
   }

@@ -9,7 +9,7 @@ import com.cblolz.analyst.LlmClient.Message;
 import com.cblolz.analyst.LlmClient.Mode;
 import com.cblolz.analyst.LlmProperties;
 import com.cblolz.analyst.LlmProperties.Thinking;
-import com.cblolz.analyst.SpringAiLlmClient;
+import com.cblolz.analyst.OpenAiLlmClient;
 import com.cblolz.query.QueryResult;
 import com.cblolz.query.SqlExecutor;
 import com.cblolz.replay.GameCatalog;
@@ -56,7 +56,7 @@ class EvalConfiguration {
       ObjectMapper json,
       GameCatalog games) {
     return args ->
-        run(eval, llm, executor, json, SpringAiLlmClient::new, System.out, games::withNames);
+        run(eval, llm, executor, json, OpenAiLlmClient::new, System.out, games::withNames);
   }
 
   static EvalReport run(

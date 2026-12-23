@@ -2,7 +2,7 @@ package com.cblolz.analyst;
 
 import java.util.List;
 
-/** One call to the LLM. Implemented over Spring AI; tests script it. */
+/** One call to the LLM. Implemented by {@link OpenAiLlmClient}; tests script it. */
 public interface LlmClient {
 
   /**
