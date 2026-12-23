@@ -13,9 +13,9 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.slf4j.Logger;
@@ -160,7 +160,19 @@ public final class QueryWorker {
       throws IOException {
     // A request is at most max-sql-length characters (4 bytes each in UTF-8) plus its envelope.
     int maxLine = limits.maxSqlLength() * 4 + 4096;
-    ExecutorService pool = Executors.newFixedThreadPool(limits.maxConcurrent(), queryThreads());
+    // Every query thread from the start (~12 MB each under RLIMIT_DATA): created at the second
+    // query,
+    // it could find no room after a first one that took most of the memory, and end the JVM
+    // (RT-020).
+    ThreadPoolExecutor pool =
+        new ThreadPoolExecutor(
+            limits.maxConcurrent(),
+            limits.maxConcurrent(),
+            0,
+            TimeUnit.SECONDS,
+            new LinkedBlockingQueue<>(),
+            queryThreads());
+    pool.prestartAllCoreThreads();
     try {
       String line;
       while ((line = WorkerProtocol.readLine(in, maxLine)) != null) {
@@ -180,24 +192,31 @@ public final class QueryWorker {
   }
 
   private static Response answer(QueryEngine engine, Request request) {
+    long before = dataKb();
     try {
       QueryResult result =
           request.fixed() == null
               ? engine.run(request.sql())
-              : engine.runFixed(FixedQuery.valueOf(request.fixed()), request.argument());
-      return new Response(request.id(), result, null, peakRssKb());
+              : engine.runFixed(FixedQuery.valueOf(request.fixed()));
+      return response(request, result, null, before);
     } catch (QueryException e) {
-      return new Response(request.id(), null, Failure.of(e), peakRssKb());
+      return response(request, null, Failure.of(e), before);
     } catch (RuntimeException e) {
       log.error("Unexpected error running a query", e);
-      return new Response(
-          request.id(),
+      return response(
+          request,
           null,
           Failure.of(
               new QueryFailedException(
                   QueryFailedException.Kind.ERROR, QueryProblem.of(QueryProblem.Code.INTERNAL), e)),
-          peakRssKb());
+          before);
     }
+  }
+
+  private static Response response(
+      Request request, QueryResult result, Failure error, long dataKbBefore) {
+    long dataKb = dataKb();
+    return new Response(request.id(), result, error, peakRssKb(), dataKb, dataKb - dataKbBefore);
   }
 
   private static ThreadFactory queryThreads() {
@@ -242,6 +261,11 @@ public final class QueryWorker {
   /** The RLIMIT_DATA this process runs under, or -1 if unlimited or unknown (not Linux). */
   static long dataLimitBytes() {
     return procValue(Path.of("/proc/self/limits"), "Max data size");
+  }
+
+  /** VmData: the writable memory mapped now, resident or not (what RLIMIT_DATA counts), or -1. */
+  static long dataKb() {
+    return procValue(Path.of("/proc/self/status"), "VmData:");
   }
 
   /** VmHWM: the most resident memory this process reached (JVM + DuckDB), or -1. */

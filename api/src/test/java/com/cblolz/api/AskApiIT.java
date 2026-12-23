@@ -8,11 +8,20 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.OutputStream;
+import java.io.UncheckedIOException;
+import java.net.Socket;
+import java.net.SocketException;
+import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executors;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -263,5 +272,69 @@ class AskApiIT {
     HttpResponse<String> health = get("/actuator/health");
     assertThat(health.statusCode()).isEqualTo(200);
     assertThat(json(health).path("status").asText()).isEqualTo("UP");
+  }
+
+  /**
+   * BB-003: bodies sent a byte at a time. One client keeps few of them, none for long, and a body
+   * refused for its size is not waited for either.
+   */
+  @Test
+  void aSlowBodyDoesNotHoldItsConnection() throws Exception {
+    List<CompletableFuture<Slow>> sent = new ArrayList<>();
+    try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
+      for (int i = 0; i < 8; i++) {
+        sent.add(CompletableFuture.supplyAsync(() -> trickle("10.0.0.50", 4000), pool));
+      }
+      CompletableFuture<Slow> tooLarge =
+          CompletableFuture.supplyAsync(() -> trickle("10.0.0.51", 8000), pool);
+
+      List<Slow> results = sent.stream().map(CompletableFuture::join).toList();
+      List<Slow> refused = results.stream().filter(r -> r.status().contains(" 429")).toList();
+      assertThat(refused).hasSize(8 - RequestBodyFilter.PER_CLIENT);
+      assertThat(refused).allSatisfy(r -> assertThat(r.millis()).isLessThan(3000));
+      assertThat(results)
+          .filteredOn(r -> !refused.contains(r))
+          .allSatisfy(r -> {
+            assertThat(r.status()).contains(" 408");
+            assertThat(r.millis()).isLessThan(RequestBodyFilter.TIME.toMillis() + 3000);
+          });
+      assertThat(tooLarge.join().status()).contains(" 413");
+      assertThat(tooLarge.join().millis()).isLessThan(3000);
+    }
+  }
+
+  /** The status line, and how long the server kept the connection open. */
+  private record Slow(String status, long millis) {}
+
+  private Slow trickle(String ip, int length) {
+    long start = System.nanoTime();
+    try (Socket socket = new Socket("localhost", port)) {
+      socket.setSoTimeout(200);
+      OutputStream out = socket.getOutputStream();
+      out.write(
+          ("POST /api/ask HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\n"
+                  + "X-Forwarded-For: %s\r\nContent-Length: %d\r\n\r\n{")
+              .formatted(ip, length)
+              .getBytes(StandardCharsets.US_ASCII));
+      StringBuilder response = new StringBuilder();
+      while (System.nanoTime() - start < 20_000_000_000L) {
+        try {
+          int b = socket.getInputStream().read();
+          if (b < 0) {
+            break;
+          }
+          response.append((char) b);
+        } catch (SocketTimeoutException e) {
+          out.write(' ');
+        } catch (SocketException e) {
+          break;
+        }
+      }
+      return new Slow(
+          response.toString().lines().findFirst().orElse("no answer"),
+          (System.nanoTime() - start) / 1_000_000);
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
   }
 }

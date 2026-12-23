@@ -72,7 +72,7 @@ class AskControllerTest {
           .setControllerAdvice(
               new ApiExceptionHandler(
                   Clock.fixed(Instant.parse("2026-12-09T23:00:00Z"), ZoneOffset.UTC)))
-          .addFilters(new BodySizeFilter(properties.maxBodyBytes(), new ObjectMapper()))
+          .addFilters(new RequestBodyFilter(properties, new ObjectMapper()))
           .build();
 
   @BeforeEach

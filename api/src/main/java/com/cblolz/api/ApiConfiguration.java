@@ -3,8 +3,8 @@ package com.cblolz.api;
 import com.cblolz.analyst.DailyBudget;
 import com.cblolz.analyst.LlmProperties;
 import com.cblolz.analyst.SpendingSeed;
-import com.cblolz.query.SqlExecutor;
-import com.cblolz.replay.ReplayService;
+import com.cblolz.query.QueryProperties;
+import com.cblolz.replay.ReplayFiles;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -67,7 +67,7 @@ class ApiConfiguration {
     return registration;
   }
 
-  /** The replay has no LLM cost, but each new game costs the worker six queries. */
+  /** The replay costs a file read, but sends ~12 KB for a tiny request. */
   @Bean
   FilterRegistrationBean<ProbeRateLimitFilter> replayRateLimitFilter(
       ApiProperties properties, ObjectMapper json) {
@@ -80,17 +80,16 @@ class ApiConfiguration {
     return registration;
   }
 
-  /** The last 12 replays asked stay in memory (~100 KB each). */
   @Bean
-  ReplayService replayService(SqlExecutor executor, ObjectMapper json) {
-    return new ReplayService(executor, json, 12);
+  ReplayFiles replayFiles(QueryProperties query) {
+    return new ReplayFiles(query.database());
   }
 
   @Bean
-  FilterRegistrationBean<BodySizeFilter> bodySizeFilter(
+  FilterRegistrationBean<RequestBodyFilter> requestBodyFilter(
       ApiProperties properties, ObjectMapper json) {
-    FilterRegistrationBean<BodySizeFilter> registration =
-        new FilterRegistrationBean<>(new BodySizeFilter(properties.maxBodyBytes(), json));
+    FilterRegistrationBean<RequestBodyFilter> registration =
+        new FilterRegistrationBean<>(new RequestBodyFilter(properties, json));
     registration.addUrlPatterns("/api/*");
     return registration;
   }

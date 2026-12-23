@@ -32,8 +32,9 @@ import org.slf4j.LoggerFactory;
  * the app's own user (hosts such as Render take away the capabilities to switch user, and the image
  * behaves the same everywhere: the app is non-dumpable instead); sends requests, matches responses,
  * and kills it when a query passes {@code timeout + kill-grace} (DuckDB cannot interrupt the
- * planning of a query) or runs out of memory (near the cap the worker may not survive the next
- * query). When the worker dies, every query it was running fails and a new worker starts.
+ * planning of a query), runs out of memory or leaves almost none (near the cap the worker may not
+ * survive the next query). When the worker dies, every query it was running fails and a new worker
+ * starts.
  */
 final class WorkerProcess implements AutoCloseable {
 
@@ -41,6 +42,19 @@ final class WorkerProcess implements AutoCloseable {
 
   /** After a failed start, queries fail fast for this long instead of starting a JVM each. */
   private static final Duration START_RETRY = Duration.ofSeconds(10);
+
+  /**
+   * Room under the memory cap below which a worker is replaced (RT-020). DuckDB keeps most of what
+   * a query took, so a query that ends well can leave the next ones, anyone's, without memory.
+   * Measured under the 320 MB cap (2026-12-23): normal use levels off below 300 MB with no
+   * failures; from ~306 MB on, one of the next few queries always failed.
+   */
+  private static final long MIN_FREE_KB = 16 * 1024;
+
+  /**
+   * A query that took at least this much itself, and left less than the room above, is to blame.
+   */
+  private static final long HEAVY_GROWTH_KB = 16 * 1024;
 
   private static QueryFailedException killedByOther() {
     return new QueryFailedException(
@@ -85,9 +99,9 @@ final class WorkerProcess implements AutoCloseable {
   }
 
   /** Runs one of the app's own queries in the worker. */
-  QueryResult fixed(FixedQuery query, String argument) {
+  QueryResult fixed(FixedQuery query) {
     long id = ids.incrementAndGet();
-    return call(Request.fixed(id, query, argument), query.name());
+    return call(Request.fixed(id, query), query.name());
   }
 
   private QueryResult call(Request request, String sql) {
@@ -106,6 +120,14 @@ final class WorkerProcess implements AutoCloseable {
         log.debug("Cannot write to query worker: {}", e.getMessage());
       }
       Response answer = response.get(hardTimeout.toNanos(), TimeUnit.NANOSECONDS);
+      if (worker.dataLimitKb > 0 && answer.dataKb() > worker.dataLimitKb - MIN_FREE_KB) {
+        worker.kill(id, "left it almost no memory");
+        if (answer.dataGrowthKb() >= HEAVY_GROWTH_KB) {
+          // It ended, but cost a worker like one that ran out of memory: same answer, same backoff.
+          throw new QueryFailedException(
+              Kind.MEMORY, QueryProblem.of(QueryProblem.Code.MEMORY), null);
+        }
+      }
       if (answer.error() != null) {
         if (answer.error().kind() == Kind.MEMORY) {
           // malloc failed at the cap: the worker answered, but it may not survive the next query.
@@ -272,6 +294,7 @@ final class WorkerProcess implements AutoCloseable {
             "it should run under the sandbox's seccomp filter but reports " + credentials);
       }
       worker.schema = ready.schema();
+      worker.dataLimitKb = ready.dataLimitBytes() / 1024;
       worker.started = true;
       starts.incrementAndGet();
       if (ready.dataLimitBytes() < 0) {
@@ -321,6 +344,7 @@ final class WorkerProcess implements AutoCloseable {
     final Map<Long, CompletableFuture<Response>> pending = new ConcurrentHashMap<>();
     final CompletableFuture<Ready> ready = new CompletableFuture<>();
     volatile DatabaseSchema schema;
+    volatile long dataLimitKb;
     volatile boolean started;
     volatile boolean dead;
     volatile boolean stopping;

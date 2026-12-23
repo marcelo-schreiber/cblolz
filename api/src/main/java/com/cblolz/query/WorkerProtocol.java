@@ -124,22 +124,27 @@ final class WorkerProtocol {
       String classData) {}
 
   /**
-   * Generated SQL ({@code sql}), or one of the app's own queries by name ({@code fixed}) with its
-   * argument: the worker looks the SQL up, so no text of the request becomes SQL.
+   * Generated SQL ({@code sql}), or one of the app's own queries by name ({@code fixed}): the
+   * worker looks the SQL up.
    */
-  record Request(long id, String sql, String fixed, String argument) {
+  record Request(long id, String sql, String fixed) {
 
     Request(long id, String sql) {
-      this(id, sql, null, null);
+      this(id, sql, null);
     }
 
-    static Request fixed(long id, FixedQuery query, String argument) {
-      return new Request(id, null, query.name(), argument);
+    static Request fixed(long id, FixedQuery query) {
+      return new Request(id, null, query.name());
     }
   }
 
-  /** Exactly one of {@code result} and {@code error}. */
-  record Response(long id, QueryResult result, Failure error, long peakRssKb) {}
+  /**
+   * Exactly one of {@code result} and {@code error}, and the worker's memory: the most ever
+   * resident, the writable memory it has mapped now (what RLIMIT_DATA counts) and how much of that
+   * came with this query (or with one that ran beside it).
+   */
+  record Response(
+      long id, QueryResult result, Failure error, long peakRssKb, long dataKb, long dataGrowthKb) {}
 
   /** A {@link QueryException} on the wire: its problems as codes and arguments. */
   record Failure(boolean rejected, Kind kind, List<QueryProblem> problems) {

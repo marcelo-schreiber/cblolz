@@ -4,6 +4,8 @@ import static java.nio.file.StandardCopyOption.ATOMIC_MOVE;
 import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
 
 import com.cblolz.RawFiles;
+import com.cblolz.replay.ReplayExport;
+import com.cblolz.replay.ReplayFiles;
 import com.cblolz.transform.Tables.Champions;
 import com.cblolz.transform.Tables.GameEvents;
 import com.cblolz.transform.Tables.Games;
@@ -47,7 +49,8 @@ import org.slf4j.LoggerFactory;
  * Builds {@code cblolz.duckdb} from a raw snapshot. Deterministic: the same snapshot always gives
  * the same database. Every game is cross-checked between Leaguepedia and the Riot JSON (champion
  * per role, winner, draft) and between the Riot timeline and the match totals (see {@link
- * TimelineRows}); a mismatch stops the build instead of producing wrong rows.
+ * TimelineRows}); a mismatch stops the build instead of producing wrong rows. The replays the site
+ * plays ({@link ReplayExport}) are written next to the database.
  */
 public final class Transformer {
 
@@ -56,10 +59,12 @@ public final class Transformer {
   private static final Map<String, String> ROLES =
       Map.of("Top", "top", "Jungle", "jungle", "Mid", "mid", "Bot", "adc", "Support", "support");
 
+  private final ObjectMapper json;
   private final RawSnapshot raw;
   private final TransformProperties properties;
 
   public Transformer(ObjectMapper json, TransformProperties properties) {
+    this.json = json;
     this.raw = new RawSnapshot(properties.rawDir(), json);
     this.properties = properties;
   }
@@ -84,8 +89,14 @@ public final class Transformer {
         counts = db.rowCounts();
         db.checkpoint();
       }
+      Path replays = ReplayFiles.directory(output);
+      Path newReplays = replays.resolveSibling(replays.getFileName() + ".building");
+      int games = ReplayExport.write(tmp, newReplays, json);
       Files.move(tmp, output, REPLACE_EXISTING, ATOMIC_MOVE);
+      ReplayExport.delete(replays);
+      Files.move(newReplays, replays, ATOMIC_MOVE);
       log.info("Wrote {} with {} ({} warnings)", output, counts, build.warnings);
+      log.info("Wrote {} replays to {}", games, replays);
       return new Report(counts, build.warnings);
     } catch (IOException e) {
       throw new UncheckedIOException(e);

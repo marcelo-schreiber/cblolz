@@ -99,11 +99,11 @@ With 25 questions, runs vary by about ±5 points, so the top three were a tie; t
 | Cold start after sleeping, on Render | ~40 s |
 | Idle memory | ~175–190 MiB |
 | Memory-bomb query through the API | refused; peaks ~270 MiB, no OOM kill |
-| Image | ~200 MB compressed; database 50 MB for 1,269 games |
+| Image | ~230 MB compressed; database 50 MB and replays 15 MB for 1,269 games |
 
 **Cost guardrails:** US$ 0.11 per day in total, US$ 0.01 per client per day, and 5 questions a minute per IP. The prompt, which carries the whole schema, is mostly served from the provider's cache after the first question.
 
-**Security:** three red-team agents attack a local copy of the production container: white-box (reads the code), black-box (HTTP only) and prompt injection. Of the 19 white-box findings, 18 are fixed (one partly: the worker can still write to `/tmp`). The last, heavy queries from many IPs slowing everyone down, is mitigated with per-IP backoff. A few smaller black-box and prompt findings are still open (listed there). Every fixed hole becomes a regression test, and the prompt-injection attempts also became eval questions. Details in [docs/SECURITY.md](docs/SECURITY.md).
+**Security:** three red-team agents attack a local copy of the production container: white-box (reads the code), black-box (HTTP only) and prompt injection. Of the 19 white-box findings, 18 are fixed (one partly: the worker can still write to `/tmp`). The last, heavy queries from many IPs slowing everyone down, is mitigated: oversized joins are refused before they run, and per-IP backoff handles the rest. A few smaller black-box and prompt findings are still open (listed there). Every fixed hole becomes a regression test, and the prompt-injection attempts also became eval questions. Details in [docs/SECURITY.md](docs/SECURITY.md).
 
 ## Run it
 

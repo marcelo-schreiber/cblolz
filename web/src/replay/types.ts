@@ -1,4 +1,4 @@
-// The document of GET /api/games/{id}/replay (api: ReplayService, FixedQuery).
+// The document of GET /api/games/{id}/replay (api: ReplayExport).
 
 export interface Game {
   id: string;

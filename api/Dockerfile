@@ -119,6 +119,7 @@ WORKDIR /app
 # Owned by root and read-only: neither the app nor the worker can change the code or the data.
 COPY --from=build --chown=root:root --chmod=a=rX /out/ /app/
 COPY --from=data --chown=root:root --chmod=a=r /work/data/cblolz.duckdb /app/data/cblolz.duckdb
+COPY --from=data --chown=root:root --chmod=a=rX /work/data/replays/ /app/data/replays/
 COPY --chown=root:root --chmod=0755 src/main/docker/entrypoint.sh /usr/local/bin/cblolz-entrypoint
 COPY --from=sandbox --chown=root:root --chmod=0755 /out/cblolz-sandbox /usr/local/bin/cblolz-sandbox
 
