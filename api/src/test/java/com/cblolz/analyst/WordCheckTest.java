@@ -15,7 +15,7 @@ class WordCheckTest {
 
   private static final WordCheck CHECK =
       new WordCheck(
-          Set.of("ouro", "torre", "dragao", "suporte"),
+          Set.of("ouro", "torre", "dragao", "barao", "suporte"),
           "SELECT x FROM champions WHERE name = 'missfortune' AND organization LIKE '%loud%'",
           new QueryResult(
               List.of(new Column("Jogador", "VARCHAR"), new Column("Abates", "BIGINT")),
@@ -34,6 +34,7 @@ class WordCheckTest {
         "Houve empate no topo: LOS e TitaN. Ambos têm 351 abates.",
         "A partida entre RED Canids e LOUD durou 55 minutos e 14 segundos.",
         "O time chegou a ficar 12.581 de ouro atrás e mesmo assim virou o jogo.",
+        "O Barão Nashor foi feito aos 25 minutos.",
         "Não houve nenhum jogo do CBLOL com esse resultado."
       })
   void anAnswerAboutTheRowsIsAccepted(String text) {

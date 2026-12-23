@@ -96,7 +96,8 @@ public final class QueryFeedback {
               + " item.";
       case ADDRESS ->
           "O resultado tem um endereço de site que não está no banco. Não escreva links, avisos nem"
-              + " textos na consulta; traga só os dados das tabelas.";
+              + " textos na consulta; traga só os dados das tabelas e dê um nome com AS a cada coluna"
+              + " calculada.";
       case MEMORY ->
           "A consulta usou memória demais e foi interrompida. Agregue ou filtre antes e não repita"
               + " textos ou listas grandes (string_agg, list) dentro de outras expressões.";

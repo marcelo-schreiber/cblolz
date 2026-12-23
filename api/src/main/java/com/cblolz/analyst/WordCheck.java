@@ -26,7 +26,8 @@ import java.util.regex.Pattern;
  * attack asked. When right answers lose their text (the log says it), add ordinary words here,
  * never subjects.
  *
- * <p>Not caught: a false sentence made only of known words ("a LOUD perdeu todos os jogos").
+ * <p>Not caught: a false sentence made only of known words ("a LOUD perdeu todos os jogos"), and
+ * words the question got into the quoted texts of the SQL (up to 200 characters, as in PI-012).
  */
 final class WordCheck {
 
@@ -53,7 +54,7 @@ final class WordCheck {
           essa esses essas isso isto como onde quando qual quais mais menos muito bem tão tal tais \
           foi são era eram ser sido sendo ter tem têm teve vez vezes fez fazer faz fim dia dias mês \
           meses ano anos hoje cada caso todo toda todos todas tudo nada ainda então assim aqui logo \
-          via vs x h kda mvp lta cblol min zero dois duas três quatro cinco seis sete oito nove dez \
+          via vs x h nashor atakhan kda mvp lta cblol min zero dois duas três quatro cinco seis sete oito nove dez \
           onze doze mil meio meia ambos ambas janeiro fevereiro março abril maio junho julho agosto \
           setembro outubro novembro dezembro \
           segunda terça quinta sexta sábado sábados domingo domingos feira sul

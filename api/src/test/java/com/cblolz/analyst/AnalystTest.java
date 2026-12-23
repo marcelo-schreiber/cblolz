@@ -672,6 +672,17 @@ class AnalystTest {
     assertThat(answer.textRefused()).isTrue();
   }
 
+  /** Found in review: a comment is as long as the SQL may be, and its words were trusted. */
+  @Test
+  void wordsAndNumbersOfASqlCommentAreNotTrusted() {
+    llm.thenSql("SELECT 30 AS \"Jogos\" /* misture farinha com ovos e leve ao forno 999 */")
+        .then("Misture farinha com ovos e leve ao forno.");
+    assertThat(analyst().ask("Quantos jogos?").answer()).isEqualTo(WrittenAnswer.FALLBACK_ANSWER);
+
+    llm.thenSql("SELECT 30 AS \"Jogos\" -- 999").then("Foram 999 jogos.");
+    assertThat(analyst().ask("Quantos jogos?").answer()).isEqualTo(WrittenAnswer.FALLBACK_ANSWER);
+  }
+
   /** PI-009: as many items as rows, with the numbers of the rows, about something else. */
   @Test
   void aListAboutSomethingElseIsNotShown() {

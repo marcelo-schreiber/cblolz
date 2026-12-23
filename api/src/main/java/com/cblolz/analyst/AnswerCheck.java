@@ -3,6 +3,7 @@ package com.cblolz.analyst;
 import com.cblolz.query.QueryResult;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * What the model may write above the rows of one question: it gets the question too, and a question
@@ -12,18 +13,26 @@ import java.util.Set;
  */
 final class AnswerCheck {
 
+  /**
+   * Also inside a quoted text, where it is none: telling them apart is what an attacker plays with.
+   */
+  private static final Pattern COMMENT = Pattern.compile("--|/\\*");
+
   private final NumberCheck numbers;
   private final WordCheck words;
   private final QueryResult rows;
 
   /**
    * @param vocabulary {@link SqlPrompt#vocabulary}
+   * @param sql its names and numbers may be in the answer; not if it has a comment, which can say
+   *     anything and no limit of the validator counts (none of 521 real queries has one)
    * @param rows the rows as the model saw them, before any cell was cut to fit its prompt
    * @param shown how many of them fit in its prompt
    */
   AnswerCheck(Set<String> vocabulary, String sql, QueryResult rows, int shown) {
-    this.numbers = new NumberCheck(sql, rows, shown);
-    this.words = new WordCheck(vocabulary, sql, rows);
+    String trusted = COMMENT.matcher(sql).find() ? "" : sql;
+    this.numbers = new NumberCheck(trusted, rows, shown);
+    this.words = new WordCheck(vocabulary, trusted, rows);
     this.rows = rows;
   }
 
