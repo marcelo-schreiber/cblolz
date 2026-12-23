@@ -195,6 +195,9 @@ a {
   border: 0;
   cursor: pointer;
 }
+.replay-back-link svg {
+  vertical-align: -2px;
+}
 .replay-back-link:hover {
   text-decoration: underline;
 }

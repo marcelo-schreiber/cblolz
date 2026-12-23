@@ -365,7 +365,6 @@ export function renderLoading(
 function controlIcon(name: ControlName): TemplateResult {
   const { box, d } = CONTROL[name];
   return html`<svg
-    class="control-icon"
     viewBox="0 0 ${box} ${box}"
     width="16"
     height="16"

@@ -132,7 +132,6 @@ describe("the replay", () => {
     const list = $<HTMLDetailsElement>(".events");
 
     await act(() => (list.open = true));
-    await act(() => list.dispatchEvent(new Event("toggle")));
     await press(".events button", "Escape");
     expect(list.open).toBe(false);
   });
