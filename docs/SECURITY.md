@@ -138,7 +138,7 @@ The Worker logs only the kind of a failure, never the payload.
   that DuckDB expects to be small (each replacement takes ~6 s with 0.1 CPU).
   Other users wait or get `BUSY`, but the API does not stop.
 - A question can make the model add text about something else to its own answer (up to 280
-  characters, or a list no longer than the result; no links, no numbers that are not in the rows). Only the person who asked sees it.
+  characters, a list no longer than the result, and 3 assumptions of 200; no links, no numbers that are not in the rows). Only the person who asked sees it.
 - A question can make the SQL itself write a short false table (constants instead of data, up to 200
   characters). Only the person who asked sees it: there are no shared links to answers.
 - With native code running in the worker (only through a DuckDB flaw), it could still write to
