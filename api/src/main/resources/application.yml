@@ -7,6 +7,15 @@ spring:
   threads:
     virtual:
       enabled: true
+  # Both on by default. The API takes only JSON, and the form filter reads the whole body of a PUT,
+  # PATCH or DELETE before RequestBodyFilter can limit it (BB-003).
+  mvc:
+    formcontent:
+      filter:
+        enabled: false
+  servlet:
+    multipart:
+      enabled: false
 
 server:
   # Render injects PORT; 8080 for local runs.
@@ -27,13 +36,12 @@ server:
     # api.max-concurrent-questions and per IP by the rate limit.
     max-connections: 100
     accept-count: 20
-    # Time to send the request after connecting (slow clients hold a connection; Render's proxy
-    # sends at once).
+    # Longest silence while a request arrives (a whole body has its own limit, RequestBodyFilter)
     connection-timeout: 10s
     keep-alive-timeout: 20s
     max-keep-alive-requests: 100
-    # A refused body (413) is not read past this.
-    max-swallow-size: 8KB
+    # A refused body is not waited for: the connection closes (RequestBodyFilter).
+    max-swallow-size: 0
     max-http-form-post-size: 0
 
 management:
@@ -220,8 +228,8 @@ api:
   # limits: the site polls at most every 2 s while the server wakes (30 a minute per tab), so this
   # only stops a flood from one machine (BB-001).
   probe-per-minute: 120
-  # Replays per client per minute (/api/games/{id}/replay): no LLM, but a game not cached costs the
-  # worker six queries. Someone scrubbing through answers opens a few a minute.
+  # Replays per client per minute (/api/games/{id}/replay): a file read each, no LLM and no worker.
+  # Someone going through answers opens a few a minute.
   replay-per-minute: 20
   cors:
     # Sites that may call the API from a browser, comma-separated (the front-end on Netlify; add

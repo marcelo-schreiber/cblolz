@@ -58,7 +58,7 @@ class WorkerProtocolTest {
 
     Response back =
         WorkerProtocol.read(
-            WorkerProtocol.write(new Response(7, result, null, 1234)), Response.class);
+            WorkerProtocol.write(new Response(7, result, null, 1234, 0, 0)), Response.class);
 
     assertThat(back.id()).isEqualTo(7);
     assertThat(back.peakRssKb()).isEqualTo(1234);

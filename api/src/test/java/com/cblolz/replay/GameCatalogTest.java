@@ -30,7 +30,7 @@ public class GameCatalogTest {
       }
 
       @Override
-      public QueryResult runFixed(FixedQuery query, String argument) {
+      public QueryResult runFixed(FixedQuery query) {
         if (calls.incrementAndGet() <= failures) {
           throw new QueryFailedException(
               QueryFailedException.Kind.BUSY, QueryProblem.of(QueryProblem.Code.NO_SLOT), null);

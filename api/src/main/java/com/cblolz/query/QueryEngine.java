@@ -24,10 +24,11 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Runs generated SQL in the current process. In order: validates the SQL and takes its canonical
- * form; reads the column types; wraps it so DuckDB itself cuts long texts and lists and returns at
- * most {@code max-rows + 1} rows; validates the wrapped SQL again (what runs is exactly what was
- * checked); runs it with a statement timeout on a read-only, locked-down connection; and stops
- * reading when the response passes {@code max-response-bytes}.
+ * form; reads the column types; refuses a plan that is far too large ({@link PlanCost}); wraps it
+ * so DuckDB itself cuts long texts and lists and returns at most {@code max-rows + 1} rows;
+ * validates the wrapped SQL again (what runs is exactly what was checked); runs it with a statement
+ * timeout on a read-only, locked-down connection; and stops reading when the response passes {@code
+ * max-response-bytes}.
  *
  * <p>No memory isolation: DuckDB's memory_limit does not cover every allocation, so one query can
  * take the whole process down. The app runs this only inside the worker process ({@link
@@ -61,6 +62,7 @@ public final class QueryEngine implements SqlExecutor {
     try (Connection connection = connect()) {
       String canonical = validator.validate(connection, sql, database.tables());
       List<Column> columns = columns(connection, canonical);
+      PlanCost.check(connection, canonical);
       String wrapped =
           validator.validateWrapped(connection, wrap(canonical, columns), database.tables());
       return execute(connection, wrapped, columns);
@@ -76,14 +78,17 @@ public final class QueryEngine implements SqlExecutor {
   }
 
   /**
-   * Runs one of the {@link FixedQuery} statements with {@code argument} bound: no validation (the
-   * SQL is the app's own), the statement timeout, and the query's own row and size limits.
+   * Runs one of the {@link FixedQuery} statements with {@code argument} bound, if it takes one: no
+   * validation (the SQL is the app's own), the statement timeout, and the query's own row and size
+   * limits.
    */
   @Override
   public QueryResult runFixed(FixedQuery query, String argument) {
     try (Connection connection = connect();
         PreparedStatement statement = connection.prepareStatement(query.sql())) {
-      statement.setString(1, argument);
+      if (argument != null) {
+        statement.setString(1, argument);
+      }
       statement.setQueryTimeout(timeoutSeconds());
       ResultSetMetaData meta = statement.getMetaData();
       List<Column> columns = new ArrayList<>();

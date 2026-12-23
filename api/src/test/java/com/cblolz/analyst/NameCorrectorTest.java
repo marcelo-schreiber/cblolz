@@ -14,7 +14,7 @@ import com.cblolz.query.QueryResult;
 import com.cblolz.query.ReadOnlyDatabase;
 import com.cblolz.query.SqlExecutor;
 import com.cblolz.query.SqlValidator;
-import com.cblolz.replay.ReplayServiceTest;
+import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.util.unit.DataSize;
 
 /** Misspelled names against the fixture database (LOUD x paiN Gaming). */
 class NameCorrectorTest {
@@ -31,7 +32,7 @@ class NameCorrectorTest {
 
   @BeforeAll
   static void open() throws Exception {
-    QueryProperties limits = ReplayServiceTest.limits(TestDatabase.fixture());
+    QueryProperties limits = limits();
     database = new ReadOnlyDatabase(limits);
     corrector = new NameCorrector(new QueryEngine(database, new SqlValidator(10_000, 64), limits));
   }
@@ -39,6 +40,28 @@ class NameCorrectorTest {
   @AfterAll
   static void close() throws Exception {
     database.close();
+  }
+
+  private static QueryProperties limits() {
+    return new QueryProperties(
+        TestDatabase.fixture(),
+        50,
+        200,
+        20,
+        262_144,
+        Duration.ofSeconds(10),
+        "256MB",
+        1,
+        10_000,
+        64,
+        2,
+        Duration.ofSeconds(1),
+        new QueryProperties.Worker(
+            DataSize.ofMegabytes(320),
+            DataSize.ofMegabytes(64),
+            Duration.ofSeconds(30),
+            Duration.ofSeconds(2),
+            false));
   }
 
   private static String like(String column, String text) {

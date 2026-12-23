@@ -13,11 +13,12 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -36,6 +37,11 @@ public final class QueryWorker {
   private static final long QUERY_STACK_BYTES = 8L << 20;
 
   private static final long PARENT_POLL_MILLIS = 250;
+
+  /** Queries started so far and running now: whether one had the process for itself. */
+  private static final AtomicLong STARTED = new AtomicLong();
+
+  private static final AtomicInteger RUNNING = new AtomicInteger();
 
   /** Prefix of the temp file DuckDB's driver extracts its native library to. */
   static final String DUCKDB_LIBRARY = "libduckdb_java";
@@ -160,7 +166,19 @@ public final class QueryWorker {
       throws IOException {
     // A request is at most max-sql-length characters (4 bytes each in UTF-8) plus its envelope.
     int maxLine = limits.maxSqlLength() * 4 + 4096;
-    ExecutorService pool = Executors.newFixedThreadPool(limits.maxConcurrent(), queryThreads());
+    // Every query thread from the start (~12 MB each under RLIMIT_DATA): created at the second
+    // query,
+    // it could find no room after a first one that took most of the memory, and end the JVM
+    // (RT-020).
+    ThreadPoolExecutor pool =
+        new ThreadPoolExecutor(
+            limits.maxConcurrent(),
+            limits.maxConcurrent(),
+            0,
+            TimeUnit.SECONDS,
+            new LinkedBlockingQueue<>(),
+            queryThreads());
+    pool.prestartAllCoreThreads();
     try {
       String line;
       while ((line = WorkerProtocol.readLine(in, maxLine)) != null) {
@@ -180,24 +198,30 @@ public final class QueryWorker {
   }
 
   private static Response answer(QueryEngine engine, Request request) {
+    long turn = STARTED.incrementAndGet();
+    boolean alone = RUNNING.incrementAndGet() == 1;
+    long before = dataKb();
+    QueryResult result = null;
+    Failure error = null;
     try {
-      QueryResult result =
+      result =
           request.fixed() == null
               ? engine.run(request.sql())
               : engine.runFixed(FixedQuery.valueOf(request.fixed()), request.argument());
-      return new Response(request.id(), result, null, peakRssKb());
     } catch (QueryException e) {
-      return new Response(request.id(), null, Failure.of(e), peakRssKb());
+      error = Failure.of(e);
     } catch (RuntimeException e) {
       log.error("Unexpected error running a query", e);
-      return new Response(
-          request.id(),
-          null,
+      error =
           Failure.of(
               new QueryFailedException(
-                  QueryFailedException.Kind.ERROR, QueryProblem.of(QueryProblem.Code.INTERNAL), e)),
-          peakRssKb());
+                  QueryFailedException.Kind.ERROR, QueryProblem.of(QueryProblem.Code.INTERNAL), e));
     }
+    long after = dataKb();
+    // The memory is the whole process's: with another query beside it, nobody knows whose it was.
+    long growth = alone && STARTED.get() == turn ? after - before : 0;
+    RUNNING.decrementAndGet();
+    return new Response(request.id(), result, error, peakRssKb(), after, growth);
   }
 
   private static ThreadFactory queryThreads() {
@@ -242,6 +266,11 @@ public final class QueryWorker {
   /** The RLIMIT_DATA this process runs under, or -1 if unlimited or unknown (not Linux). */
   static long dataLimitBytes() {
     return procValue(Path.of("/proc/self/limits"), "Max data size");
+  }
+
+  /** VmData: the writable memory mapped now, resident or not (what RLIMIT_DATA counts), or -1. */
+  static long dataKb() {
+    return procValue(Path.of("/proc/self/status"), "VmData:");
   }
 
   /** VmHWM: the most resident memory this process reached (JVM + DuckDB), or -1. */

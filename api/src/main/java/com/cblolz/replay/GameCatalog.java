@@ -22,6 +22,9 @@ public final class GameCatalog {
 
   private static final Logger log = LoggerFactory.getLogger(GameCatalog.class);
 
+  /** A games.id: Leaguepedia's GameId, letters, digits and underscores. */
+  private static final Pattern GAME_ID = Pattern.compile("[A-Za-z0-9_]{1,64}");
+
   private static final Pattern NUMBERED = Pattern.compile("(Week|Day|Round) (\\d+)");
 
   /** One game: its name and whether it has a video to open. */
@@ -34,9 +37,14 @@ public final class GameCatalog {
     this.executor = executor;
   }
 
+  /** Whether {@code id} can be a games.id (checked before it goes anywhere). */
+  static boolean isGameId(String id) {
+    return id != null && GAME_ID.matcher(id).matches();
+  }
+
   /** The game with this id, or null (also when the catalog cannot be loaded now). */
   public Game find(String id) {
-    return FixedQuery.isGameId(id) ? games().get(id) : null;
+    return isGameId(id) ? games().get(id) : null;
   }
 
   private Map<String, Game> games() {
@@ -47,7 +55,7 @@ public final class GameCatalog {
     synchronized (this) {
       if (games == null) {
         try {
-          games = load(executor.runFixed(FixedQuery.GAME_LABELS, "all"));
+          games = load(executor.runFixed(FixedQuery.GAME_LABELS));
           log.info("Game catalog: {} games", games.size());
         } catch (QueryException | IllegalStateException e) {
           // Without the catalog an answer just has no game buttons: it must never fail for it.

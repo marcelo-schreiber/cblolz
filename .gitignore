@@ -9,6 +9,7 @@ raw/
 *.duckdb.wal
 *.duckdb.tmp*
 *.duckdb.building*
+api/data/
 
 # Eval reports are CI artifacts
 api/evals/report*

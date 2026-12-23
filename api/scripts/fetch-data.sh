@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Downloads the data of a GitHub Release, checks the SHA-256 and extracts it into raw/ and data/.
 # This makes it possible to run the transformation (or use the database directly) without
-# Leaguepedia credentials.
+# Leaguepedia credentials. The replays are not in the Release: the transformation writes them.
 #
 #   scripts/fetch-data.sh                 # the Release this commit uses (DATA_TAG in the Dockerfile)
 #   scripts/fetch-data.sh data-cblol-v1

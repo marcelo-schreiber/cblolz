@@ -196,6 +196,11 @@ for path in /actuator /error; do
   page=$(http GET "$path" || true)
   check "$path without a framework page (404 NOT_FOUND)" grep -q 'NOT_FOUND.* HTTP404' <<<"$page"
 done
+# A replay is a file made with the database: it never waits for the worker.
+game=$(in_app sh -c 'ls /app/data/replays | head -n 1')
+replay=$(http GET "/api/games/${game%.json.gz}/replay" || true)
+check "replay of a game (${game%.json.gz})" grep -q '^{"game":{"id":"'"${game%.json.gz}"'".* HTTP200' <<<"$replay"
+refused "write a replay" as_worker sh -c "echo x > /app/data/replays/x.json.gz"
 refused "key in the logs" sh -c "docker logs $NAME 2>&1 | grep -q $CANARY"
 
 echo "Memory (limit $MEMORY)"
