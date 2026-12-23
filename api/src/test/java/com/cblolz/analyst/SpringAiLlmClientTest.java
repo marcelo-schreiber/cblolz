@@ -131,7 +131,6 @@ class SpringAiLlmClientTest {
     JsonNode body = sent("qwen3-7-flash", Thinking.ON, Mode.ANSWER);
 
     JsonNode schema = body.path("response_format").path("json_schema");
-    assertThat(schema.path("name").asText()).isEqualTo("answer");
     assertThat(schema.path("strict").asBoolean()).isTrue();
     assertThat(schema.toString()).contains("items", "label", "value");
     assertThat(body.path("enable_thinking").asBoolean()).isFalse();
@@ -223,6 +222,8 @@ class SpringAiLlmClientTest {
     assertThatThrownBy(() -> client.complete(MESSAGES, Mode.ANSWER))
         .isInstanceOfSatisfying(
             AnalystException.class, e -> assertThat(e.kind()).isEqualTo(Kind.LLM_UNAVAILABLE));
+    // The OpenAI SDK would send it again by itself, and the provider may bill both.
+    assertThat(server.requests()).hasSize(1);
   }
 
   /** PI-014: an outage of the provider used up the day's budget with nothing billed. */

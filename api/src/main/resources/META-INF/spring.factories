@@ -1,1 +1,1 @@
-org.springframework.boot.env.EnvironmentPostProcessor=com.cblolz.SecretFiles
+org.springframework.boot.EnvironmentPostProcessor=com.cblolz.SecretFiles

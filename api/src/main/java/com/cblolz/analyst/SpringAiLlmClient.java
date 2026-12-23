@@ -4,15 +4,17 @@ import com.cblolz.analyst.AnalystException.Kind;
 import com.cblolz.analyst.LlmProperties.ModelProfile;
 import com.cblolz.analyst.LlmProperties.StructuredOutput;
 import com.cblolz.analyst.LlmProperties.Thinking;
-import java.io.IOException;
-import java.io.InputStream;
+import com.openai.client.OpenAIClient;
+import com.openai.client.OpenAIClientImpl;
+import com.openai.core.ClientOptions;
+import com.openai.core.Timeout;
+import com.openai.errors.OpenAIServiceException;
+import com.openai.models.completions.CompletionUsage;
 import java.math.BigDecimal;
 import java.math.MathContext;
 import java.net.ConnectException;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpConnectTimeoutException;
-import java.nio.charset.StandardCharsets;
+import java.net.SocketTimeoutException;
+import java.net.UnknownHostException;
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -25,25 +27,22 @@ import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.openai.OpenAiChatModel;
+import org.springframework.ai.openai.OpenAiChatModel.ResponseFormat;
 import org.springframework.ai.openai.OpenAiChatOptions;
-import org.springframework.ai.openai.api.OpenAiApi;
-import org.springframework.ai.openai.api.ResponseFormat;
-import org.springframework.ai.retry.NonTransientAiException;
-import org.springframework.ai.retry.TransientAiException;
-import org.springframework.http.HttpMethod;
-import org.springframework.http.client.ClientHttpResponse;
-import org.springframework.http.client.JdkClientHttpRequestFactory;
-import org.springframework.lang.NonNull;
-import org.springframework.retry.support.RetryTemplate;
-import org.springframework.web.client.ResponseErrorHandler;
-import org.springframework.web.client.RestClient;
+import org.springframework.ai.openai.http.okhttp.SpringAiOpenAiHttpClient;
+import org.springframework.core.retry.RetryListener;
+import org.springframework.core.retry.RetryPolicy;
+import org.springframework.core.retry.RetryState;
+import org.springframework.core.retry.RetryTemplate;
+import org.springframework.core.retry.Retryable;
 
 /**
  * {@link LlmClient} over Spring AI's OpenAI client, pointed at any OpenAI-compatible provider. Per
  * model profile: JSON Schema or JSON mode for the SQL; enable_thinking always sent (Gemma turns
  * reasoning off on its own with a response_format when it is missing), plus thinking_budget or
- * reasoning_effort when reasoning is on. Retries only HTTP 429 and 5xx, a few times and briefly
- * (Spring AI's default is 10 attempts with waits of minutes); 401 and 402 stop at once.
+ * reasoning_effort when reasoning is on. Retries only HTTP 429 and 5xx, a few times and briefly;
+ * 401 and 402 stop at once. The OpenAI SDK's own retries are off: they repeat time-outs too, and
+ * each repeated call may be billed without {@link DailyBudget} knowing.
  */
 public final class SpringAiLlmClient implements LlmClient {
 
@@ -102,11 +101,15 @@ public final class SpringAiLlmClient implements LlmClient {
 
   private static final BigDecimal MILLION = BigDecimal.valueOf(1_000_000);
 
+  private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(5);
+
   private final LlmProperties properties;
+  private final RetryTemplate retry;
   private volatile OpenAiChatModel chatModel;
 
   public SpringAiLlmClient(LlmProperties properties) {
     this.properties = properties;
+    this.retry = retryTemplate(properties);
   }
 
   @Override
@@ -118,15 +121,10 @@ public final class SpringAiLlmClient implements LlmClient {
     long start = System.nanoTime();
     ChatResponse response;
     try {
-      response = chatModel().call(new Prompt(springMessages(messages), options(mode)));
-    } catch (HttpFailure e) {
-      throw e.toAnalystException();
-    } catch (RetryableHttpFailure e) {
-      throw new AnalystException(
-          Kind.LLM_UNAVAILABLE,
-          Kind.LLM_UNAVAILABLE.userMessage(),
-          "LLM failed after retries: " + e.getMessage(),
-          e);
+      Prompt prompt = new Prompt(springMessages(messages), options(mode));
+      response = retry.invoke(() -> chatModel().call(prompt));
+    } catch (OpenAIServiceException e) {
+      throw httpFailure(e);
     } catch (RuntimeException e) {
       // Time-outs, broken connections, unreadable responses: the provider may have run (and billed)
       // the call without the reply arriving, so it counts at its worst case. Not if there never was
@@ -142,10 +140,37 @@ public final class SpringAiLlmClient implements LlmClient {
     return reply(response, millis, worstCaseCostUsd(messages, mode));
   }
 
+  /** An HTTP error from the provider (its message is the provider's: never the request or key). */
+  private static AnalystException httpFailure(OpenAIServiceException e) {
+    Kind kind =
+        switch (e.statusCode()) {
+          case 401, 403 -> Kind.LLM_MISCONFIGURED;
+          case 402 -> Kind.LLM_OUT_OF_CREDIT;
+          default -> Kind.LLM_UNAVAILABLE;
+        };
+    return new AnalystException(kind, kind.userMessage(), describe(e), e);
+  }
+
+  private static String describe(OpenAIServiceException e) {
+    String message = String.valueOf(e.getMessage()).replaceAll("\\s+", " ").strip();
+    return "HTTP %d from the LLM: %s"
+        .formatted(e.statusCode(), message.substring(0, Math.min(message.length(), 300)));
+  }
+
+  /** HTTP 429 and 5xx: worth another attempt. */
+  private static boolean retryable(Throwable e) {
+    return e instanceof OpenAIServiceException http
+        && (http.statusCode() == 429 || http.statusCode() >= 500);
+  }
+
   /** Refused, unknown host or no answer to the connection itself: no request was sent. */
   private static boolean neverConnected(Throwable e) {
     for (Throwable cause = e; cause != null; cause = cause.getCause()) {
-      if (cause instanceof ConnectException || cause instanceof HttpConnectTimeoutException) {
+      if (cause instanceof ConnectException
+          || cause instanceof UnknownHostException
+          // The JDK's words; a time-out while reading is the same class ("Read timed out").
+          || (cause instanceof SocketTimeoutException
+              && "Connect timed out".equalsIgnoreCase(cause.getMessage()))) {
         return true;
       }
     }
@@ -186,12 +211,8 @@ public final class SpringAiLlmClient implements LlmClient {
         profile.structuredOutput() == StructuredOutput.JSON_SCHEMA
             ? ResponseFormat.builder()
                 .type(ResponseFormat.Type.JSON_SCHEMA)
-                .jsonSchema(
-                    ResponseFormat.JsonSchema.builder()
-                        .name(mode == Mode.SQL ? "sql_plan" : "answer")
-                        .schema(mode == Mode.SQL ? SQL_SCHEMA : ANSWER_SCHEMA)
-                        .strict(true)
-                        .build())
+                .jsonSchema(mode == Mode.SQL ? SQL_SCHEMA : ANSWER_SCHEMA)
+                .strict(true)
                 .build()
             : ResponseFormat.builder().type(ResponseFormat.Type.JSON_OBJECT).build());
     return options.build();
@@ -210,13 +231,19 @@ public final class SpringAiLlmClient implements LlmClient {
     int completion = orZero(usage.getCompletionTokens());
     int cached = 0;
     int reasoning = 0;
-    if (usage.getNativeUsage() instanceof OpenAiApi.Usage details) {
-      if (details.promptTokensDetails() != null) {
-        cached = orZero(details.promptTokensDetails().cachedTokens());
-      }
-      if (details.completionTokenDetails() != null) {
-        reasoning = orZero(details.completionTokenDetails().reasoningTokens());
-      }
+    if (usage.getNativeUsage() instanceof CompletionUsage details) {
+      cached =
+          details
+              .promptTokensDetails()
+              .flatMap(CompletionUsage.PromptTokensDetails::cachedTokens)
+              .map(Math::toIntExact)
+              .orElse(0);
+      reasoning =
+          details
+              .completionTokensDetails()
+              .flatMap(CompletionUsage.CompletionTokensDetails::reasoningTokens)
+              .map(Math::toIntExact)
+              .orElse(0);
     }
     return new LlmReply(
         content,
@@ -274,104 +301,43 @@ public final class SpringAiLlmClient implements LlmClient {
   }
 
   private OpenAiChatModel build() {
-    JdkClientHttpRequestFactory requests =
-        new JdkClientHttpRequestFactory(
-            HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build());
-    requests.setReadTimeout(properties.callTimeout());
-    OpenAiApi api =
-        OpenAiApi.builder()
-            .baseUrl(properties.baseUrl())
-            .apiKey(properties.apiKey())
-            .restClientBuilder(RestClient.builder().requestFactory(requests))
-            .responseErrorHandler(new ErrorHandler())
-            .build();
-    RetryTemplate retry =
-        RetryTemplate.builder()
-            .maxAttempts(1 + properties.rateLimitRetries())
-            .retryOn(RetryableHttpFailure.class)
-            .exponentialBackoff(
-                properties.retryBackoff(), 2, properties.retryBackoff().multipliedBy(4))
-            .withListener(
-                new org.springframework.retry.RetryListener() {
-                  @Override
-                  public <T, E extends Throwable> void onError(
-                      org.springframework.retry.RetryContext context,
-                      org.springframework.retry.RetryCallback<T, E> callback,
-                      Throwable throwable) {
-                    log.warn(
-                        "LLM call attempt {} failed: {}",
-                        context.getRetryCount(),
-                        throwable.getMessage());
-                  }
-                })
-            .build();
+    Timeout timeout =
+        Timeout.builder().connect(CONNECT_TIMEOUT).request(properties.callTimeout()).build();
+    OpenAIClient client =
+        new OpenAIClientImpl(
+            ClientOptions.builder()
+                .httpClient(SpringAiOpenAiHttpClient.builder().timeout(timeout).build())
+                .baseUrl(properties.baseUrl() + "/v1")
+                .apiKey(properties.apiKey())
+                .timeout(timeout)
+                .maxRetries(0)
+                .build());
     return OpenAiChatModel.builder()
-        .openAiApi(api)
-        .defaultOptions(OpenAiChatOptions.builder().model(properties.model()).build())
-        .retryTemplate(retry)
+        .openAiClient(client)
+        .openAiClientAsync(client.async())
+        .options(OpenAiChatOptions.builder().model(properties.model()).build())
         .build();
   }
 
-  /** HTTP 429 and 5xx: worth another attempt. */
-  static final class RetryableHttpFailure extends TransientAiException {
-
-    private static final long serialVersionUID = 1L;
-
-    RetryableHttpFailure(String message) {
-      super(message);
-    }
-  }
-
-  /** Any other HTTP error: no new attempt. */
-  static final class HttpFailure extends NonTransientAiException {
-
-    private static final long serialVersionUID = 1L;
-
-    private final int status;
-
-    HttpFailure(int status, String message) {
-      super(message);
-      this.status = status;
-    }
-
-    AnalystException toAnalystException() {
-      Kind kind =
-          switch (status) {
-            case 401, 403 -> Kind.LLM_MISCONFIGURED;
-            case 402 -> Kind.LLM_OUT_OF_CREDIT;
-            default -> Kind.LLM_UNAVAILABLE;
-          };
-      return new AnalystException(kind, kind.userMessage(), getMessage(), this);
-    }
-  }
-
-  private static final class ErrorHandler implements ResponseErrorHandler {
-
-    @Override
-    public boolean hasError(@NonNull ClientHttpResponse response) throws IOException {
-      return response.getStatusCode().isError();
-    }
-
-    @Override
-    public void handleError(
-        @NonNull URI url, @NonNull HttpMethod method, @NonNull ClientHttpResponse response)
-        throws IOException {
-      int status = response.getStatusCode().value();
-      String message = "HTTP %d from the LLM: %s".formatted(status, excerpt(response));
-      if (status == 429 || status >= 500) {
-        throw new RetryableHttpFailure(message);
-      }
-      throw new HttpFailure(status, message);
-    }
-
-    /** The start of the error body (the provider's message; never the request, so no key). */
-    private static String excerpt(ClientHttpResponse response) {
-      try (InputStream body = response.getBody()) {
-        String text = new String(body.readNBytes(300), StandardCharsets.UTF_8);
-        return text.replaceAll("\\s+", " ").strip();
-      } catch (IOException e) {
-        return "(no body)";
-      }
-    }
+  private static RetryTemplate retryTemplate(LlmProperties properties) {
+    RetryTemplate template =
+        new RetryTemplate(
+            RetryPolicy.builder()
+                .maxRetries(properties.rateLimitRetries())
+                .delay(properties.retryBackoff())
+                .multiplier(2)
+                .maxDelay(properties.retryBackoff().multipliedBy(4))
+                .predicate(SpringAiLlmClient::retryable)
+                .build());
+    template.setRetryListener(
+        new RetryListener() {
+          @Override
+          public void beforeRetry(RetryPolicy policy, Retryable<?> call, RetryState state) {
+            if (state.getLastException() instanceof OpenAIServiceException e) {
+              log.warn("LLM call failed, trying again: {}", describe(e));
+            }
+          }
+        });
+    return template;
   }
 }

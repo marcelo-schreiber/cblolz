@@ -7,7 +7,7 @@
   <parent>
     <groupId>org.springframework.boot</groupId>
     <artifactId>spring-boot-starter-parent</artifactId>
-    <version>3.5.16</version>
+    <version>4.2.1</version>
     <relativePath/>
   </parent>
 
@@ -20,13 +20,8 @@
   <properties>
     <java.version>25</java.version>
     <duckdb.version>2.0.1.0</duckdb.version>
-    <spring-ai.version>1.1.8</spring-ai.version>
+    <spring-ai.version>2.1.1</spring-ai.version>
     <bucket4j.version>8.23.0</bucket4j.version>
-    <!-- Newer than Spring Boot 3.5.16 manages, for Trivy's fixable HIGH/CRITICAL findings (Tomcat
-         CVE-2026-55276 and 4 more, Jackson CVE-2026-89407 and 4 more). Remove each line once Boot's
-         own version is at least this one. -->
-    <tomcat.version>10.1.63</tomcat.version>
-    <jackson-bom.version>2.21.9</jackson-bom.version>
 
     <!-- Quality gates -->
     <coverage.minLines>0.70</coverage.minLines>
@@ -63,6 +58,13 @@
       <artifactId>spring-boot-starter-actuator</artifactId>
     </dependency>
 
+    <!-- Jackson 2 for the app and its HTTP API (spring.http.converters.preferred-json-mapper): Boot 4
+         defaults to Jackson 3, and OpenAI's SDK needs 2 anyway. Boot will drop this module one day. -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-jackson2</artifactId>
+    </dependency>
+
     <!-- The OpenAI-compatible chat client only (no starter): the app builds it, so it starts without a key -->
     <dependency>
       <groupId>org.springframework.ai</groupId>
@@ -91,6 +93,11 @@
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-webmvc-test</artifactId>
       <scope>test</scope>
     </dependency>
   </dependencies>

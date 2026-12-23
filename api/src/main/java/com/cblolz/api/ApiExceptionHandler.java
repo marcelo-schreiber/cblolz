@@ -47,7 +47,7 @@ class ApiExceptionHandler {
       case INVALID_QUESTION -> error(HttpStatus.BAD_REQUEST, "INVALID_QUESTION", e, null);
       case BUDGET_EXCEEDED ->
           error(HttpStatus.TOO_MANY_REQUESTS, "DAILY_LIMIT", e, untilMidnight());
-      case NO_VALID_SQL -> error(HttpStatus.UNPROCESSABLE_ENTITY, "NO_VALID_SQL", e, null);
+      case NO_VALID_SQL -> error(HttpStatus.UNPROCESSABLE_CONTENT, "NO_VALID_SQL", e, null);
       case TIMEOUT -> error(HttpStatus.GATEWAY_TIMEOUT, "TIMEOUT", e, null);
       case BUSY -> error(HttpStatus.SERVICE_UNAVAILABLE, "BUSY", e, Duration.ofSeconds(5));
       case LLM_UNAVAILABLE ->
@@ -154,7 +154,7 @@ class ApiExceptionHandler {
 
   static ResponseEntity<ApiError> tooLarge() {
     return respond(
-        HttpStatus.PAYLOAD_TOO_LARGE, "PAYLOAD_TOO_LARGE", "O pedido é grande demais.", null);
+        HttpStatus.CONTENT_TOO_LARGE, "PAYLOAD_TOO_LARGE", "O pedido é grande demais.", null);
   }
 
   private static ResponseEntity<ApiError> error(
