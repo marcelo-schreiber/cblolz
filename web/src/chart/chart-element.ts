@@ -795,7 +795,7 @@ export class CzChart extends LitElement {
             values: (_u, splits) => splits.map((i) => labels[i] ?? ""),
             space: 20,
             gap: 6,
-            size: 40,
+            size: labels.some((label) => label.includes("\n")) ? 56 : 40,
           } as uPlot.Axis,
           { ...AXIS, ...this.wholeY(c), values: (_u, s) => s.map((v) => compact(v)) },
         ],

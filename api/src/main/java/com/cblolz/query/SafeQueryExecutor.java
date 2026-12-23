@@ -45,10 +45,13 @@ public final class SafeQueryExecutor implements SqlExecutor, AutoCloseable {
 
   /** One of the app's own queries, in the same worker and slots as generated SQL. */
   @Override
-  public QueryResult runFixed(FixedQuery query) {
+  public QueryResult runFixed(FixedQuery query, String argument) {
+    if (!query.accepts(argument)) {
+      throw new IllegalArgumentException("Bad argument for " + query);
+    }
     acquire();
     try {
-      return worker.fixed(query);
+      return worker.fixed(query, argument);
     } finally {
       slots.release();
     }

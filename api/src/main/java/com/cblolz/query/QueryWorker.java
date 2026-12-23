@@ -207,7 +207,7 @@ public final class QueryWorker {
       result =
           request.fixed() == null
               ? engine.run(request.sql())
-              : engine.runFixed(FixedQuery.valueOf(request.fixed()));
+              : engine.runFixed(FixedQuery.valueOf(request.fixed()), request.argument());
     } catch (QueryException e) {
       error = Failure.of(e);
     } catch (RuntimeException e) {

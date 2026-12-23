@@ -52,6 +52,7 @@ public final class Analyst implements AutoCloseable {
   private final LongSupplier nanoTime;
   private final Sleeper sleeper;
   private final GuardedLlm llm;
+  private final NameCorrector names;
   private volatile SqlPrompt prompt;
 
   /** What the answer writer sees of the rows (game codes become their names). */
@@ -103,6 +104,7 @@ public final class Analyst implements AutoCloseable {
     this.forWriter = forWriter;
     this.llm = new GuardedLlm(llm, properties, budget);
     this.executor = executor;
+    this.names = new NameCorrector(executor);
     this.properties = properties;
     this.json = json;
     this.nanoTime = nanoTime;
@@ -225,6 +227,7 @@ public final class Analyst implements AutoCloseable {
         log.info("Refused: {}", ReplyText.abbreviate(plan.cannotAnswer()));
         return new Answer(SqlPlan.REFUSAL, null, List.of(), null, run.usage());
       }
+      plan = plan.withNames(names.correct(question, plan.sql()));
       try {
         QueryResult result = runSql(plan.sql(), run);
         if (!writeAnswer) {

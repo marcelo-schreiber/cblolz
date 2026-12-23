@@ -679,3 +679,22 @@
     answer all three parts: 4 games picked (all lost), best KDA 7.0 by Cavalo in CBLOL 2024 Split 2
     (0/1/7), and g.id so the site offers the replay. Trap: presence (picks plus bans) is 6 games;
     "apareceu" here is played. Dev from the start: the user asked to tune on it.
+
+- id: misspelled-player-kda-by-year
+  subset: test
+  category: trap
+  question: Qual foi o KDA do tinows em cada ano, de 2022 a 2026?
+  reference_sql: |
+    SELECT g.year,
+      round((sum(s.kills) + sum(s.assists)) / greatest(sum(s.deaths), 1), 2) AS kda
+    FROM player_game_stats s
+    JOIN players p ON p.id = s.player_id
+    JOIN games g ON g.id = s.game_id
+    WHERE p.nickname = 'tinowns' AND g.year BETWEEN 2022 AND 2026
+    GROUP BY g.year
+  order_matters: false
+  verified: false
+  notes: >
+    From the site's feedback (2026-12-22): the player is tinowns, the question said "tinows", and the
+    answer was that there is no data. NameCorrector fixes the name in the SQL and the answer says
+    which name it used. 5 rows: 7.67, 5.91, 6.49, 3.65, 2.63.

@@ -38,6 +38,17 @@ record SqlPlan(String sql, List<String> assumptions, String cannotAnswer) {
     assumptions = List.copyOf(assumptions);
   }
 
+  /**
+   * This plan with misspelled names fixed and, first in the assumptions, how they were read:
+   * whoever asked must see it when the guess is wrong.
+   */
+  SqlPlan withNames(NameCorrector.Corrected corrected) {
+    List<String> notes = new ArrayList<>(corrected.notes());
+    notes.addAll(assumptions);
+    return new SqlPlan(
+        corrected.sql(), notes.subList(0, Math.min(notes.size(), MAX_ASSUMPTIONS)), cannotAnswer);
+  }
+
   static boolean isTechnical(String assumption) {
     return TECHNICAL.matcher(assumption).find();
   }

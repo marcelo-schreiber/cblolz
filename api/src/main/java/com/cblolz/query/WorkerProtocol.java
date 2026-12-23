@@ -124,17 +124,17 @@ final class WorkerProtocol {
       String classData) {}
 
   /**
-   * Generated SQL ({@code sql}), or one of the app's own queries by name ({@code fixed}): the
-   * worker looks the SQL up.
+   * Generated SQL ({@code sql}), or one of the app's own queries by name ({@code fixed}) with its
+   * argument, if it takes one: the worker looks the SQL up, so no text of the app becomes SQL.
    */
-  record Request(long id, String sql, String fixed) {
+  record Request(long id, String sql, String fixed, String argument) {
 
     Request(long id, String sql) {
-      this(id, sql, null);
+      this(id, sql, null, null);
     }
 
-    static Request fixed(long id, FixedQuery query) {
-      return new Request(id, null, query.name());
+    static Request fixed(long id, FixedQuery query, String argument) {
+      return new Request(id, null, query.name(), argument);
     }
   }
 

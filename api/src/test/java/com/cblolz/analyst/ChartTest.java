@@ -55,6 +55,16 @@ class ChartTest {
         .isNotNull();
   }
 
+  /** "KDA by year and split" (2026-12-23): the browser joins the two columns in each bar's name. */
+  @Test
+  void aBarChartNeedsNoSeries() throws Exception {
+    assertThat(
+            parse(
+                "{\"type\":\"bar\",\"x\":\"rota\",\"y\":[\"abates\"],\"series\":\"jogador\"}",
+                result(5)))
+        .isEqualTo(new Chart("bar", "rota", List.of("abates"), null));
+  }
+
   @Test
   void dropsAnythingThatDoesNotFitTheRows() throws Exception {
     String[] bad = {
@@ -67,7 +77,7 @@ class ChartTest {
       "{\"type\":\"bar\",\"x\":\"jogador\",\"y\":[]}",
       "{\"type\":\"bar\",\"x\":\"jogador\",\"y\":[\"abates\",\"abates\"]}",
       "{\"type\":\"bar\",\"x\":\"jogador\",\"y\":[\"abates\",\"ouro\",\"minuto\",\"abates\"]}",
-      "{\"type\":\"bar\",\"x\":\"jogador\",\"y\":[\"abates\"],\"series\":\"rota\"}",
+      "{\"type\":\"bar\",\"x\":\"jogador\",\"y\":[\"abates\"],\"series\":\"nada\"}",
       "{\"type\":\"line\",\"x\":\"jogador\",\"y\":[\"abates\"]}",
       "{\"type\":\"scatter\",\"x\":\"jogador\",\"y\":[\"abates\"]}",
       "{\"type\":\"pie\",\"x\":\"jogador\",\"y\":[\"abates\",\"ouro\"]}",

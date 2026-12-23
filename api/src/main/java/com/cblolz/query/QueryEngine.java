@@ -78,13 +78,17 @@ public final class QueryEngine implements SqlExecutor {
   }
 
   /**
-   * Runs one of the {@link FixedQuery} statements: no validation (the SQL is the app's own), the
-   * statement timeout, and the query's own row and size limits.
+   * Runs one of the {@link FixedQuery} statements with {@code argument} bound, if it takes one: no
+   * validation (the SQL is the app's own), the statement timeout, and the query's own row and size
+   * limits.
    */
   @Override
-  public QueryResult runFixed(FixedQuery query) {
+  public QueryResult runFixed(FixedQuery query, String argument) {
     try (Connection connection = connect();
         PreparedStatement statement = connection.prepareStatement(query.sql())) {
+      if (argument != null) {
+        statement.setString(1, argument);
+      }
       statement.setQueryTimeout(timeoutSeconds());
       ResultSetMetaData meta = statement.getMetaData();
       List<Column> columns = new ArrayList<>();

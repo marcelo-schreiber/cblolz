@@ -100,9 +100,9 @@ final class WorkerProcess implements AutoCloseable {
   }
 
   /** Runs one of the app's own queries in the worker. */
-  QueryResult fixed(FixedQuery query) {
+  QueryResult fixed(FixedQuery query, String argument) {
     long id = ids.incrementAndGet();
-    return call(Request.fixed(id, query), query.name());
+    return call(Request.fixed(id, query, argument), query.name());
   }
 
   private QueryResult call(Request request, String sql) {

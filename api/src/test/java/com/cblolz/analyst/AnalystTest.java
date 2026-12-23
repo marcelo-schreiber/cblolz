@@ -112,6 +112,27 @@ class AnalystTest {
     return new DailyBudget(new BigDecimal(limit), Clock.systemUTC());
   }
 
+  /** The user wrote "tinows" and read that there was no data (2026-12-22). */
+  @Test
+  void aMisspelledNameIsFixedBeforeTheSqlRunsAndTheAnswerSaysSo() {
+    llm.thenSql(
+            "SELECT p.nickname, count(*) AS games FROM player_game_stats s JOIN players p"
+                + " ON p.id = s.player_id WHERE regexp_replace(strip_accents(lower(p.nickname)),"
+                + " '[^a-z0-9]', '', 'g') LIKE '%tinows%' GROUP BY p.nickname")
+        .then("O tinowns fez 1 jogo.");
+
+    Answer answer = analyst().ask("Quantos jogos o tinows fez?");
+
+    assertThat(answer.data().rows()).containsExactly(List.of("tinowns", 1L));
+    assertThat(answer.sql()).contains("LIKE '%tinowns%'").doesNotContain("tinows%");
+    assertThat(answer.assumptions())
+        .containsExactly(
+            "Entendi \"tinows\" como o jogador tinowns.", "Considerei todos os jogos.");
+    assertThat(llm.modes()).containsExactly(Mode.SQL, Mode.ANSWER);
+    assertThat(llm.calls().get(1).lastUserText())
+        .contains("Entendi \"tinows\" como o jogador tinowns.");
+  }
+
   @Test
   void answersOnTheFirstTry() {
     llm.thenSql("SELECT count(*) AS games FROM games").then("A LTA South teve 1 jogo.");
