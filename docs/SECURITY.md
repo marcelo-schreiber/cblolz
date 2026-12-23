@@ -22,6 +22,8 @@ production container), never against the live site.
 | Refusal (`cannot_answer`) | always the same fixed sentence, without assumptions; the model's own text only goes to the log |
 | Written answer | JSON with a fixed shape: a text up to 280 characters, or a sentence up to 150 and a list of up to 50 items (a list longer than the result becomes the fixed sentence; label up to 80, value up to 40); outside the shape, a fixed sentence |
 | Numbers in the written answer | each must be in the rows or, in the text only, in the SQL (a year, a top N) or be the row count (returned or shown to the model); an item's numbers must be in the row its label names. Otherwise the fixed sentence takes the text's or the list's place. Not covered: small numbers in words, and numbers the question got into the SQL |
+| Web addresses and handles | refused in cells, column names, answers and assumptions, unless a name in the database has one |
+| Invisible characters (right-to-left overrides, zero-width spaces) | removed from cells, column names and everything the model writes |
 | `max_tokens` | 768 on the SQL call, 2,048 on the answer call |
 | The generated SQL | never leaves the API (it stays in the server log) |
 | Body sent to the provider | fixed list of parameters (configured model, messages, `max_tokens`, `temperature`, `seed`, `response_format`, `enable_thinking`); never tools or web search, which are billed separately. A test checks the body for each model |
@@ -65,7 +67,8 @@ DuckDB never runs in the API process. It runs in a separate process, the worker,
 - opens the database read-only, without access to external files or extensions, and checks those
   settings right after opening (and fails if any did not take);
 - refuses, before running it, a query DuckDB expects to go through more than 500 million rows in one
-  step (tables crossed without a key);
+  step (tables crossed without a key), or to join the values of more than 100,000 rows into one text
+  or list;
 - is killed and replaced when a query goes past the deadline (5 s + 2 s), or leaves less than 16 MB
   free under the memory limit, so one query's leftovers never fail the next visitor's.
 
@@ -86,7 +89,7 @@ the server log:
 - an 8-character code instead of the IP (HMAC-SHA256 with a random key that changes on every
   restart and is never stored): it lets one follow a client during one run, not recover the IP;
 - every 15 minutes, an `API_STATS` line with the counts (answered, refused by the limit, busy,
-  heavy queries, answers with a number that is not in the rows, LLM calls that cost more than they
+  heavy queries, answers with something that is not from the rows, LLM calls that cost more than they
   reserved, each kind of error) and the day's estimated spending, with no IP or question.
 
 The log stays on Render for as long as the plan keeps it. The question also goes to the LLM
@@ -131,9 +134,13 @@ The Worker logs only the kind of a failure, never the payload.
   but answering even that takes CPU: on Render's free plan (0.1 CPU) a big enough flood still
   slows the site down. Only a proxy in front of the app could absorb it. The same goes for a flood
   of any cheap request from many IPs.
-- Someone with many IPs can keep the worker restarting with queries that use too much memory (each
-  replacement takes ~6 s with 0.1 CPU).
+- Someone with many IPs can keep the worker restarting with queries that use too much memory and
+  that DuckDB expects to be small (each replacement takes ~6 s with 0.1 CPU).
   Other users wait or get `BUSY`, but the API does not stop.
+- A question can make the model add text about something else to its own answer (up to 280
+  characters, a list no longer than the result, and 3 assumptions of 200; no links, no numbers that are not in the rows). Only the person who asked sees it.
+- A question can make the SQL itself write a short false table (constants instead of data, up to 200
+  characters). Only the person who asked sees it: there are no shared links to answers.
 - With native code running in the worker (only through a DuckDB flaw), it could still write to
   `/tmp` and read what the app's user can read (the code and the database, which are public; not
   the key).

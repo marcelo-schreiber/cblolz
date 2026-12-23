@@ -10,7 +10,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.http.converter.HttpMessageConversionException;
+import org.springframework.http.converter.HttpMessageNotWritableException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -87,8 +88,15 @@ class ApiExceptionHandler {
     };
   }
 
-  @ExceptionHandler(HttpMessageNotReadableException.class)
-  ResponseEntity<ApiError> unreadable(HttpMessageNotReadableException e) {
+  /**
+   * A body that is not the JSON asked for. Not only HttpMessageNotReadableException: for a repeated
+   * key, Jackson blames the class instead of the body, and Spring throws the parent type (BB-005).
+   */
+  @ExceptionHandler(HttpMessageConversionException.class)
+  ResponseEntity<ApiError> unreadable(HttpMessageConversionException e) {
+    if (e instanceof HttpMessageNotWritableException) {
+      return unexpected(e); // Our own answer, not the body.
+    }
     return respond(
         HttpStatus.BAD_REQUEST,
         "INVALID_REQUEST",

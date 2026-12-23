@@ -3,6 +3,7 @@ package com.cblolz.analyst;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
+import java.text.Normalizer;
 import java.util.regex.Pattern;
 
 /**
@@ -18,12 +19,22 @@ final class ReplyText {
    */
   private static final Pattern MARKDOWN = Pattern.compile("\\*+|`+|~~|__+|^(#+|[-•]|\\d+\\.)\\s+");
 
+  private static final Pattern MARKS = Pattern.compile("\\p{M}+");
+
   private ReplyText() {}
 
-  /** {@code text} on one line, without markdown marks (the page shows text as is). */
+  /**
+   * {@code text} on one line, without markdown marks (the page shows text as is) or characters
+   * nobody sees (PI-013: a right-to-left override shows a text in another order).
+   */
   static String plain(String text) {
-    String line = text.replaceAll("[\\p{Cc}\\s]+", " ").strip();
+    String line = text.replaceAll("\\p{Cf}", "").replaceAll("[\\p{Cc}\\s]+", " ").strip();
     return MARKDOWN.matcher(line).replaceAll("").replaceAll(" {2,}", " ").strip();
+  }
+
+  /** Without accents and other marks, and every form of a letter as the plain one (ﬁ, ａ, ª). */
+  static String fold(String text) {
+    return MARKS.matcher(Normalizer.normalize(text, Normalizer.Form.NFKD)).replaceAll("");
   }
 
   /** At most {@code maxChars} characters, ending with "…" when cut (never half a surrogate). */

@@ -14,7 +14,8 @@ final class QueryTestSupport {
    */
   static final String SLOW =
       "WITH t AS MATERIALIZED (SELECT unnest(string_split(s, ',')) AS x FROM (SELECT"
-          + " string_agg(a.role, ',') AS s FROM player_frames a, player_frames b))"
+          + " string_agg(a.role, ',') AS s FROM player_frames a, player_frames b"
+          + " WHERE a.minute + b.minute >= 0))"
           + " SELECT count(*) FROM t a, t b WHERE length(a.x || b.x) < 0";
 
   private QueryTestSupport() {}

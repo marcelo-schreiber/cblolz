@@ -227,29 +227,27 @@ public final class Analyst implements AutoCloseable {
         log.info("Refused: {}", ReplyText.abbreviate(plan.cannotAnswer()));
         return new Answer(SqlPlan.REFUSAL, null, List.of(), null, run.usage());
       }
-      plan = plan.withNames(names.correct(question, plan.sql()));
+      NameCorrector.Corrected corrected = names.correct(question, plan.sql());
       try {
-        QueryResult result = runSql(plan.sql(), run);
+        QueryResult result = runSql(corrected.sql(), run);
+        WebAddress.check(result, executor);
+        QueryResult seen = forWriter.apply(result);
+        AnswerPrompt.Shown shown = AnswerPrompt.shown(seen, executor.maxRows(), json);
+        AnswerCheck check = new AnswerCheck(corrected.sql(), seen, shown.count());
+        plan = plan.checked(corrected, check);
         if (!writeAnswer) {
           return new Answer(null, plan.sql(), plan.assumptions(), result, run.usage());
         }
-        QueryResult seen = forWriter.apply(result);
-        AnswerPrompt.Shown shown = AnswerPrompt.shown(seen, executor.maxRows(), json);
         LlmReply written =
             llm.call(AnswerPrompt.messages(question, plan, seen, shown), Mode.ANSWER, run);
         WrittenAnswer text =
-            WrittenAnswer.parse(
-                written.content(),
-                json,
-                executor.maxRows(),
-                result,
-                new NumberCheck(plan.sql(), seen, shown.count()));
+            WrittenAnswer.parse(written.content(), json, executor.maxRows(), result, check);
         // A list longer than the result is not about its rows (PI-002). Cutting it would leave
         // half a list under a sentence that promises all of it: the table speaks instead.
         if (text.items().size() > result.rows().size()) {
           text =
               new WrittenAnswer(
-                  WrittenAnswer.FALLBACK_ANSWER, List.of(), text.chart(), text.numberRefused());
+                  WrittenAnswer.FALLBACK_ANSWER, List.of(), text.chart(), text.textRefused());
         }
         return new Answer(
             text.text(),
@@ -259,7 +257,7 @@ public final class Analyst implements AutoCloseable {
             result,
             run.usage(),
             text.chart(),
-            text.numberRefused());
+            text.textRefused());
       } catch (QueryException e) {
         lastUserMessage = QueryFeedback.forUser(e);
         lastDetail = e.getMessage();

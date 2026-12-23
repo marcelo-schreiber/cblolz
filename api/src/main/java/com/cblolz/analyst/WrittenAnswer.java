@@ -19,9 +19,9 @@ import org.slf4j.LoggerFactory;
  * maxItems} items (one per row the API sends). Each field is one line (whitespace collapsed).
  * Anything else becomes {@link #FALLBACK_ANSWER}.
  *
- * @param numberRefused whether {@link NumberCheck} left the text or the list out
+ * @param textRefused whether {@link AnswerCheck} left the text or the list out
  */
-record WrittenAnswer(String text, List<Answer.Item> items, Chart chart, boolean numberRefused) {
+record WrittenAnswer(String text, List<Answer.Item> items, Chart chart, boolean textRefused) {
 
   private static final Logger log = LoggerFactory.getLogger(WrittenAnswer.class);
 
@@ -46,13 +46,13 @@ record WrittenAnswer(String text, List<Answer.Item> items, Chart chart, boolean 
   }
 
   /**
-   * The reply, with its chart if that fits {@code result}. A text with a number that {@code
-   * numbers} does not accept becomes the fallback sentence, and one such item takes the whole list
-   * with it (half a list would pass for all of it): the table under the answer has the right
-   * numbers. Checked before anything is cut, so no number is read by half.
+   * The reply, with its chart if that fits {@code result}. A text that {@code check} does not
+   * accept becomes the fallback sentence, and one such item takes the whole list with it (half a
+   * list would pass for all of it): the table under the answer has the right numbers. Checked
+   * before anything is cut, so no number is read by half.
    */
   static WrittenAnswer parse(
-      String content, ObjectMapper json, int maxItems, QueryResult result, NumberCheck numbers) {
+      String content, ObjectMapper json, int maxItems, QueryResult result, AnswerCheck check) {
     JsonNode node = ReplyText.jsonObject(content, json);
     String text = node == null ? null : line(node.get("text"));
     List<Answer.Item> items = new ArrayList<>();
@@ -66,11 +66,8 @@ record WrittenAnswer(String text, List<Answer.Item> items, Chart chart, boolean 
           continue;
         }
         String value = Objects.requireNonNullElse(line(item.get("value")), "");
-        if (!numbers.accepts(new Answer.Item(label, value))) {
-          log.info(
-              "Item with a number its row does not have: {}: {}",
-              abbreviate(label),
-              abbreviate(value));
+        if (!check.accepts(new Answer.Item(label, value))) {
+          log.info("Item that is not from its row: {}: {}", abbreviate(label), abbreviate(value));
           return new WrittenAnswer(
               FALLBACK_ANSWER, List.of(), Chart.parse(node.get("chart"), result), true);
         }
@@ -82,8 +79,8 @@ record WrittenAnswer(String text, List<Answer.Item> items, Chart chart, boolean 
       return new WrittenAnswer(FALLBACK_ANSWER, items, chart, false);
     }
     int maxChars = items.isEmpty() ? MAX_TEXT_CHARS : MAX_INTRO_CHARS;
-    if (!numbers.accepts(text, maxChars)) {
-      log.info("Answer with a number that is not in the rows: {}", abbreviate(text));
+    if (!check.accepts(text, maxChars)) {
+      log.info("Answer that is not from the rows: {}", abbreviate(text));
       return new WrittenAnswer(FALLBACK_ANSWER, items, chart, true);
     }
     return new WrittenAnswer(cut(text, maxChars), items, chart, false);

@@ -258,7 +258,7 @@ class AskControllerTest {
 
   /** The count is for the log; the site only gets the answer that replaced the refused one. */
   @Test
-  void countsAnswersWithARefusedNumberWithoutTellingTheClient() throws Exception {
+  void countsAnswersWithARefusedTextWithoutTellingTheClient() throws Exception {
     Answer a = answer(0);
     when(analyst.ask(eq("a"), any(BigDecimal.class)))
         .thenReturn(
@@ -267,9 +267,9 @@ class AskControllerTest {
 
     ask("3.0.0.3", "{\"question\": \"a\"}")
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.numberRefused").doesNotExist());
+        .andExpect(jsonPath("$.textRefused").doesNotExist());
 
-    assertThat(metrics.summary()).contains("NUMBER_REFUSED=1").contains("OK=1");
+    assertThat(metrics.summary()).contains("TEXT_REFUSED=1").contains("OK=1");
   }
 
   private int statusOf(String ip, String question) throws Exception {
@@ -382,6 +382,10 @@ class AskControllerTest {
   @Test
   void badRequestsGetAClearErrorAndNeverReachTheAnalyst() throws Exception {
     ask("5.5.5.5", "{not json")
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.error").value("INVALID_REQUEST"));
+    // BB-005: a 500 with a 10 KB stack trace in the log before.
+    ask("5.5.5.6", "{\"question\": \"a\", \"question\": \"b\"}")
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.error").value("INVALID_REQUEST"));
     mvc.perform(post("/api/ask").contentType(MediaType.TEXT_PLAIN).content("Quantos jogos?"))

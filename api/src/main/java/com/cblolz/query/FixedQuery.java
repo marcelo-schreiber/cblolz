@@ -1,13 +1,13 @@
 package com.cblolz.query;
 
 /**
- * Queries written here, never by the LLM: the labels of every game and the names closest to a
- * misspelled one. The app names one and, if it takes one, gives its argument; the worker runs the
- * SQL below as a prepared statement with the argument bound, so no text of the app becomes SQL.
- * They skip {@link SqlValidator} (they may read the {@code media} schema, which generated SQL may
- * not) but keep everything else: the worker's memory cap, the statement timeout, the deadline after
- * which the app kills the worker, and a row and size limit of their own (far more than {@code
- * query.max-rows}).
+ * Queries written here, never by the LLM: the labels of every game, the names with a dot and those
+ * closest to a misspelled one. The app names one and, if it takes one, gives its argument; the
+ * worker runs the SQL below as a prepared statement with the argument bound, so no text of the app
+ * becomes SQL. They skip {@link SqlValidator} (they may read the {@code media} schema, which
+ * generated SQL may not) but keep everything else: the worker's memory cap, the statement timeout,
+ * the deadline after which the app kills the worker, and a row and size limit of their own (far
+ * more than {@code query.max-rows}).
  */
 public enum FixedQuery {
   /** Every game, to name the ones an answer is about. */
@@ -23,6 +23,18 @@ public enum FixedQuery {
       JOIN teams r ON r.id = g.red_team_id
       LEFT JOIN media.game_vods v ON v.game_id = g.id
       ORDER BY g.id
+      """),
+  /** The names with a dot, some of which look like a web address (INTZ.Genesis). */
+  DOTTED_NAMES(
+      1000,
+      0,
+      """
+      SELECT DISTINCT name FROM (
+        SELECT unnest([team_name, organization]) AS name FROM player_teams
+        UNION ALL SELECT unnest([name, organization, short_name]) FROM teams
+        UNION ALL SELECT unnest([nickname, real_name]) FROM players
+        UNION ALL SELECT name FROM champions
+      ) WHERE contains(name, '.')
       """),
   /**
    * For each text of the argument (separated by %) that is in no name of the database, the most

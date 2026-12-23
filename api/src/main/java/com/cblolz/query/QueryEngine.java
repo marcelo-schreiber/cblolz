@@ -44,6 +44,8 @@ public final class QueryEngine implements SqlExecutor {
           "BOOLEAN|U?TINYINT|U?SMALLINT|U?INTEGER|U?BIGINT|U?HUGEINT|FLOAT|DOUBLE|DECIMAL\\(.*\\)"
               + "|DATE|TIME|TIME WITH TIME ZONE|TIMESTAMP.*|INTERVAL|UUID");
 
+  private static final Pattern INVISIBLE = Pattern.compile("\\p{Cf}");
+
   /** Characters of a DuckDB message in the worker's log (stderr, forwarded by the app). */
   static final int MAX_LOG_DETAIL_CHARS = 2000;
 
@@ -133,7 +135,7 @@ public final class QueryEngine implements SqlExecutor {
       ResultSetMetaData meta = statement.getMetaData();
       List<Column> columns = new ArrayList<>();
       for (int i = 1; i <= meta.getColumnCount(); i++) {
-        columns.add(new Column(meta.getColumnLabel(i), meta.getColumnTypeName(i)));
+        columns.add(new Column(visible(meta.getColumnLabel(i)), meta.getColumnTypeName(i)));
       }
       return columns;
     }
@@ -241,12 +243,21 @@ public final class QueryEngine implements SqlExecutor {
     };
   }
 
-  private String text(String value, Set<Truncation> truncations) {
+  private String text(String raw, Set<Truncation> truncations) {
+    String value = visible(raw);
     if (value.length() <= limits.maxCellChars()) {
       return value;
     }
     truncations.add(Truncation.CELL_TEXT);
     return value.substring(0, limits.maxCellChars()) + "…";
+  }
+
+  /**
+   * Without the characters nobody sees that change how the others are shown (right-to-left
+   * overrides, zero-width spaces): a query can write them in a cell or a header (PI-013).
+   */
+  static String visible(String text) {
+    return INVISIBLE.matcher(text).replaceAll("");
   }
 
   private static long size(Object value) {

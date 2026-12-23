@@ -8,8 +8,10 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
 import java.math.MathContext;
+import java.net.ConnectException;
 import java.net.URI;
 import java.net.http.HttpClient;
+import java.net.http.HttpConnectTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.LinkedHashMap;
@@ -126,17 +128,28 @@ public final class SpringAiLlmClient implements LlmClient {
           "LLM failed after retries: " + e.getMessage(),
           e);
     } catch (RuntimeException e) {
-      // Time-outs, connection errors, unreadable responses: the provider may have run (and billed)
-      // the call without the reply arriving, so it counts at its worst case.
+      // Time-outs, broken connections, unreadable responses: the provider may have run (and billed)
+      // the call without the reply arriving, so it counts at its worst case. Not if there never was
+      // a connection: an outage would use up the day's budget with nothing billed (PI-014).
       throw new AnalystException(
               Kind.LLM_UNAVAILABLE,
               Kind.LLM_UNAVAILABLE.userMessage(),
               "LLM call failed: " + e.getClass().getSimpleName() + ": " + e.getMessage(),
               e)
-          .withCostUsd(worstCaseCostUsd(messages, mode));
+          .withCostUsd(neverConnected(e) ? BigDecimal.ZERO : worstCaseCostUsd(messages, mode));
     }
     long millis = Duration.ofNanos(System.nanoTime() - start).toMillis();
     return reply(response, millis, worstCaseCostUsd(messages, mode));
+  }
+
+  /** Refused, unknown host or no answer to the connection itself: no request was sent. */
+  private static boolean neverConnected(Throwable e) {
+    for (Throwable cause = e; cause != null; cause = cause.getCause()) {
+      if (cause instanceof ConnectException || cause instanceof HttpConnectTimeoutException) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private BigDecimal worstCaseCostUsd(List<Message> messages, Mode mode) {
