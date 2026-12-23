@@ -1,0 +1,1003 @@
+{
+ "type": "champion",
+ "format": "standAloneComplex",
+ "version": "11.1.1",
+ "data": {
+  "Aatrox": {
+   "version": "11.1.1",
+   "id": "Aatrox",
+   "key": "266",
+   "name": "Aatrox",
+   "title": "a Espada Darkin",
+   "blurb": "Antes defensores honrados de Shurima contra o temido Vazio, Aatrox e seus irmãos acabaram se tornando uma ameaça ainda maior para Runeterra, e a única coisa capaz de derrotá-los foi um tipo de feitiçaria mortal e traiçoeira. Mas após séculos de...",
+   "info": {
+    "attack": 8,
+    "defense": 4,
+    "magic": 3,
+    "difficulty": 4
+   },
+   "image": {
+    "full": "Aatrox.png",
+    "sprite": "champion0.png",
+    "group": "champion",
+    "x": 0,
+    "y": 0,
+    "w": 48,
+    "h": 48
+   },
+   "tags": [
+    "Fighter",
+    "Tank"
+   ],
+   "partype": "Poço de Sangue",
+   "stats": {
+    "hp": 580,
+    "hpperlevel": 90,
+    "mp": 0,
+    "mpperlevel": 0,
+    "movespeed": 345,
+    "armor": 38,
+    "armorperlevel": 3.25,
+    "spellblock": 32,
+    "spellblockperlevel": 1.25,
+    "attackrange": 175,
+    "hpregen": 3,
+    "hpregenperlevel": 1,
+    "mpregen": 0,
+    "mpregenperlevel": 0,
+    "crit": 0,
+    "critperlevel": 0,
+    "attackdamage": 60,
+    "attackdamageperlevel": 5,
+    "attackspeedperlevel": 2.5,
+    "attackspeed": 0.651
+   }
+  },
+  "Akali": {
+   "version": "11.1.1",
+   "id": "Akali",
+   "key": "84",
+   "name": "Akali",
+   "title": "a Assassina Renegada",
+   "blurb": "Abandonando a Ordem Kinkou e seu título de Punho das Sombras, Akali agora ataca sozinha, pronta para ser a arma mortal que seu povo precisa. Embora ela mantenha tudo o que aprendeu com seu mestre Shen, ela se comprometeu a defender Ionia de seus...",
+   "info": {
+    "attack": 5,
+    "defense": 3,
+    "magic": 8,
+    "difficulty": 7
+   },
+   "image": {
+    "full": "Akali.png",
+    "sprite": "champion0.png",
+    "group": "champion",
+    "x": 96,
+    "y": 0,
+    "w": 48,
+    "h": 48
+   },
+   "tags": [
+    "Assassin"
+   ],
+   "partype": "Energia",
+   "stats": {
+    "hp": 575,
+    "hpperlevel": 95,
+    "mp": 200,
+    "mpperlevel": 0,
+    "movespeed": 345,
+    "armor": 23,
+    "armorperlevel": 3.5,
+    "spellblock": 37,
+    "spellblockperlevel": 1.25,
+    "attackrange": 125,
+    "hpregen": 8,
+    "hpregenperlevel": 0.5,
+    "mpregen": 50,
+    "mpregenperlevel": 0,
+    "crit": 0,
+    "critperlevel": 0,
+    "attackdamage": 62,
+    "attackdamageperlevel": 3.3,
+    "attackspeedperlevel": 3.2,
+    "attackspeed": 0.625
+   }
+  },
+  "Camille": {
+   "version": "11.1.1",
+   "id": "Camille",
+   "key": "164",
+   "name": "Camille",
+   "title": "a Sombra de Aço",
+   "blurb": "Munida para agir além dos limites da lei, Camille é a chefe de inteligência do Clã Ferros e uma elegante agente de elite, responsável pelo bom funcionamento da máquina de Piltover e de Zaun, seu submundo. Adaptável e precisa, ela vê técnicas medíocres...",
+   "info": {
+    "attack": 8,
+    "defense": 6,
+    "magic": 3,
+    "difficulty": 4
+   },
+   "image": {
+    "full": "Camille.png",
+    "sprite": "champion0.png",
+    "group": "champion",
+    "x": 288,
+    "y": 48,
+    "w": 48,
+    "h": 48
+   },
+   "tags": [
+    "Fighter",
+    "Tank"
+   ],
+   "partype": "Mana",
+   "stats": {
+    "hp": 576,
+    "hpperlevel": 85,
+    "mp": 339,
+    "mpperlevel": 52,
+    "movespeed": 340,
+    "armor": 35,
+    "armorperlevel": 3.8,
+    "spellblock": 32.1,
+    "spellblockperlevel": 1.25,
+    "attackrange": 125,
+    "hpregen": 8.5,
+    "hpregenperlevel": 0.8,
+    "mpregen": 8.15,
+    "mpregenperlevel": 0.75,
+    "crit": 0,
+    "critperlevel": 0,
+    "attackdamage": 68,
+    "attackdamageperlevel": 3.5,
+    "attackspeedperlevel": 2.5,
+    "attackspeed": 0.644
+   }
+  },
+  "Galio": {
+   "version": "11.1.1",
+   "id": "Galio",
+   "key": "3",
+   "name": "Galio",
+   "title": "o Colosso",
+   "blurb": "Do lado de fora da reluzente cidade de Demacia, Galio, o colosso de pedra, vigia com zelo. Construído como bastião contra magos inimigos, ele geralmente permanece imóvel por décadas até que a presença de uma magia poderosa o desperte. Uma vez ativado...",
+   "info": {
+    "attack": 1,
+    "defense": 10,
+    "magic": 6,
+    "difficulty": 5
+   },
+   "image": {
+    "full": "Galio.png",
+    "sprite": "champion1.png",
+    "group": "champion",
+    "x": 48,
+    "y": 0,
+    "w": 48,
+    "h": 48
+   },
+   "tags": [
+    "Tank",
+    "Mage"
+   ],
+   "partype": "Mana",
+   "stats": {
+    "hp": 562,
+    "hpperlevel": 112,
+    "mp": 500,
+    "mpperlevel": 40,
+    "movespeed": 335,
+    "armor": 24,
+    "armorperlevel": 3.5,
+    "spellblock": 32,
+    "spellblockperlevel": 1.25,
+    "attackrange": 150,
+    "hpregen": 8,
+    "hpregenperlevel": 0.8,
+    "mpregen": 9.5,
+    "mpregenperlevel": 0.7,
+    "crit": 0,
+    "critperlevel": 0,
+    "attackdamage": 59,
+    "attackdamageperlevel": 3.5,
+    "attackspeedperlevel": 1.5,
+    "attackspeed": 0.625
+   }
+  },
+  "Gnar": {
+   "version": "11.1.1",
+   "id": "Gnar",
+   "key": "150",
+   "name": "Gnar",
+   "title": "o Yordle Pré-Histórico",
+   "blurb": "Gnar é um yordle primitivo cujas artimanhas brincalhonas podem irromper em uma raiva infantil em um instante, transformando-o em uma besta gigantesca determinada a destruir. Congelada em Gelo Verdadeiro por milênios, essa criatura curiosa se libertou e...",
+   "info": {
+    "attack": 6,
+    "defense": 5,
+    "magic": 5,
+    "difficulty": 8
+   },
+   "image": {
+    "full": "Gnar.png",
+    "sprite": "champion1.png",
+    "group": "champion",
+    "x": 192,
+    "y": 0,
+    "w": 48,
+    "h": 48
+   },
+   "tags": [
+    "Fighter",
+    "Tank"
+   ],
+   "partype": "Fúria",
+   "stats": {
+    "hp": 510,
+    "hpperlevel": 65,
+    "mp": 100,
+    "mpperlevel": 0,
+    "movespeed": 335,
+    "armor": 32,
+    "armorperlevel": 2.5,
+    "spellblock": 30,
+    "spellblockperlevel": 0.5,
+    "attackrange": 175,
+    "hpregen": 4.5,
+    "hpregenperlevel": 1.75,
+    "mpregen": 0,
+    "mpregenperlevel": 0,
+    "crit": 0,
+    "critperlevel": 0,
+    "attackdamage": 59,
+    "attackdamageperlevel": 3,
+    "attackspeedperlevel": 6,
+    "attackspeed": 0.625
+   }
+  },
+  "Irelia": {
+   "version": "11.1.1",
+   "id": "Irelia",
+   "key": "39",
+   "name": "Irelia",
+   "title": "a Dançarina das Lâminas",
+   "blurb": "A ocupação noxiana de Ionia produziu muitos heróis, mas nenhum era mais improvável do que a jovem Irelia de Navori. Treinada nas antigas danças de Ionia, ela adaptou sua arte à guerra, usando movimentos graciosos e cuidadosamente executados para levitar...",
+   "info": {
+    "attack": 7,
+    "defense": 4,
+    "magic": 5,
+    "difficulty": 5
+   },
+   "image": {
+    "full": "Irelia.png",
+    "sprite": "champion1.png",
+    "group": "champion",
+    "x": 0,
+    "y": 48,
+    "w": 48,
+    "h": 48
+   },
+   "tags": [
+    "Fighter",
+    "Assassin"
+   ],
+   "partype": "Mana",
+   "stats": {
+    "hp": 580,
+    "hpperlevel": 95,
+    "mp": 350,
+    "mpperlevel": 50,
+    "movespeed": 335,
+    "armor": 36,
+    "armorperlevel": 3,
+    "spellblock": 32,
+    "spellblockperlevel": 1.25,
+    "attackrange": 200,
+    "hpregen": 8.5,
+    "hpregenperlevel": 0.85,
+    "mpregen": 8,
+    "mpregenperlevel": 0.8,
+    "crit": 0,
+    "critperlevel": 0,
+    "attackdamage": 65,
+    "attackdamageperlevel": 4,
+    "attackspeedperlevel": 2.5,
+    "attackspeed": 0.656
+   }
+  },
+  "Jayce": {
+   "version": "11.1.1",
+   "id": "Jayce",
+   "key": "126",
+   "name": "Jayce",
+   "title": "o Defensor do Amanhã",
+   "blurb": "Jayce é um brilhante inventor que dedicou sua vida a defender Piltover e sua implacável busca pelo progresso. Com seu martelo hextech transformador em mãos, Jayce usa sua força, coragem e considerável inteligência para proteger sua cidade natal. Embora...",
+   "info": {
+    "attack": 8,
+    "defense": 4,
+    "magic": 3,
+    "difficulty": 7
+   },
+   "image": {
+    "full": "Jayce.png",
+    "sprite": "champion1.png",
+    "group": "champion",
+    "x": 240,
+    "y": 48,
+    "w": 48,
+    "h": 48
+   },
+   "tags": [
+    "Fighter",
+    "Marksman"
+   ],
+   "partype": "Mana",
+   "stats": {
+    "hp": 560,
+    "hpperlevel": 90,
+    "mp": 375,
+    "mpperlevel": 45,
+    "movespeed": 335,
+    "armor": 27,
+    "armorperlevel": 3.5,
+    "spellblock": 30,
+    "spellblockperlevel": 0.5,
+    "attackrange": 125,
+    "hpregen": 6,
+    "hpregenperlevel": 0.6,
+    "mpregen": 6,
+    "mpregenperlevel": 0.8,
+    "crit": 0,
+    "critperlevel": 0,
+    "attackdamage": 54,
+    "attackdamageperlevel": 4.25,
+    "attackspeedperlevel": 3,
+    "attackspeed": 0.658
+   }
+  },
+  "Jhin": {
+   "version": "11.1.1",
+   "id": "Jhin",
+   "key": "202",
+   "name": "Jhin",
+   "title": "o Virtuoso",
+   "blurb": "Jhin é um meticuloso psicopata criminoso que acredita que o assassinato é uma arte. Outrora um prisioneiro ioniano, mas libertado por membros obscuros do conselho regimental de Ionia, o assassino serial agora trabalha como assassino de seu conluio...",
+   "info": {
+    "attack": 10,
+    "defense": 2,
+    "magic": 6,
+    "difficulty": 6
+   },
+   "image": {
+    "full": "Jhin.png",
+    "sprite": "champion1.png",
+    "group": "champion",
+    "x": 288,
+    "y": 48,
+    "w": 48,
+    "h": 48
+   },
+   "tags": [
+    "Marksman",
+    "Mage"
+   ],
+   "partype": "Mana",
+   "stats": {
+    "hp": 585,
+    "hpperlevel": 93,
+    "mp": 300,
+    "mpperlevel": 50,
+    "movespeed": 330,
+    "armor": 24,
+    "armorperlevel": 3.5,
+    "spellblock": 30,
+    "spellblockperlevel": 0.5,
+    "attackrange": 550,
+    "hpregen": 3.75,
+    "hpregenperlevel": 0.55,
+    "mpregen": 6,
+    "mpregenperlevel": 0.8,
+    "crit": 0,
+    "critperlevel": 0,
+    "attackdamage": 59,
+    "attackdamageperlevel": 4.7,
+    "attackspeedperlevel": 0,
+    "attackspeed": 0.625
+   }
+  },
+  "Kennen": {
+   "version": "11.1.1",
+   "id": "Kennen",
+   "key": "85",
+   "name": "Kennen",
+   "title": "o Coração da Tempestade",
+   "blurb": "Mais do que um protetor rápido como um raio do equilíbrio ioniano, Kennen é o único yordle membro da Kinkou. Apesar da sua estatura pequena e peluda, ele anseia por ir contra qualquer ameaça com uma tempestade desenfreada de shurikens e entusiasmo sem...",
+   "info": {
+    "attack": 6,
+    "defense": 4,
+    "magic": 7,
+    "difficulty": 4
+   },
+   "image": {
+    "full": "Kennen.png",
+    "sprite": "champion1.png",
+    "group": "champion",
+    "x": 288,
+    "y": 96,
+    "w": 48,
+    "h": 48
+   },
+   "tags": [
+    "Mage",
+    "Marksman"
+   ],
+   "partype": "Energia",
+   "stats": {
+    "hp": 541,
+    "hpperlevel": 84,
+    "mp": 200,
+    "mpperlevel": 0,
+    "movespeed": 335,
+    "armor": 29,
+    "armorperlevel": 3.75,
+    "spellblock": 30,
+    "spellblockperlevel": 0.5,
+    "attackrange": 550,
+    "hpregen": 5.5,
+    "hpregenperlevel": 0.65,
+    "mpregen": 50,
+    "mpregenperlevel": 0,
+    "crit": 0,
+    "critperlevel": 0,
+    "attackdamage": 48,
+    "attackdamageperlevel": 3.75,
+    "attackspeedperlevel": 3.4,
+    "attackspeed": 0.625
+   }
+  },
+  "Leona": {
+   "version": "11.1.1",
+   "id": "Leona",
+   "key": "89",
+   "name": "Leona",
+   "title": "a Alvorada Radiante",
+   "blurb": "Impregnada pelas chamas do sol, Leona é uma guerreira sagrada de Solari que defende o Monte Targon com sua Lâmina Zênite e a Proteção da Aurora. Sua pele brilha com fogo solar enquanto seus olhos queimam com o poder do Aspecto celestial que nela existe...",
+   "info": {
+    "attack": 4,
+    "defense": 8,
+    "magic": 3,
+    "difficulty": 4
+   },
+   "image": {
+    "full": "Leona.png",
+    "sprite": "champion2.png",
+    "group": "champion",
+    "x": 144,
+    "y": 0,
+    "w": 48,
+    "h": 48
+   },
+   "tags": [
+    "Tank",
+    "Support"
+   ],
+   "partype": "Mana",
+   "stats": {
+    "hp": 576,
+    "hpperlevel": 87,
+    "mp": 302,
+    "mpperlevel": 40,
+    "movespeed": 335,
+    "armor": 47,
+    "armorperlevel": 3.6,
+    "spellblock": 32,
+    "spellblockperlevel": 1.25,
+    "attackrange": 125,
+    "hpregen": 8.5,
+    "hpregenperlevel": 0.85,
+    "mpregen": 6,
+    "mpregenperlevel": 0.8,
+    "crit": 0,
+    "critperlevel": 0,
+    "attackdamage": 60,
+    "attackdamageperlevel": 3,
+    "attackspeedperlevel": 2.9,
+    "attackspeed": 0.625
+   }
+  },
+  "Lucian": {
+   "version": "11.1.1",
+   "id": "Lucian",
+   "key": "236",
+   "name": "Lucian",
+   "title": "o Purificador",
+   "blurb": "Lucian, um Sentinela da Luz, é um caçador de espíritos imortais que usa suas pistolas relicárias para persegui-los implacavelmente e, por fim, aniquilá-los. Após o assassinato de sua esposa pelas mãos do espectro Thresh, Lucian embarcou em uma jornada...",
+   "info": {
+    "attack": 8,
+    "defense": 5,
+    "magic": 3,
+    "difficulty": 6
+   },
+   "image": {
+    "full": "Lucian.png",
+    "sprite": "champion2.png",
+    "group": "champion",
+    "x": 288,
+    "y": 0,
+    "w": 48,
+    "h": 48
+   },
+   "tags": [
+    "Marksman"
+   ],
+   "partype": "Mana",
+   "stats": {
+    "hp": 571,
+    "hpperlevel": 86,
+    "mp": 348.88,
+    "mpperlevel": 38,
+    "movespeed": 335,
+    "armor": 28,
+    "armorperlevel": 3,
+    "spellblock": 30,
+    "spellblockperlevel": 0.5,
+    "attackrange": 500,
+    "hpregen": 3.75,
+    "hpregenperlevel": 0.65,
+    "mpregen": 8.18,
+    "mpregenperlevel": 0.7,
+    "crit": 0,
+    "critperlevel": 0,
+    "attackdamage": 64,
+    "attackdamageperlevel": 2.3,
+    "attackspeedperlevel": 3.3,
+    "attackspeed": 0.638
+   }
+  },
+  "MissFortune": {
+   "version": "11.1.1",
+   "id": "MissFortune",
+   "key": "21",
+   "name": "Miss Fortune",
+   "title": "a Caçadora de Recompensas",
+   "blurb": "Uma capitã de Águas de Sentina famosa por sua aparência e impiedade, Sarah Fortune chama atenção entre os criminosos calejados da cidade portuária. Ainda criança, ela viu o Rei dos Ladrões, Gangplank, assassinar sua família, um crime do qual ela se...",
+   "info": {
+    "attack": 8,
+    "defense": 2,
+    "magic": 5,
+    "difficulty": 1
+   },
+   "image": {
+    "full": "MissFortune.png",
+    "sprite": "champion2.png",
+    "group": "champion",
+    "x": 144,
+    "y": 48,
+    "w": 48,
+    "h": 48
+   },
+   "tags": [
+    "Marksman"
+   ],
+   "partype": "Mana",
+   "stats": {
+    "hp": 570,
+    "hpperlevel": 93,
+    "mp": 325.84,
+    "mpperlevel": 35,
+    "movespeed": 325,
+    "armor": 28,
+    "armorperlevel": 3,
+    "spellblock": 30,
+    "spellblockperlevel": 0.5,
+    "attackrange": 550,
+    "hpregen": 3.75,
+    "hpregenperlevel": 0.65,
+    "mpregen": 8.04,
+    "mpregenperlevel": 0.65,
+    "crit": 0,
+    "critperlevel": 0,
+    "attackdamage": 52,
+    "attackdamageperlevel": 2.7,
+    "attackspeedperlevel": 3,
+    "attackspeed": 0.656
+   }
+  },
+  "Nidalee": {
+   "version": "11.1.1",
+   "id": "Nidalee",
+   "key": "76",
+   "name": "Nidalee",
+   "title": "a Caçadora Bestial",
+   "blurb": "Criada na mais profunda das selvas, Nidalee é uma rastreadora especialista que pode se transformar em um puma à sua vontade. Nem animal nem mulher, ela defende com ferocidade seu território de todo e qualquer invasor, com armadilhas cuidadosamente...",
+   "info": {
+    "attack": 5,
+    "defense": 4,
+    "magic": 7,
+    "difficulty": 8
+   },
+   "image": {
+    "full": "Nidalee.png",
+    "sprite": "champion2.png",
+    "group": "champion",
+    "x": 48,
+    "y": 96,
+    "w": 48,
+    "h": 48
+   },
+   "tags": [
+    "Assassin",
+    "Mage"
+   ],
+   "partype": "Mana",
+   "stats": {
+    "hp": 545,
+    "hpperlevel": 85,
+    "mp": 295,
+    "mpperlevel": 45,
+    "movespeed": 335,
+    "armor": 28,
+    "armorperlevel": 3.5,
+    "spellblock": 30,
+    "spellblockperlevel": 0.5,
+    "attackrange": 525,
+    "hpregen": 6,
+    "hpregenperlevel": 0.6,
+    "mpregen": 6,
+    "mpregenperlevel": 0.8,
+    "crit": 0,
+    "critperlevel": 0,
+    "attackdamage": 58,
+    "attackdamageperlevel": 3.5,
+    "attackspeedperlevel": 3.22,
+    "attackspeed": 0.638
+   }
+  },
+  "Olaf": {
+   "version": "11.1.1",
+   "id": "Olaf",
+   "key": "2",
+   "name": "Olaf",
+   "title": "o Berserker",
+   "blurb": "Uma força desenfreada de destruição, Olaf e seus machados não querem nada além de morrer em um combate glorioso. Vindo da brutal península de Freljord, Lokfar, ele recebeu uma profecia que dizia que ele teria uma morte pacífica: o destino de um covarde...",
+   "info": {
+    "attack": 9,
+    "defense": 5,
+    "magic": 3,
+    "difficulty": 3
+   },
+   "image": {
+    "full": "Olaf.png",
+    "sprite": "champion2.png",
+    "group": "champion",
+    "x": 192,
+    "y": 96,
+    "w": 48,
+    "h": 48
+   },
+   "tags": [
+    "Fighter",
+    "Tank"
+   ],
+   "partype": "Mana",
+   "stats": {
+    "hp": 597,
+    "hpperlevel": 93,
+    "mp": 316,
+    "mpperlevel": 42,
+    "movespeed": 350,
+    "armor": 35,
+    "armorperlevel": 3,
+    "spellblock": 32,
+    "spellblockperlevel": 1.25,
+    "attackrange": 125,
+    "hpregen": 8.5,
+    "hpregenperlevel": 0.9,
+    "mpregen": 7.47,
+    "mpregenperlevel": 0.58,
+    "crit": 0,
+    "critperlevel": 0,
+    "attackdamage": 68,
+    "attackdamageperlevel": 3.5,
+    "attackspeedperlevel": 2.7,
+    "attackspeed": 0.694
+   }
+  },
+  "Pantheon": {
+   "version": "11.1.1",
+   "id": "Pantheon",
+   "key": "80",
+   "name": "Pantheon",
+   "title": "a Lança Indestrutível",
+   "blurb": "Antes um relutante portador do Aspecto da Guerra, Atreus conseguiu sobreviver quando o poder celestial dentro dele foi morto, recusando-se a sucumbir a um golpe que arrancou estrelas do céu. Com o tempo, ele aprendeu a usar o poder de sua própria...",
+   "info": {
+    "attack": 9,
+    "defense": 4,
+    "magic": 3,
+    "difficulty": 4
+   },
+   "image": {
+    "full": "Pantheon.png",
+    "sprite": "champion2.png",
+    "group": "champion",
+    "x": 336,
+    "y": 96,
+    "w": 48,
+    "h": 48
+   },
+   "tags": [
+    "Fighter",
+    "Assassin"
+   ],
+   "partype": "Mana",
+   "stats": {
+    "hp": 580,
+    "hpperlevel": 95,
+    "mp": 317.12,
+    "mpperlevel": 31,
+    "movespeed": 345,
+    "armor": 40,
+    "armorperlevel": 3.75,
+    "spellblock": 28,
+    "spellblockperlevel": 1.25,
+    "attackrange": 175,
+    "hpregen": 9,
+    "hpregenperlevel": 0.65,
+    "mpregen": 7.36,
+    "mpregenperlevel": 0.45,
+    "crit": 0,
+    "critperlevel": 0,
+    "attackdamage": 64,
+    "attackdamageperlevel": 3.3,
+    "attackspeedperlevel": 2.95,
+    "attackspeed": 0.644
+   }
+  },
+  "Samira": {
+   "version": "11.1.1",
+   "id": "Samira",
+   "key": "360",
+   "name": "Samira",
+   "title": "a Rosa do Deserto",
+   "blurb": "Samira encara a morte nos olhos com confiança inabalável, procurando diversão e adrenalina aonde quer que vá. Depois que seu lar em Shurima foi destruído quando ainda era criança, ela encontrou sua verdadeira vocação em Noxus, onde conquistou fama como...",
+   "info": {
+    "attack": 8,
+    "defense": 5,
+    "magic": 3,
+    "difficulty": 6
+   },
+   "image": {
+    "full": "Samira.png",
+    "sprite": "champion3.png",
+    "group": "champion",
+    "x": 48,
+    "y": 48,
+    "w": 48,
+    "h": 48
+   },
+   "tags": [
+    "Marksman"
+   ],
+   "partype": "Mana",
+   "stats": {
+    "hp": 530,
+    "hpperlevel": 88,
+    "mp": 348.88,
+    "mpperlevel": 38,
+    "movespeed": 335,
+    "armor": 26,
+    "armorperlevel": 3,
+    "spellblock": 30,
+    "spellblockperlevel": 0.5,
+    "attackrange": 500,
+    "hpregen": 3.25,
+    "hpregenperlevel": 0.55,
+    "mpregen": 8.18,
+    "mpregenperlevel": 0.7,
+    "crit": 0,
+    "critperlevel": 0,
+    "attackdamage": 57,
+    "attackdamageperlevel": 2.3,
+    "attackspeedperlevel": 3.3,
+    "attackspeed": 0.658
+   }
+  },
+  "Sett": {
+   "version": "11.1.1",
+   "id": "Sett",
+   "key": "875",
+   "name": "Sett",
+   "title": "o Chefe",
+   "blurb": "Líder de parte do próspero submundo do crime em Ionia, Sett deve todo o seu sucesso à guerra contra Noxus. Mesmo estreando como um simples desafiante nas arenas de combate em Navori, ele logo conquistou notoriedade com sua força bruta e capacidade de...",
+   "info": {
+    "attack": 8,
+    "defense": 5,
+    "magic": 1,
+    "difficulty": 2
+   },
+   "image": {
+    "full": "Sett.png",
+    "sprite": "champion3.png",
+    "group": "champion",
+    "x": 240,
+    "y": 48,
+    "w": 48,
+    "h": 48
+   },
+   "tags": [
+    "Fighter",
+    "Tank"
+   ],
+   "partype": "Ousadia",
+   "stats": {
+    "hp": 600,
+    "hpperlevel": 93,
+    "mp": 0,
+    "mpperlevel": 0,
+    "movespeed": 340,
+    "armor": 33,
+    "armorperlevel": 4,
+    "spellblock": 32,
+    "spellblockperlevel": 1.25,
+    "attackrange": 125,
+    "hpregen": 7,
+    "hpregenperlevel": 0.5,
+    "mpregen": 0,
+    "mpregenperlevel": 0,
+    "crit": 0,
+    "critperlevel": 0,
+    "attackdamage": 60,
+    "attackdamageperlevel": 4,
+    "attackspeedperlevel": 1.75,
+    "attackspeed": 0.625
+   }
+  },
+  "Syndra": {
+   "version": "11.1.1",
+   "id": "Syndra",
+   "key": "134",
+   "name": "Syndra",
+   "title": "a Soberana Sombria",
+   "blurb": "Syndra é uma temida maga ioniana com um poder incrível ao seu dispor. Quando criança, ela causava pavor nos anciões da aldeia com sua magia imprudente e indomada. Mandada embora para aprender a controlar seus poderes, ela terminou descobrindo que seu...",
+   "info": {
+    "attack": 2,
+    "defense": 3,
+    "magic": 9,
+    "difficulty": 8
+   },
+   "image": {
+    "full": "Syndra.png",
+    "sprite": "champion3.png",
+    "group": "champion",
+    "x": 336,
+    "y": 96,
+    "w": 48,
+    "h": 48
+   },
+   "tags": [
+    "Mage",
+    "Support"
+   ],
+   "partype": "Mana",
+   "stats": {
+    "hp": 523,
+    "hpperlevel": 90,
+    "mp": 480,
+    "mpperlevel": 40,
+    "movespeed": 330,
+    "armor": 25,
+    "armorperlevel": 3.4,
+    "spellblock": 30,
+    "spellblockperlevel": 0.5,
+    "attackrange": 550,
+    "hpregen": 6.5,
+    "hpregenperlevel": 0.6,
+    "mpregen": 8,
+    "mpregenperlevel": 0.8,
+    "crit": 0,
+    "critperlevel": 0,
+    "attackdamage": 54,
+    "attackdamageperlevel": 2.9,
+    "attackspeedperlevel": 2,
+    "attackspeed": 0.625
+   }
+  },
+  "Yone": {
+   "version": "11.1.1",
+   "id": "Yone",
+   "key": "777",
+   "name": "Yone",
+   "title": "o Inesquecido",
+   "blurb": "Em vida, ele foi Yone; meio-irmão de Yasuo e um respeitado aluno da escola de espadachins de seu vilarejo. Mas, ao morrer pelas mãos do irmão, ele se viu perseguido por uma entidade maligna do reino espiritual e foi forçado a exterminá-la com sua...",
+   "info": {
+    "attack": 8,
+    "defense": 4,
+    "magic": 4,
+    "difficulty": 8
+   },
+   "image": {
+    "full": "Yone.png",
+    "sprite": "champion4.png",
+    "group": "champion",
+    "x": 192,
+    "y": 96,
+    "w": 48,
+    "h": 48
+   },
+   "tags": [
+    "Assassin",
+    "Fighter"
+   ],
+   "partype": "Fluxo",
+   "stats": {
+    "hp": 550,
+    "hpperlevel": 85,
+    "mp": 500,
+    "mpperlevel": 0,
+    "movespeed": 345,
+    "armor": 28,
+    "armorperlevel": 3.4,
+    "spellblock": 32,
+    "spellblockperlevel": 1.25,
+    "attackrange": 175,
+    "hpregen": 7.5,
+    "hpregenperlevel": 0.75,
+    "mpregen": 0,
+    "mpregenperlevel": 0,
+    "crit": 0,
+    "critperlevel": 0,
+    "attackdamage": 60,
+    "attackdamageperlevel": 2,
+    "attackspeedperlevel": 3.5,
+    "attackspeed": 0.625
+   }
+  },
+  "Zoe": {
+   "version": "11.1.1",
+   "id": "Zoe",
+   "key": "142",
+   "name": "Zoe",
+   "title": "o Aspecto do Crepúsculo",
+   "blurb": "Como a personificação da travessura, imaginação e mudança, Zoe atua como a mensageira cósmica de Targon, anunciando a chegada de grandes eventos que redefinem mundos. Sua mera presença altera a matemática arcana que governa as realidades, às vezes...",
+   "info": {
+    "attack": 1,
+    "defense": 7,
+    "magic": 8,
+    "difficulty": 5
+   },
+   "image": {
+    "full": "Zoe.png",
+    "sprite": "champion5.png",
+    "group": "champion",
+    "x": 48,
+    "y": 0,
+    "w": 48,
+    "h": 48
+   },
+   "tags": [
+    "Mage",
+    "Support"
+   ],
+   "partype": "Mana",
+   "stats": {
+    "hp": 560,
+    "hpperlevel": 92,
+    "mp": 425,
+    "mpperlevel": 25,
+    "movespeed": 340,
+    "armor": 21,
+    "armorperlevel": 3.5,
+    "spellblock": 30,
+    "spellblockperlevel": 0.5,
+    "attackrange": 550,
+    "hpregen": 6.5,
+    "hpregenperlevel": 0.6,
+    "mpregen": 8,
+    "mpregenperlevel": 0.65,
+    "crit": 0,
+    "critperlevel": 0,
+    "attackdamage": 58,
+    "attackdamageperlevel": 3.3,
+    "attackspeedperlevel": 2.5,
+    "attackspeed": 0.625
+   }
+  }
+ }
+}

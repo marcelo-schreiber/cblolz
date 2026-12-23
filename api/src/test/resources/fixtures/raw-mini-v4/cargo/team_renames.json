@@ -1,0 +1,26 @@
+[
+ {
+  "Date": "2021-05-20 00:00:00",
+  "OriginalName": "Vorax",
+  "NewName": "Vorax Liberty",
+  "Verb": "rename",
+  "IsSamePage": "Yes",
+  "Date__precision": "1"
+ },
+ {
+  "Date": "2021-12-15 00:00:00",
+  "OriginalName": "Vorax Liberty",
+  "NewName": "Liberty",
+  "Verb": "rebrand",
+  "IsSamePage": "No",
+  "Date__precision": "1"
+ },
+ {
+  "Date": "2022-05-23 00:00:00",
+  "OriginalName": "Flamengo Esports",
+  "NewName": "Flamengo Los Grandes",
+  "Verb": "rename",
+  "IsSamePage": "No",
+  "Date__precision": "1"
+ }
+]

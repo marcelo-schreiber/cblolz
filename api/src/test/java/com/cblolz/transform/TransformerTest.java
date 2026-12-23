@@ -24,6 +24,9 @@ class TransformerTest {
 
   static final Path FIXTURE = Path.of("src/test/resources/fixtures/raw-mini");
 
+  /** Flamengo x Vorax, CBLOL 2021 Split 1: Riot's match-v4 JSON. */
+  static final Path FIXTURE_V4 = Path.of("src/test/resources/fixtures/raw-mini-v4");
+
   @TempDir Path dir;
 
   @Test
@@ -64,6 +67,78 @@ class TransformerTest {
                 "LOUD",
                 "paiN Gaming",
                 "LOUD"));
+  }
+
+  @Test
+  void aGameOfMatchV4GivesTheSameTablesWithWhatRiotDidNotSayUnknown() throws Exception {
+    Path db = dir.resolve("cblolz.duckdb");
+
+    Transformer.Report report = transform(FIXTURE_V4, db);
+
+    assertThat(report.warnings()).isZero();
+    // Ability casts and the moment of each level: not in match-v4.
+    assertThat(report.rowCounts())
+        .containsEntry("player_game_stats", 10L)
+        .containsEntry("picks_bans", 20L)
+        // 28 complete minutes and minute 0, all of them kept.
+        .containsEntry("player_frames", 290L)
+        .containsEntry("spell_casts", 0L)
+        .containsEntry("level_ups", 0L);
+    assertThat(
+            query(
+                db,
+                "SELECT b.name, r.name, w.name, g.year, g.split, g.game_version FROM games g"
+                    + " JOIN teams b ON b.id = g.blue_team_id JOIN teams r ON r.id = g.red_team_id"
+                    + " JOIN teams w ON w.id = g.winner_team_id"))
+        .containsExactly(
+            List.of("Flamengo Esports", "Vorax", "Flamengo Esports", "2021", "1", "11.1.352.5559"));
+    assertThat(
+            query(
+                db,
+                "SELECT t.name, s.kills, s.towers, s.dragons, s.dragon_soul, s.barons"
+                    + " FROM team_game_stats s JOIN teams t ON t.id = s.team_id ORDER BY s.side"))
+        .containsExactly(
+            List.of("Flamengo Esports", "18", "10", "4", "Ocean", "1"),
+            List.of("Vorax", "3", "1", "0", "null", "0"));
+    // Unknown, never zero.
+    assertThat(
+            query(
+                db,
+                "SELECT count(objectives_stolen), count(time_dead_seconds), count(ally_healing),"
+                    + " count(ally_shielding), count(solo_kills), count(kill_participation),"
+                    + " count(keystone), count(secondary_rune_tree) FROM player_game_stats"))
+        .containsExactly(List.of("0", "0", "0", "0", "0", "10", "10", "10"));
+    assertThat(
+            query(
+                db,
+                "SELECT count(*) > 0, count(bounty_gold), count(shutdown_gold),"
+                    + " count(*) FILTER (first_blood) FROM game_events WHERE event_type = 'kill'"))
+        .containsExactly(List.of("true", "0", "0", "1"));
+    assertThat(query(db, "SELECT count(damage_to_champions) FROM player_frames"))
+        .containsExactly(List.of("0"));
+  }
+
+  @Test
+  void killParticipationIsOverTheTeamsKills() throws Exception {
+    Path db = dir.resolve("cblolz.duckdb");
+    transform(FIXTURE, db);
+
+    assertThat(
+            query(
+                db,
+                "SELECT count(*) FROM player_game_stats s WHERE abs(s.kill_participation"
+                    + " - (s.kills + s.assists) / (SELECT sum(o.kills) FROM player_game_stats o"
+                    + " WHERE o.team_id = s.team_id)) > 0.0001"))
+        .containsExactly(List.of("0"));
+  }
+
+  @Test
+  void aTeamIsFoundByItsOldNameAndByItsClub() {
+    assertThat(Transformer.allNames("LOUD", "LOUD")).isEqualTo("LOUD");
+    assertThat(Transformer.allNames("Vorax", "Liberty")).isEqualTo("Vorax, Liberty");
+    // strip_accents leaves the Ø alone, and a question may say "los".
+    assertThat(Transformer.allNames("Flamengo Esports", "LØS"))
+        .isEqualTo("Flamengo Esports, LØS, Flamengo Esports, LOS");
   }
 
   @Test

@@ -12,11 +12,33 @@ ingest:
   output-dir: raw/cblol
   # Leaguepedia tournament pages (Tournaments.OverviewPage), in play order. In 2025 the Brazilian
   # league ran as LTA South (there is no "CBLOL 2025" on Leaguepedia). Left out on purpose:
-  # showmatches, the North+South LTA events and seasons before 2022 (match-v4, roadmap 14.5). A
+  # showmatches, the North+South LTA events and what was played before 2018 (only part of it has
+  # Riot data, roadmap 14.5): the promotion for 2018's Split 1 was, in 2017. A
   # promotion page belongs to the season it is for and is played at the end of the year before.
   # A page may be listed before its first game: it enters the database with it.
   # See "Leaguepedia facts" in CLAUDE.md before adding pages.
   tournaments:
+    - CBLOL/2018 Season/Split 1
+    - CBLOL/2018 Season/Split 1 Playoffs
+    - CBLOL/2018 Season/Split 2 Promotion and Access
+    - CBLOL/2018 Season/Split 2
+    - CBLOL/2018 Season/Split 2 Playoffs
+    - CBLOL/2019 Season/Split 1 Promotion
+    - CBLOL/2019 Season/Split 1
+    - CBLOL/2019 Season/Split 1 Playoffs
+    - CBLOL/2019 Season/Split 2 Promotion
+    - CBLOL/2019 Season/Split 2
+    - CBLOL/2019 Season/Split 2 Playoffs
+    - CBLOL/2020 Season/Split 1 Promotion
+    - CBLOL/2020 Season/Split 1
+    - CBLOL/2020 Season/Split 1 Playoffs
+    - CBLOL/2020 Season/Split 2 Promotion
+    - CBLOL/2020 Season/Split 2
+    - CBLOL/2020 Season/Split 2 Playoffs
+    - CBLOL/2021 Season/Split 1
+    - CBLOL/2021 Season/Split 1 Playoffs
+    - CBLOL/2021 Season/Split 2
+    - CBLOL/2021 Season/Split 2 Playoffs
     - CBLOL/2022 Season/Split 1
     - CBLOL/2022 Season/Split 1 Playoffs
     - CBLOL/2022 Season/Split 2

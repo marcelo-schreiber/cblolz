@@ -59,6 +59,9 @@ public final class Transformer {
   private static final Map<String, String> ROLES =
       Map.of("Top", "top", "Jungle", "jungle", "Mid", "mid", "Bot", "adc", "Support", "support");
 
+  /** Dragon souls came with the 2020 preseason; before it, a fourth dragon gave no soul. */
+  private static final String FIRST_SOUL_VERSION = "9.23";
+
   private final ObjectMapper json;
   private final RawSnapshot raw;
   private final TransformProperties properties;
@@ -329,6 +332,7 @@ public final class Transformer {
             lower(info.get("Name")).equals(lower(name)) ? blankToNull(info.get("Short")) : null);
         team.set(Teams.COUNTRY, blankToNull(info.get("Location")));
         team.set(Teams.ORGANIZATION, organizations.get(name));
+        team.set(Teams.ALL_NAMES, allNames(name, organizations.get(name)));
         team.set(Teams.LEAGUEPEDIA_PAGE, info.get("OverviewPage"));
         teams.add(team);
         teamIds.put(lower(name), id);
@@ -424,6 +428,7 @@ public final class Transformer {
             postgameOf(game, required(postgame, gameId, "postgame metadata"));
         String id = RawFiles.gameId(metadata.get("StatsPage"));
         try {
+          RawSnapshot.RiotGame riot = raw.game(id);
           addGame(
               id,
               game,
@@ -431,8 +436,8 @@ public final class Transformer {
               series.get(game.get("MatchId")),
               required(scoreboard, gameId, "scoreboard players"),
               required(drafts, gameId, "picks and bans"),
-              raw.game(id),
-              raw.timeline(id));
+              riot.match(),
+              riot.timeline());
           addVods(id, schedule.get(gameId));
         } catch (RuntimeException e) {
           throw new IllegalStateException("Game " + id + " (" + gameId + "): " + e.getMessage(), e);
@@ -533,7 +538,7 @@ public final class Transformer {
               Integer.parseInt(tournament.get("Year")),
               utcTime(game.get("DateTimeUTC"))));
 
-      Dragons dragons = Dragons.from(timeline);
+      Dragons dragons = Dragons.from(timeline, row.get(Games.GAME_VERSION));
       teamStats.add(teamRow(id, riot, 100, blue, red, dragons));
       teamStats.add(teamRow(id, riot, 200, red, blue, dragons));
 
@@ -542,20 +547,21 @@ public final class Transformer {
       Map<String, DraftRows.Played> played = new HashMap<>();
       for (Map<String, String> player : scoreboard) {
         int side = Integer.parseInt(player.get("Side"));
-        int index = (side - 1) * 5 + Integer.parseInt(player.get("RoleNumber")) - 1;
+        JsonNode participant = participantOf(player, participants);
         Row stats =
             playerRow(
                 id,
                 player,
-                participants.path(index),
+                participants,
+                participant,
                 side == 1 ? blue : red,
                 side == 1 ? red : blue);
         playerStats.add(stats);
-        spellCasts.addAll(spellCastRows(id, participants.path(index), stats));
+        spellCasts.addAll(spellCastRows(id, participant, stats));
         int playerId = stats.get(PlayerGameStats.PLAYER_ID);
         String role = stats.get(PlayerGameStats.ROLE);
         byParticipantId.put(
-            requiredInt(participants.path(index), "participantId"),
+            requiredInt(participant, "participantId"),
             new TimelineRows.Participant(playerId, stats.get(PlayerGameStats.TEAM_ID), role));
         played.put(
             side + "/" + role,
@@ -605,13 +611,17 @@ public final class Transformer {
 
     /**
      * Six rows per player: casts of Q, W, E and R, then of each summoner spell, named as Data
-     * Dragon names it. The names must be the scoreboard's summoner_spells.
+     * Dragon names it. The names must be the scoreboard's summoner_spells. No rows when Riot does
+     * not say the casts ({@link MatchV4}); the names are still checked.
      */
     private List<Row> spellCastRows(String gameId, JsonNode p, Row stats) {
       Map<String, Integer> casts = new LinkedHashMap<>();
       List<String> abilities = List.of("Q", "W", "E", "R");
+      boolean known = true;
       for (int slot = 1; slot <= 4; slot++) {
-        casts.put(abilities.get(slot - 1), requiredInt(p, "spell" + slot + "Casts"));
+        Integer count = intOrNull(p, "spell" + slot + "Casts");
+        known &= count != null;
+        casts.put(abilities.get(slot - 1), count);
       }
       for (int slot = 1; slot <= 2; slot++) {
         int key = requiredInt(p, "spell" + slot + "Id");
@@ -619,7 +629,9 @@ public final class Transformer {
         if (name == null) {
           throw new IllegalStateException("Unknown summoner spell " + key);
         }
-        casts.merge(name, requiredInt(p, "summoner" + slot + "Casts"), (a, b) -> a + b);
+        Integer count = intOrNull(p, "summoner" + slot + "Casts");
+        known &= count != null;
+        casts.merge(name, count == null ? 0 : count, (a, b) -> a + b);
       }
       List<String> scoreboard = stats.get(PlayerGameStats.SUMMONER_SPELLS);
       Set<String> riot = new TreeSet<>(casts.keySet());
@@ -627,6 +639,9 @@ public final class Transformer {
       if (scoreboard != null && !riot.equals(new TreeSet<>(scoreboard))) {
         throw new IllegalStateException(
             "Riot gives summoner spells %s, the scoreboard %s".formatted(riot, scoreboard));
+      }
+      if (!known) {
+        return List.of();
       }
       List<Row> rows = new ArrayList<>();
       casts.forEach((spell, count) -> {
@@ -725,20 +740,42 @@ public final class Transformer {
       return row;
     }
 
+    /**
+     * The Riot participant of a scoreboard line: the one on that side with that champion. Riot
+     * lists a team from top to support, except in a few games (5 of 2019 and 2020).
+     */
+    private JsonNode participantOf(Map<String, String> player, JsonNode participants) {
+      int riotTeam = Integer.parseInt(player.get("Side")) * 100;
+      Integer champion = championIdByName(player.get("Champion"));
+      List<String> team = new ArrayList<>();
+      for (JsonNode participant : participants) {
+        if (participant.path("teamId").asInt() == riotTeam) {
+          int id = requiredInt(participant, "championId");
+          if (champion.equals(id)) {
+            return participant;
+          }
+          Row other = champions.get(id);
+          team.add(other == null ? "champion " + id : other.get(Champions.NAME));
+        }
+      }
+      throw new IllegalStateException(
+          "Leaguepedia has %s with %s (%s), but Riot has that team with %s"
+              .formatted(player.get("Link"), player.get("Champion"), player.get("Role"), team));
+    }
+
     private Row playerRow(
-        String gameId, Map<String, String> player, JsonNode p, int team, int opponent) {
+        String gameId,
+        Map<String, String> player,
+        JsonNode participants,
+        JsonNode p,
+        int team,
+        int opponent) {
       int championId = requiredInt(p, "championId");
       Row champion = champions.get(championId);
       if (champion == null) {
         throw new IllegalStateException("Unknown champion id " + championId);
       }
       String championName = champion.get(Champions.NAME);
-      if (!letters(championName).equals(letters(player.get("Champion")))) {
-        throw new IllegalStateException(
-            "Riot has %s where Leaguepedia has %s for %s (%s)"
-                .formatted(
-                    championName, player.get("Champion"), player.get("Link"), player.get("Role")));
-      }
       JsonNode challenges = p.path("challenges");
       JsonNode styles = p.path("perks").path("styles");
       List<Integer> inventory = new ArrayList<>();
@@ -782,8 +819,8 @@ public final class Transformer {
       row.set(PlayerGameStats.DAMAGE_TO_TOWERS, requiredInt(p, "damageDealtToTurrets"));
       row.set(PlayerGameStats.DAMAGE_TO_OBJECTIVES, requiredInt(p, "damageDealtToObjectives"));
       row.set(PlayerGameStats.HEALING, requiredInt(p, "totalHeal"));
-      row.set(PlayerGameStats.ALLY_HEALING, requiredInt(p, "totalHealsOnTeammates"));
-      row.set(PlayerGameStats.ALLY_SHIELDING, requiredInt(p, "totalDamageShieldedOnTeammates"));
+      row.set(PlayerGameStats.ALLY_HEALING, intOrNull(p, "totalHealsOnTeammates"));
+      row.set(PlayerGameStats.ALLY_SHIELDING, intOrNull(p, "totalDamageShieldedOnTeammates"));
       row.set(PlayerGameStats.CC_TIME_SECONDS, requiredInt(p, "timeCCingOthers"));
       row.set(PlayerGameStats.VISION_SCORE, requiredInt(p, "visionScore"));
       row.set(PlayerGameStats.WARDS_PLACED, requiredInt(p, "wardsPlaced"));
@@ -801,16 +838,12 @@ public final class Transformer {
       row.set(PlayerGameStats.FIRST_TOWER_ASSIST, requiredBoolean(p, "firstTowerAssist"));
       row.set(PlayerGameStats.TURRET_KILLS, requiredInt(p, "turretKills"));
       row.set(PlayerGameStats.TURRET_PLATES, optionalInt(challenges, "turretPlatesTaken"));
-      row.set(PlayerGameStats.OBJECTIVES_STOLEN, requiredInt(p, "objectivesStolen"));
-      row.set(
-          PlayerGameStats.KILL_PARTICIPATION,
-          challenges.path("killParticipation").isNumber()
-              ? challenges.path("killParticipation").asDouble()
-              : null);
+      row.set(PlayerGameStats.OBJECTIVES_STOLEN, intOrNull(p, "objectivesStolen"));
+      row.set(PlayerGameStats.KILL_PARTICIPATION, killParticipation(p, participants));
       row.set(
           PlayerGameStats.MAX_CS_ADVANTAGE,
           optionalInt(challenges, "maxCsAdvantageOnLaneOpponent"));
-      row.set(PlayerGameStats.TIME_DEAD_SECONDS, requiredInt(p, "totalTimeSpentDead"));
+      row.set(PlayerGameStats.TIME_DEAD_SECONDS, intOrNull(p, "totalTimeSpentDead"));
       row.set(PlayerGameStats.ITEMS, inventory);
       int trinket = requiredInt(p, "item6");
       row.set(PlayerGameStats.TRINKET, trinket == 0 ? null : trinket);
@@ -828,6 +861,22 @@ public final class Transformer {
       return row;
     }
 
+    /**
+     * The player's kills and assists over the team's kills. Riot's own challenges.killParticipation
+     * is missing before patch 12.3 and wrong from 12.3 to 12.14 (it divides by the opponents'
+     * kills, up to 2.0); everywhere else it is this number.
+     */
+    private static double killParticipation(JsonNode player, JsonNode participants) {
+      int teamKills = 0;
+      for (JsonNode other : participants) {
+        if (other.path("teamId").asInt() == player.path("teamId").asInt()) {
+          teamKills += requiredInt(other, "kills");
+        }
+      }
+      int own = requiredInt(player, "kills") + requiredInt(player, "assists");
+      return teamKills == 0 ? 0 : (double) own / teamKills;
+    }
+
     private void warn(String message) {
       warnings++;
       log.warn(message);
@@ -838,25 +887,30 @@ public final class Transformer {
   private record Dragons(
       Map<Integer, Integer> elemental, Map<Integer, Integer> elder, int soulTeam, String soulName) {
 
-    static Dragons from(JsonNode timeline) {
+    /**
+     * The soul goes to the first team with four elemental dragons, of that dragon's type: from the
+     * third dragon on they are all of one type. DRAGON_SOUL_GIVEN always agrees when it is there
+     * (581 games; 11 games of 2022 to 2026 lack it), and its teamId is usually 0.
+     */
+    static Dragons from(JsonNode timeline, String gameVersion) {
       Map<Integer, Integer> elemental = new HashMap<>();
       Map<Integer, Integer> elder = new HashMap<>();
+      boolean soulsExist = RawSnapshot.VERSION_ORDER.compare(gameVersion, FIRST_SOUL_VERSION) >= 0;
       int soulTeam = 0;
       String soulName = null;
       for (JsonNode frame : timeline.path("frames")) {
         for (JsonNode event : frame.path("events")) {
-          String type = event.path("type").asText();
-          if ("DRAGON_SOUL_GIVEN".equals(type)) {
-            soulName = event.path("name").asText(null);
-          } else if ("ELITE_MONSTER_KILL".equals(type)
+          if ("ELITE_MONSTER_KILL".equals(event.path("type").asText())
               && "DRAGON".equals(event.path("monsterType").asText())) {
             int team = event.path("killerTeamId").asInt();
-            if ("ELDER_DRAGON".equals(event.path("monsterSubType").asText())) {
+            String type = event.path("monsterSubType").asText();
+            if ("ELDER_DRAGON".equals(type)) {
               elder.merge(team, 1, (a, b) -> a + b);
-            } else if (elemental.merge(team, 1, (a, b) -> a + b) == 4 && soulTeam == 0) {
-              // The soul goes to the first team with four elemental dragons. The soul event's
-              // teamId is usually 0: it announces the soul type, not who took it.
+            } else if (elemental.merge(team, 1, (a, b) -> a + b) == 4
+                && soulTeam == 0
+                && soulsExist) {
               soulTeam = team;
+              soulName = TimelineRows.dragon(type);
             }
           }
         }
@@ -874,6 +928,17 @@ public final class Transformer {
     throw new IllegalStateException("Riot JSON has no team " + teamId);
   }
 
+  /**
+   * What a question may call a team: its name then and its club's name now, so "Flamengo" and "LØS"
+   * both find the games of Flamengo Esports. An "Ø" is not an accent to DuckDB's strip_accents, so
+   * the names are repeated with a plain "O".
+   */
+  static String allNames(String name, String organization) {
+    String names = name.equals(organization) ? name : name + ", " + organization;
+    String plain = names.replace('Ø', 'O').replace('ø', 'o');
+    return plain.equals(names) ? names : names + ", " + plain;
+  }
+
   static String role(String leaguepediaRole) {
     String role = ROLES.get(leaguepediaRole);
     if (role == null) {
@@ -888,6 +953,11 @@ public final class Transformer {
       throw new IllegalStateException("Missing numeric field " + field);
     }
     return value.asInt();
+  }
+
+  /** A number {@link MatchV4} may mark as unknown (JSON null); a missing field still throws. */
+  static Integer intOrNull(JsonNode node, String field) {
+    return node.path(field).isNull() ? null : Integer.valueOf(requiredInt(node, field));
   }
 
   private static Integer optionalInt(JsonNode node, String field) {

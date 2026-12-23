@@ -10,6 +10,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.cblolz.TestDatabase;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -415,6 +416,85 @@ class TimelineAndDraftTest {
                     + " ORDER BY 1"))
         .containsExactly(
             List.of("1", "blue", "Yone", "LOUD"), List.of("2", "red", "Skarner", "paiN Gaming"));
+  }
+
+  @Test
+  void aPickGetsThePlayerOfItsChampionWhateverLaneTheDraftNames() throws Exception {
+    Path plain = dir.resolve("plain.duckdb");
+    transform(FIXTURE, plain);
+    Path raw = copyFixture(dir);
+    // The 2018 lane swaps: the draft names the lane played, the scoreboard the player's role.
+    Path file = raw.resolve("cargo/picks_and_bans.json");
+    replace(file, "\"Team1Role1\"", "\"was1\"");
+    replace(file, "\"Team1Role2\"", "\"Team1Role1\"");
+    replace(file, "\"was1\"", "\"Team1Role2\"");
+    Path db = dir.resolve("cblolz.duckdb");
+
+    transform(raw, db);
+
+    String picks = "SELECT draft_order, champion, role, player_id FROM picks_bans ORDER BY 1";
+    assertThat(query(db, picks)).isEqualTo(query(plain, picks));
+  }
+
+  @Test
+  void playersAreFoundByChampionWhateverOrderRiotListsThem() throws Exception {
+    Path plain = dir.resolve("plain.duckdb");
+    transform(FIXTURE, plain);
+    Path raw = copyFixture(dir);
+    rewriteGameFile(
+        raw,
+        game -> {
+          ArrayNode participants = (ArrayNode) game.path("participants");
+          participants.add(participants.remove(5));
+          participants.insert(0, participants.remove(4));
+        });
+    Path db = dir.resolve("cblolz.duckdb");
+
+    transform(raw, db);
+
+    String stats =
+        "SELECT player_id, role, champion, kills, deaths, gold FROM player_game_stats ORDER BY 1";
+    assertThat(query(db, stats)).isEqualTo(query(plain, stats));
+  }
+
+  @Test
+  void afterAnExecutionTheFirstBloodIsWhoeverRiotSaysItIs() throws Exception {
+    // Riot credits the next kill (2021)...
+    assertThat(firstBloodAfterAnExecution(true)).containsExactly(List.of("true"));
+    // ...or nobody (2022): then it is the first death.
+    assertThat(firstBloodAfterAnExecution(false)).containsExactly(List.of("false"));
+  }
+
+  /** Whether first_blood has a killer when the game opens with an execution of participant 1. */
+  private List<List<String>> firstBloodAfterAnExecution(boolean credited) throws Exception {
+    Path raw = copyFixture(Files.createTempDirectory(dir, "raw"));
+    rewriteTimelineFile(
+        raw,
+        timeline ->
+            ((ArrayNode) timeline.path("frames").path(1).path("events"))
+                .insertObject(0)
+                .put("type", "CHAMPION_KILL")
+                .put("timestamp", 1_000)
+                .put("killerId", 0)
+                .put("victimId", 1));
+    rewriteGameFile(
+        raw,
+        game -> {
+          for (JsonNode p : game.path("participants")) {
+            if (p.path("participantId").asInt() == 1) {
+              ((ObjectNode) p).put("deaths", p.path("deaths").asInt() + 1);
+            }
+            if (!credited) {
+              ((ObjectNode) p).put("firstBloodKill", false);
+            }
+          }
+          ObjectNode kills =
+              (ObjectNode) game.path("teams").path(1).path("objectives").path("champion");
+          kills.put("kills", kills.path("kills").asInt() + 1);
+        });
+    Path db = dir.resolve("first-blood-" + credited + ".duckdb");
+    transform(raw, db);
+    return query(db, "SELECT player_id IS NOT NULL FROM game_events WHERE first_blood");
   }
 
   @Test

@@ -10,6 +10,7 @@ CREATE TABLE teams (
   short_name VARCHAR,
   country VARCHAR,
   organization VARCHAR NOT NULL,
+  all_names VARCHAR NOT NULL,
   leaguepedia_page VARCHAR NOT NULL
 );
 COMMENT ON TABLE teams IS 'Times, uma linha por nome com que um clube jogou.';
@@ -18,6 +19,7 @@ COMMENT ON COLUMN teams.name IS 'Nome usado nos jogos, ex.: ''LOUD'', ''paiN Gam
 COMMENT ON COLUMN teams.short_name IS 'Sigla, ex.: ''PAIN'', ''FUR'', ''VKS''. NULL em nomes antigos.';
 COMMENT ON COLUMN teams.country IS 'País, em inglês.';
 COMMENT ON COLUMN teams.organization IS 'Clube: o mesmo em todos os nomes que ele teve (''Isurus'' reúne ''Isurus Estral'' e ''Isurus'').';
+COMMENT ON COLUMN teams.all_names IS 'Nome e clube juntos, só para filtrar por time: acha também os nomes antigos. O RED é ''redcanids'' (''red'' acharia o Redemption).';
 COMMENT ON COLUMN teams.leaguepedia_page IS 'Página atual do time no Leaguepedia.';
 
 CREATE TABLE players (
@@ -146,7 +148,7 @@ COMMENT ON COLUMN team_game_stats.towers IS 'Torres destruídas.';
 COMMENT ON COLUMN team_game_stats.inhibitors IS 'Inibidores destruídos.';
 COMMENT ON COLUMN team_game_stats.dragons IS 'Dragões elementais (sem o Ancião).';
 COMMENT ON COLUMN team_game_stats.elder_dragons IS 'Dragões Anciões.';
-COMMENT ON COLUMN team_game_stats.dragon_soul IS 'Alma de dragão: ''Infernal'', ''Mountain'' (montanha), ''Ocean'' (oceano), ''Cloud'' (nuvens), ''Hextech'', ''Chemtech''. NULL sem alma.';
+COMMENT ON COLUMN team_game_stats.dragon_soul IS 'Alma de dragão, desde 2020: ''Infernal'', ''Mountain'' (montanha), ''Ocean'' (oceano), ''Cloud'' (nuvens), ''Hextech'', ''Chemtech''. NULL sem alma.';
 COMMENT ON COLUMN team_game_stats.barons IS 'Barões.';
 COMMENT ON COLUMN team_game_stats.rift_heralds IS 'Arautos.';
 COMMENT ON COLUMN team_game_stats.void_grubs IS 'Vastilarvas, desde 2024.';
@@ -185,8 +187,8 @@ CREATE TABLE player_game_stats (
   damage_to_towers INTEGER NOT NULL,
   damage_to_objectives INTEGER NOT NULL,
   healing INTEGER NOT NULL,
-  ally_healing INTEGER NOT NULL,
-  ally_shielding INTEGER NOT NULL,
+  ally_healing INTEGER,
+  ally_shielding INTEGER,
   cc_time_seconds INTEGER NOT NULL,
   vision_score INTEGER NOT NULL,
   wards_placed INTEGER NOT NULL,
@@ -204,10 +206,10 @@ CREATE TABLE player_game_stats (
   first_tower_assist BOOLEAN NOT NULL,
   turret_kills INTEGER NOT NULL,
   turret_plates INTEGER,
-  objectives_stolen INTEGER NOT NULL,
+  objectives_stolen INTEGER,
   kill_participation DOUBLE,
   max_cs_advantage INTEGER,
-  time_dead_seconds INTEGER NOT NULL,
+  time_dead_seconds INTEGER,
   items INTEGER[] NOT NULL,
   trinket INTEGER,
   keystone VARCHAR,
@@ -216,7 +218,7 @@ CREATE TABLE player_game_stats (
   summoner_spells VARCHAR[],
   PRIMARY KEY (game_id, player_id)
 );
-COMMENT ON TABLE player_game_stats IS 'Estatísticas de jogador, 10 linhas por jogo. Para perguntas sobre jogadores e campeões. solo_kills, turret_plates, kill_participation e max_cs_advantage são NULL quando a Riot não informou (até o patch 12.2, início do CBLOL 2022).';
+COMMENT ON TABLE player_game_stats IS 'Estatísticas de jogador, 10 linhas por jogo. Para perguntas sobre jogadores e campeões. NULL onde a Riot não informou: solo_kills, turret_plates e max_cs_advantage até o patch 12.2 (início de 2022), ally_healing, ally_shielding, objectives_stolen e time_dead_seconds antes de 2022.';
 COMMENT ON COLUMN player_game_stats.game_id IS 'games.id.';
 COMMENT ON COLUMN player_game_stats.player_id IS 'players.id.';
 COMMENT ON COLUMN player_game_stats.team_id IS 'Time no jogo (teams.id).';
@@ -318,7 +320,7 @@ CREATE TABLE game_events (
 COMMENT ON TABLE game_events IS 'Eventos com o momento em que aconteceram: abates, objetivos, torres, inibidores e placas. Para perguntas com tempo ou sobre quem matou quem. Totais por jogo já estão em team_game_stats e player_game_stats. Sentinelas e o momento de cada habilidade não estão no banco.';
 COMMENT ON COLUMN game_events.game_id IS 'games.id.';
 COMMENT ON COLUMN game_events.game_time_seconds IS 'Segundo de jogo (15 minutos = 900).';
-COMMENT ON COLUMN game_events.event_type IS '''kill'' (abate), ''dragon'' (inclui o Ancião), ''baron'', ''rift_herald'', ''void_grub'', ''atakhan'', ''tower'', ''inhibitor'' ou ''turret_plate''.';
+COMMENT ON COLUMN game_events.event_type IS '''kill'' (abate), ''dragon'' (inclui o Ancião), ''baron'', ''rift_herald'', ''void_grub'', ''atakhan'', ''tower'', ''inhibitor'' ou ''turret_plate'' (placa, desde 2022).';
 COMMENT ON COLUMN game_events.subtype IS 'Em ''dragon'': ''Infernal'', ''Mountain'', ''Ocean'', ''Cloud'', ''Hextech'', ''Chemtech'' ou ''Elder'' (Ancião). Em ''tower'': ''outer'' (primeira da rota), ''inner'', ''base'' (do inibidor) ou ''nexus''.';
 COMMENT ON COLUMN game_events.team_id IS 'Time que abateu ou destruiu (teams.id). NULL se o jogador morreu só para monstros.';
 COMMENT ON COLUMN game_events.player_id IS 'Quem deu o golpe final (players.id). NULL em execução ou estrutura destruída por tropas.';
@@ -326,8 +328,8 @@ COMMENT ON COLUMN game_events.victim_player_id IS 'Abatido (players.id), só em 
 COMMENT ON COLUMN game_events.assisting_player_ids IS 'players.id de quem deu assistência. Filtre com list_contains(assisting_player_ids, p.id). Para contar por jogador: SELECT a.player_id, count(*) FROM (SELECT unnest(assisting_player_ids) AS player_id FROM game_events WHERE event_type = ''kill'') a GROUP BY a.player_id';
 COMMENT ON COLUMN game_events.lane IS 'Rota da estrutura: ''top'', ''mid'' (inclui o nexus) ou ''bot''.';
 COMMENT ON COLUMN game_events.first_blood IS 'true só no primeiro abate do jogo.';
-COMMENT ON COLUMN game_events.bounty_gold IS 'Ouro do abate, só em ''kill''.';
-COMMENT ON COLUMN game_events.shutdown_gold IS 'Ouro extra de shutdown, só em ''kill''.';
+COMMENT ON COLUMN game_events.bounty_gold IS 'Ouro do abate, só em ''kill'' e desde 2022.';
+COMMENT ON COLUMN game_events.shutdown_gold IS 'Ouro extra de shutdown, só em ''kill'' e desde 2022.';
 COMMENT ON COLUMN game_events.position_x IS 'X no mapa (0 a 15000, da base azul à vermelha).';
 COMMENT ON COLUMN game_events.position_y IS 'Y no mapa (0 a 15000).';
 
@@ -343,7 +345,7 @@ CREATE TABLE player_frames (
   level INTEGER NOT NULL,
   cs INTEGER NOT NULL,
   jungle_cs INTEGER NOT NULL,
-  damage_to_champions INTEGER NOT NULL,
+  damage_to_champions INTEGER,
   position_x INTEGER NOT NULL,
   position_y INTEGER NOT NULL,
   PRIMARY KEY (game_id, player_id, minute)
@@ -360,7 +362,7 @@ COMMENT ON COLUMN player_frames.xp IS 'Experiência.';
 COMMENT ON COLUMN player_frames.level IS 'Nível.';
 COMMENT ON COLUMN player_frames.cs IS 'Tropas e monstros.';
 COMMENT ON COLUMN player_frames.jungle_cs IS 'Monstros da selva, já em cs.';
-COMMENT ON COLUMN player_frames.damage_to_champions IS 'Dano a campeões.';
+COMMENT ON COLUMN player_frames.damage_to_champions IS 'Dano a campeões. NULL antes de 2022.';
 COMMENT ON COLUMN player_frames.position_x IS 'Posição X no mapa no minuto exato (0 a 15000, da base azul, embaixo à esquerda, à vermelha). Morto: o local da morte.';
 COMMENT ON COLUMN player_frames.position_y IS 'Posição Y (0 a 15000). Lado de cima do mapa (do topo): position_y > position_x. Lado de baixo (do bot): position_y < position_x. O rio é position_x + position_y = 15000: metade azul abaixo, vermelha acima.';
 
@@ -399,7 +401,7 @@ CREATE TABLE level_ups (
   game_time_seconds INTEGER NOT NULL,
   level INTEGER NOT NULL
 );
-COMMENT ON TABLE level_ups IS 'Uma linha por nível alcançado, do 2 em diante (todos começam no 1), com o segundo exato.';
+COMMENT ON TABLE level_ups IS 'Uma linha por nível alcançado, do 2 em diante (todos começam no 1), com o segundo exato. Só desde 2022.';
 COMMENT ON COLUMN level_ups.game_id IS 'games.id.';
 COMMENT ON COLUMN level_ups.player_id IS 'players.id.';
 COMMENT ON COLUMN level_ups.team_id IS 'teams.id.';
@@ -413,7 +415,7 @@ CREATE TABLE spell_casts (
   spell VARCHAR NOT NULL,
   casts INTEGER NOT NULL
 );
-COMMENT ON TABLE spell_casts IS 'Usos de habilidades e feitiços no jogo inteiro (sem o momento), 6 linhas por jogador por jogo.';
+COMMENT ON TABLE spell_casts IS 'Usos de habilidades e feitiços no jogo inteiro (sem o momento), 6 linhas por jogador por jogo. Só desde 2022.';
 COMMENT ON COLUMN spell_casts.game_id IS 'games.id.';
 COMMENT ON COLUMN spell_casts.player_id IS 'players.id.';
 COMMENT ON COLUMN spell_casts.team_id IS 'teams.id.';
@@ -471,7 +473,7 @@ CREATE TABLE player_teams (
   joined_on DATE,
   left_on DATE
 );
-COMMENT ON TABLE player_teams IS 'Histórico de times de cada jogador (também antes de 2022, base e outras ligas), na data da coleta. Só para ''por quais times passou'' e ''onde está''. Quem jogou por um time nos jogos: player_game_stats.';
+COMMENT ON TABLE player_teams IS 'Histórico de times de cada jogador (também antes de 2018, base e outras ligas), na data da coleta. Só para ''por quais times passou'' e ''onde está''. Quem jogou por um time nos jogos: player_game_stats.';
 COMMENT ON COLUMN player_teams.player_id IS 'players.id.';
 COMMENT ON COLUMN player_teams.team_name IS 'Time, como se chamava.';
 COMMENT ON COLUMN player_teams.organization IS 'Clube, como teams.organization.';
