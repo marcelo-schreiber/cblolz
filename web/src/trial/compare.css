@@ -1,0 +1,13 @@
+/* As tall as the site's top bar and "Voltar à resposta" together: the replay counts on that room. */
+.trial-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: 82px;
+  padding: 0 var(--space-5);
+  font: 700 var(--text-md) var(--font-ui);
+}
+.trial-bar a[aria-current="page"] {
+  color: var(--color-gold-1);
+  text-decoration: none;
+}
