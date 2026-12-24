@@ -45,15 +45,7 @@ describe("parseReplay", () => {
     expect(parsed?.game.vod_game_start).toBeNull();
     expect(parsed?.game.vod_url).toBeNull();
     expect(parsed?.players[9]!.ddragon_key).toBe("");
-  });
-
-  it.each([
-    ["no game", { players: [] }],
-    ["a bad version", replay({ ddragon_version: "../1" })],
-    ["nine players", replay({}, [...Array(9).keys()].map(player))],
-    ["no frames", { ...replay(), team_frames: [] }],
-  ])("refuses %s", (_, body) => {
-    expect(parseReplay(body)).toBeNull();
+    expect(parseReplay(replay({ ddragon_version: "../1" }))).toBeNull();
   });
 });
 

@@ -11,7 +11,6 @@ vi.mock("./rift", () => ({
     frame() {}
     resize() {}
     destroy() {}
-    tokenAt = () => "Robo";
   },
 }));
 vi.mock("uplot", () => ({
@@ -79,14 +78,6 @@ describe("the replay", () => {
     expect(words(".ev-readout")).toBe("25:06 · LOUD: Torre externa (meio)");
   });
 
-  it("marks the red side's win on its own name", async () => {
-    await open(0, { winner: game.game.red_team });
-
-    expect(words(".team.red .side")).toBe("paiN Gaming, Vitória");
-    expect(screen.querySelector(".team.blue .won")).toBeNull();
-    expect(screen.querySelector(".winner")).toBeNull();
-  });
-
   it("moves with the slider's and the chart's keys, within the game", async () => {
     await open(600);
 
@@ -127,15 +118,6 @@ describe("the replay", () => {
     expect($(".ev-list li:first-child button").getAttribute("aria-current")).toBe("true");
   });
 
-  it("closes the event list with Escape", async () => {
-    await open();
-    const list = $<HTMLDetailsElement>(".events");
-
-    await act(() => (list.open = true));
-    await press(".events button", "Escape");
-    expect(list.open).toBe(false);
-  });
-
   it("plays at the chosen speed until paused, and stops when it leaves the page", async () => {
     vi.useFakeTimers({
       toFake: ["requestAnimationFrame", "cancelAnimationFrame", "performance"],
@@ -157,15 +139,6 @@ describe("the replay", () => {
     await click(".play");
     close();
     expect(vi.getTimerCount()).toBe(0);
-  });
-
-  it("names the champion under the pointer", async () => {
-    await open();
-
-    await act(() => $(".map").dispatchEvent(new PointerEvent("pointermove", { bubbles: true })));
-    expect(words(".map-tip")).toBe("Robo (K'Sante, LOUD) · base azul");
-    await act(() => $(".map").dispatchEvent(new PointerEvent("pointerleave")));
-    expect(words(".map-tip")).toBe("");
   });
 
   it("links to the broadcast at the time shown, or to the game's video", async () => {
@@ -202,34 +175,15 @@ const event = (event_type: string, team_id: number, subtype: string | null = nul
   y: null,
 });
 
-describe("objective counters", () => {
-  it.each([
-    ["no grubs", ["baron", "rift_herald"], ["barões", "arautos"], ["larva", "atakhan"]],
-    ["grubs", ["baron", "void_grub"], ["barões", "larvas"], ["atakhan", "arauto"]],
-    ["Atakhan", ["void_grub", "atakhan"], ["larvas", "atakhan"], ["arauto"]],
-  ])("a game with %s shows only its own, from the start", async (_, types, shown, hidden) => {
-    await open(
-      0,
-      {},
-      types.map((type) => event(type, RED)),
-    );
-
-    // Wide bar and phone lines, both sides; the legend names each kind once, in the singular.
-    const counters = [...screen.querySelectorAll(".stat, .mini > span")].map(text);
-    expect(counters).toHaveLength(4);
-    for (const line of counters) {
-      for (const word of shown) expect(line).toContain(`0 ${word}`);
-      for (const word of hidden) expect(line).not.toContain(word);
-    }
-    expect(screen.querySelectorAll(".legend li")).toHaveLength(types.length);
-    for (const word of hidden) expect(words(".legend")).not.toContain(word);
-  });
-
-  it("counts for the side that took it", async () => {
-    await open(900, {}, [event("atakhan", RED)]);
+describe("the score", () => {
+  it("counts for the side that took it, and only the objectives this game had", async () => {
+    await open(900, {}, [event("atakhan", RED), event("void_grub", BLUE)]);
 
     expect(words(".team.red .stat")).toContain("1 atakhan");
     expect(words(".team.blue .stat")).toContain("0 atakhan");
+    expect(words(".team.blue .stat")).toContain("1 larva");
+    expect(words(".team.blue .stat")).not.toContain("arauto");
+    expect(words(".legend")).toBe("larva atakhan");
   });
 });
 

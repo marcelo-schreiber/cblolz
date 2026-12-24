@@ -50,6 +50,7 @@ Feedback (in `feedback/`): `pnpm dev` (local D1), `pnpm run verify`, `pnpm run d
 
 - Commits: English, Conventional Commits, ending with Claude's `Co-Authored-By` line. One step at a time, each ending with `verify` passing and a commit. Ask when in doubt; check before installing or changing the plan; record decisions here.
 - Tests: `*Test` unit (Surefire), `*IT` integration (Failsafe). No test touches the network.
+- **Few front-end tests** (user decision, 2026-12-23): only for what matters and breaks easily: untrusted input, spending the budget, the server asleep, the replay's time and score. None for wording, layout, simple formatting or what another test already goes through.
 - **Secrets** only in the environment or `api/.env` (git-ignored). **Claude never reads or prints `.env`**, only runs the app with it. Secret-holding classes mask `toString()`.
 - Base package `com.cblolz`.
 - Front end: everything from the API was written by an LLM and goes in **as text only** (`textContent`, never `innerHTML` or `v-html`; `render.test.ts`, `replay.test.ts`). No inline script or style (CSP).

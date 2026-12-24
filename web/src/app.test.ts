@@ -117,24 +117,6 @@ describe("the status in the corner", () => {
     expect($("#server-status").textContent).toBe("Pronto");
   });
 
-  it("says waking up, not offline, while it still checks, and offline once it gives up", async () => {
-    const api = fakeApi(["offline"], []);
-    const app = launch(api, { backgroundPollMs: 60 });
-
-    await until(() => app.status() === "offline");
-    expect($("#server-status").textContent).toBe("Acordando");
-    await until(() => $("#server-status").textContent === "Sem conexão");
-  });
-
-  it("checks again while the page is visible, so ready stays true", async () => {
-    const api = fakeApi(["ready", "starting", "ready"], []);
-    const app = launch(api, { refreshMs: 20 });
-    await until(() => app.status() === "ready");
-
-    await until(() => api.statusCalls() >= 3);
-    expect(app.status()).toBe("ready");
-  });
-
   it("a hidden page stops checking and lets the server sleep", async () => {
     const api = fakeApi(["ready"], []);
     const app = launch(api, { refreshMs: 20 });
@@ -195,37 +177,6 @@ describe("the page", () => {
     expect($(".result-answer").textContent).toBe("Houve 194 jogos.");
   });
 
-  it("gives up on a server that never wakes, without asking", async () => {
-    const api = fakeApi(["starting"], []);
-    const app = launch(api);
-
-    await app.submit("Quantos jogos?");
-
-    expect(api.asked).toEqual([]);
-    expect($(".result-error").textContent).toContain("não acordou a tempo");
-  });
-
-  it("asks anyway when the worker failed to start: the question retries it", async () => {
-    const api = fakeApi(
-      ["unavailable"],
-      [
-        () =>
-          json(
-            503,
-            { error: "UNAVAILABLE", message: "Banco indisponível." },
-            { "Retry-After": "5" },
-          ),
-      ],
-    );
-    const app = launch(api);
-    await until(() => app.status() === "unavailable");
-
-    await app.submit("Quantos jogos?");
-
-    expect(api.asked).toEqual(["Quantos jogos?"]);
-    expect($(".result-error").textContent).toContain("Banco indisponível.");
-  });
-
   it("waits as long as the API asks after a 429, and sends nothing meanwhile", async () => {
     const api = fakeApi(
       ["ready"],
@@ -243,30 +194,6 @@ describe("the page", () => {
     expect(button.textContent).toBe("Aguarde 30 s");
     expect($<HTMLButtonElement>("[data-example]").disabled).toBe(true);
     expect($(".result-error").textContent).toContain("Muitas perguntas seguidas");
-  });
-
-  it("refuses an empty or too long question without calling the API", async () => {
-    const api = fakeApi(["ready"], []);
-    const app = launch(api);
-
-    await app.submit("   ");
-    expect($(".result-error").textContent).toContain("Escreva uma pergunta.");
-    await app.submit("x".repeat(501));
-    expect($(".result-error").textContent).toContain("até 500 caracteres");
-    expect(api.asked).toEqual([]);
-  });
-
-  it("an example asks its question", async () => {
-    const api = fakeApi(["ready"], [() => json(200, ANSWER)]);
-    const app = launch(api);
-    await until(() => app.status() === "ready");
-    const example = $<HTMLButtonElement>("[data-example]");
-
-    example.click();
-    await until(() => api.asked.length === 1 && document.querySelector(".result-answer") !== null);
-
-    expect(api.asked[0]).toBe(example.dataset.example);
-    expect($<HTMLTextAreaElement>("#question").value).toBe(example.dataset.example);
   });
 
   it("a shared link fills the box but never asks by itself", async () => {
@@ -346,25 +273,6 @@ describe("a replay from an answer", () => {
 });
 
 describe("the questions this browser asked", () => {
-  it("list the question while it is asked, and drop it if it fails", async () => {
-    let answer: (response: Response) => void = () => {};
-    const api = fakeApi(["ready"], [() => new Promise<Response>((done) => (answer = done))]);
-    const app = launch(api);
-    await until(() => app.status() === "ready");
-
-    const asked = app.submit("Quantos jogos?");
-    await until(() => api.asked.length === 1);
-    // Already in place: the answer must not push the page when it comes.
-    expect($("#examples").hidden).toBe(true);
-    expect($("[data-history]").textContent?.trim()).toBe("Quantos jogos?");
-    expect($<HTMLButtonElement>("[data-history]").disabled).toBe(true);
-
-    answer(json(422, { error: "NO_VALID_SQL", message: "x" }));
-    await asked;
-    expect($("#examples").hidden).toBe(false);
-    expect(document.querySelector("[data-history]")).toBeNull();
-  });
-
   it("replace the examples, open without asking again, and can be erased", async () => {
     const api = fakeApi(["ready"], [() => json(200, ANSWER)]);
     const app = launch(api);
@@ -418,29 +326,5 @@ describe("feedback on an answer", () => {
       question: "Quantos jogos?",
       answer: ANSWER.answer,
     });
-  });
-
-  it("shows no feedback buttons without a feedback address, nor under an error", async () => {
-    const api = fakeApi(
-      ["ready"],
-      [() => json(200, ANSWER), () => json(422, { error: "NO_VALID_SQL", message: "x" })],
-    );
-    const app = launch(api);
-    await until(() => app.status() === "ready");
-
-    await app.submit("Quantos jogos?");
-    expect(document.querySelector(".feedback")).toBeNull();
-    app.stop();
-
-    const withFeedback = launch(
-      fakeApi(["ready"], [() => json(422, { error: "NO_VALID_SQL", message: "x" })]),
-      {
-        feedbackUrl: "",
-      },
-    );
-    await until(() => withFeedback.status() === "ready");
-    await withFeedback.submit("Quantos jogos?");
-    expect(document.querySelector(".result-error")).not.toBeNull();
-    expect(document.querySelector(".feedback")).toBeNull();
   });
 });

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { AskResponse } from "./api";
-import { MAX_SAVED, clearHistory, loadHistory, saveAnswer } from "./history";
+import { clearHistory, loadHistory, saveAnswer } from "./history";
 
 const answer = (text: string): AskResponse => ({
   answer: text,
@@ -15,16 +15,6 @@ const answer = (text: string): AskResponse => ({
 beforeEach(() => localStorage.clear());
 
 describe("history", () => {
-  it("keeps the newest first, moves a repeated question up and keeps at most MAX_SAVED", () => {
-    for (let i = 0; i < MAX_SAVED + 3; i++) saveAnswer(`q${i}`, answer(`a${i}`));
-    saveAnswer("q5", answer("again"));
-
-    const list = loadHistory();
-    expect(list).toHaveLength(MAX_SAVED);
-    expect(list[0]).toEqual({ question: "q5", response: answer("again") });
-    expect(list.filter((s) => s.question === "q5")).toHaveLength(1);
-  });
-
   it("reads what anything else wrote there as untrusted", () => {
     localStorage.setItem(
       "cblolz:history",

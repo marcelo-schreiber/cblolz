@@ -54,15 +54,4 @@ describe("resolveChart", () => {
     });
     expect(resolveChart(chart("scatter", "Ano"), bySplit)).toMatchObject({ x: 1 });
   });
-
-  it("leaves rows that no other column tells apart", () => {
-    const repeated = {
-      columns: ["Split", "KDA"],
-      rows: [
-        [1, 5],
-        [1, 6],
-      ],
-    };
-    expect(resolveChart(chart("bar", "Split"), repeated)).toMatchObject({ type: "bar", x: 0 });
-  });
 });

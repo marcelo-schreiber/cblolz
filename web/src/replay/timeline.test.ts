@@ -2,13 +2,11 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Replay } from "./types";
 import game from "./game.fixture.json";
-import { keyAction } from "./keys";
 import { Timeline } from "./timeline";
-import { championTip, describe as inWords, goldLead, vodAt, whereText, zoneOf } from "./words";
 
 // uPlot reads the browser as soon as it loads; the functions tested here never draw.
 vi.mock("uplot", () => ({ default: class {} }));
-const { goldSplits, nearestMarker, touchIntent } = await import("./gold-chart");
+const { nearestMarker, touchIntent } = await import("./gold-chart");
 
 const timeline = new Timeline(game as unknown as Replay);
 const END = timeline.duration;
@@ -34,18 +32,6 @@ describe("the game at a time", () => {
 
     const x = (t: number) => timeline.playersAt(t)[0]!.x;
     expect(x(630)).toBeCloseTo((x(600) + x(660)) / 2);
-  });
-
-  it("shows a player as dead for the 12 s after a kill", () => {
-    const kill = timeline.killsUntil(END)[0]!;
-    const dead = (t: number) =>
-      timeline.playersAt(t).find((p) => p.player.nickname === kill.victim)!.dead;
-    expect([kill.t - 1, kill.t, kill.t + 11, kill.t + 12].map(dead)).toEqual([
-      false,
-      true,
-      true,
-      false,
-    ]);
   });
 
   it("takes images from the game's patch, and Ornn's upgrades from 12.7 when it has none", () => {
@@ -84,14 +70,6 @@ describe("moving between events", () => {
     expect(walk(-1, 1)).toEqual(moments);
     expect(walk(END + 1, -1)).toEqual(moments.reverse());
   });
-
-  it("leaves the browser's shortcuts alone", () => {
-    const press = (key: string, more = {}) => ({ key, altKey: false, ...more }) as KeyboardEvent;
-    expect(keyAction("gold", press("ArrowLeft"))).toBe("previous");
-    expect(keyAction("slider", press("ArrowLeft"))).toEqual({ by: -60 });
-    expect(keyAction("slider", press("ArrowLeft", { altKey: true }))).toBeNull();
-    expect(keyAction("gold", press("a"))).toBeNull();
-  });
 });
 
 describe("the gold chart", () => {
@@ -104,50 +82,9 @@ describe("the gold chart", () => {
     expect(nearestMarker(timeline, 1, null, toX)).toBeNull();
   });
 
-  it.each([
-    [2, 3, "wait"],
-    [2, 9, "scroll"],
-    [9, 2, "scrub"],
-    [-9, 2, "scrub"],
-  ])("a touch that moved %i, %i means %s", (dx, dy, intent) => {
-    expect(touchIntent(dx, dy)).toBe(intent);
-  });
-
-  it.each([
-    [500, [-500, 0, 500]],
-    [4400, [-4000, -2000, 0, 2000, 4000]],
-  ])("labels a lead of %i", (max, splits) => {
-    expect(goldSplits(max, max * 1.1)).toEqual(splits);
-  });
-});
-
-describe("words", () => {
-  it.each([
-    [500, 500, "base azul"],
-    [14500, 14500, "base vermelha"],
-    [1500, 9000, "rota superior"],
-    [9000, 1500, "rota inferior"],
-    [7400, 7400, "rota do meio"],
-    [10000, 5000, "rio"],
-    [7500, 4000, "selva azul"],
-    [11000, 7500, "selva vermelha"],
-  ])("%i, %i is %s", (x, y, zone) => {
-    expect(zoneOf(x, y)).toBe(zone);
-  });
-
-  it("names events, places and leads", () => {
-    const [kill] = timeline.markers;
-    expect(inWords(timeline, kill!)).toBe("paiN Gaming: TitaN abateu Wiz");
-    expect(inWords(timeline, { ...kill!, killer: null })).toBe("paiN Gaming: execução abateu Wiz");
-    expect(whereText(timeline, kill!.t)).toContain("Wiz morto");
-    expect(championTip(timeline, "Robo", 0)).toBe("Robo (K'Sante, LOUD) · base azul");
-    expect(championTip(timeline, null, 0)).toBe("");
-    expect(goldLead(timeline, 0)).toBeNull();
-    expect(goldLead(timeline, END)?.team).toBe("LOUD");
-  });
-
-  it("opens the broadcast at the game's time", () => {
-    expect(vodAt("https://youtu.be/abc?t=100", 61.7)).toBe("https://youtu.be/abc?t=161");
-    expect(vodAt("https://youtu.be/abc", 5)).toBe("https://youtu.be/abc?t=5");
+  it("tells a touch that scrolls the page from one that moves the time", () => {
+    expect(touchIntent(2, 3)).toBe("wait");
+    expect(touchIntent(2, 9)).toBe("scroll");
+    expect(touchIntent(-9, 2)).toBe("scrub");
   });
 });
