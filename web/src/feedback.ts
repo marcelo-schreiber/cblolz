@@ -50,27 +50,22 @@ export function feedbackPayload(
 export interface FeedbackCall {
   baseUrl: string;
   fetch?: typeof fetch;
-  timeoutMs?: number;
 }
 
 /** True when the Worker stored it; never throws. */
 export async function sendFeedback(payload: FeedbackPayload, call: FeedbackCall): Promise<boolean> {
   const doFetch = call.fetch ?? fetch;
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), call.timeoutMs ?? SEND_TIMEOUT_MS);
   try {
     const response = await doFetch(`${call.baseUrl}/feedback`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
-      signal: controller.signal,
+      signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
       credentials: "omit",
     });
     return response.ok;
   } catch {
     return false;
-  } finally {
-    clearTimeout(timer);
   }
 }
 

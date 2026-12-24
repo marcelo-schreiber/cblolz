@@ -7,6 +7,18 @@ import * as v from "valibot";
 
 const Strings = v.array(v.string());
 
+/** A list without the entries that do not fit. */
+export const listOf = <T extends v.GenericSchema>(entry: T) =>
+  v.pipe(
+    v.array(v.unknown()),
+    v.transform((list) =>
+      list.flatMap((value) => {
+        const result = v.safeParse(entry, value);
+        return result.success ? [result.output] : [];
+      }),
+    ),
+  );
+
 const Data = v.object({ columns: Strings, rows: v.array(v.array(v.unknown())) });
 
 /** One line of a list answer: a name and its number, already formatted ("46,7%"). */
@@ -34,15 +46,9 @@ const Game = v.object({
 /** `column` holds the game ids (not shown); `rows` has one entry per row of `data`. */
 const Games = v.object({ column: v.string(), rows: v.array(Game) });
 
-const Answer = v.object({
+const Fields = v.object({
   answer: v.string(),
-  items: v.fallback(
-    v.pipe(
-      v.array(v.unknown()),
-      v.transform((list) => list.filter((item) => v.is(Item, item))),
-    ),
-    [],
-  ),
+  items: v.fallback(listOf(Item), []),
   assumptions: v.fallback(Strings, []),
   data: v.nullish(Data, null),
   /** What a limit cut from the result, in Portuguese. */
@@ -51,6 +57,22 @@ const Answer = v.object({
   /** Which game each row is about, when the rows name games (the replay opens from them). */
   games: v.fallback(v.nullable(Games), null),
 });
+
+/** The whole answer: a chart or games that do not match the rows are dropped. */
+export const Answer = v.pipe(
+  Fields,
+  v.transform((answer) => {
+    const { data, chart, games } = answer;
+    const has = (...names: (string | null)[]) =>
+      names.every((name) => name === null || data?.columns.includes(name));
+    return {
+      ...answer,
+      chart: data && chart && has(chart.x, ...chart.y, chart.series) ? chart : null,
+      games:
+        data && games && has(games.column) && games.rows.length === data.rows.length ? games : null,
+    };
+  }),
+);
 
 export type AskResponse = v.InferOutput<typeof Answer>;
 export type AnswerData = v.InferOutput<typeof Data>;
@@ -61,14 +83,5 @@ export type GameRef = v.InferOutput<typeof Game>;
 /** The answer, or null if the body is not one. */
 export function parseAskResponse(body: unknown): AskResponse | null {
   const result = v.safeParse(Answer, body);
-  if (!result.success) return null;
-  const { data, chart, games } = result.output;
-  const has = (...names: (string | null)[]) =>
-    names.every((name) => name === null || data?.columns.includes(name));
-  return {
-    ...result.output,
-    chart: data && chart && has(chart.x, ...chart.y, chart.series) ? chart : null,
-    games:
-      data && games && has(games.column) && games.rows.length === data.rows.length ? games : null,
-  };
+  return result.success ? result.output : null;
 }

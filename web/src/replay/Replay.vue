@@ -1,6 +1,7 @@
 <!-- The replay of one game: the score, the map between both rosters, the kills, the controls and the
      gold chart. This file owns the time and the layout; each part draws itself from them. -->
 <script setup lang="ts">
+import { useMediaQuery } from "@vueuse/core";
 import { onMounted, ref, shallowRef, useTemplateRef, watch } from "vue";
 import { clock } from "./format";
 import type { GameEvent } from "./parse";
@@ -14,7 +15,6 @@ import RiftMap from "./RiftMap.vue";
 import Roster from "./Roster.vue";
 import Scoreboard from "./Scoreboard.vue";
 import Transport from "./Transport.vue";
-import { useMediaQuery } from "./use-media-query";
 import { usePlayback } from "./use-playback";
 
 const props = defineProps<{ timeline: Timeline; start: number; label: string }>();

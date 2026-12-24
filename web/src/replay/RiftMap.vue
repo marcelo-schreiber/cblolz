@@ -1,5 +1,6 @@
 <!-- The minimap with the champions (PixiJS); hover or tap names the nearest one. -->
 <script setup lang="ts">
+import { useResizeObserver } from "@vueuse/core";
 import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from "vue";
 import { clock } from "./format";
 import { revealMap } from "./layout";
@@ -12,7 +13,6 @@ const { timeline, t } = defineProps<{ timeline: Timeline; t: number }>();
 const host = useTemplateRef("host");
 const tip = ref("");
 let rift: PixiRift | undefined;
-let sizer: ResizeObserver | undefined;
 
 const paint = () => rift?.frame(timeline.playersAt(t), timeline.markers, t);
 
@@ -22,16 +22,12 @@ defineExpose({ reveal: () => revealMap(host.value!) });
 onMounted(() => {
   rift = new PixiRift(host.value!, timeline);
   void rift.ready.then(paint);
-  // Pixi only follows the window: the map also changes size with the bars around it.
-  sizer = new ResizeObserver(() => {
-    rift?.resize();
-    paint();
-  });
-  sizer.observe(host.value!);
 });
-onBeforeUnmount(() => {
-  sizer?.disconnect();
-  rift?.destroy();
+onBeforeUnmount(() => rift?.destroy());
+// Pixi only follows the window: the map also changes size with the bars around it.
+useResizeObserver(host, () => {
+  rift?.resize();
+  paint();
 });
 watch(() => t, paint);
 

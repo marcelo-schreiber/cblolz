@@ -6,28 +6,7 @@
  * bound on size. Types and characters are strict, because a person reads these rows in a terminal.
  */
 
-export type Verdict = "right" | "wrong";
-
-export interface Item {
-  label: string;
-  value: string;
-}
-
-export interface Data {
-  columns: string[];
-  rows: unknown[][];
-}
-
-export interface Feedback {
-  verdict: Verdict;
-  comment: string;
-  question: string;
-  answer: string;
-  items: Item[];
-  assumptions: string[];
-  notes: string[];
-  data: Data | null;
-}
+import * as v from "valibot";
 
 export const MAX_BODY_BYTES = 32_768;
 
@@ -53,70 +32,50 @@ const MAX = {
 const FORBIDDEN =
   /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069]/;
 
-function text(value: unknown, max: number, allowEmpty = true): value is string {
-  return (
-    typeof value === "string" &&
-    value.length <= max &&
-    (allowEmpty || value.trim() !== "") &&
-    !FORBIDDEN.test(value)
+const text = (max: number) =>
+  v.pipe(
+    v.string(),
+    v.maxLength(max),
+    v.check((value) => !FORBIDDEN.test(value)),
   );
-}
+const texts = (count: number, max: number) => v.pipe(v.array(text(max)), v.maxLength(count));
 
-function texts(value: unknown, count: number, max: number): value is string[] {
-  return Array.isArray(value) && value.length <= count && value.every((v) => text(v, max));
-}
-
-function record(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function item(value: unknown): value is Item {
-  return record(value) && text(value.label, MAX.label) && text(value.value, MAX.value);
-}
-
-/** A cell is any JSON value (DuckDB lists and structs arrive as arrays and objects). */
-function cell(value: unknown): boolean {
-  if (value === null || typeof value === "number" || typeof value === "boolean") return true;
+/**
+ * A cell is any JSON value (DuckDB lists and structs arrive as arrays and objects). Not a schema of
+ * its own: a recursive union would try each level of a nested array twice, 2^depth times in all.
+ */
+function clean(value: unknown): boolean {
   if (typeof value === "string") return !FORBIDDEN.test(value);
-  if (Array.isArray(value)) return value.every(cell);
-  if (record(value)) return Object.entries(value).every(([k, v]) => !FORBIDDEN.test(k) && cell(v));
-  return false;
+  if (Array.isArray(value)) return value.every(clean);
+  if (typeof value !== "object" || value === null) return true;
+  return Object.entries(value).every(([key, child]) => !FORBIDDEN.test(key) && clean(child));
 }
 
-function data(value: unknown): value is Data {
-  if (!record(value) || !texts(value.columns, MAX.columns, MAX.column)) return false;
-  const width = value.columns.length;
-  return (
-    Array.isArray(value.rows) &&
-    value.rows.length <= MAX.rows &&
-    value.rows.every((row) => Array.isArray(row) && row.length === width && row.every(cell))
-  );
-}
+const Data = v.pipe(
+  v.object({
+    columns: texts(MAX.columns, MAX.column),
+    rows: v.pipe(v.array(v.array(v.pipe(v.unknown(), v.check(clean)))), v.maxLength(MAX.rows)),
+  }),
+  v.check(({ columns, rows }) => rows.every((row) => row.length === columns.length)),
+);
+
+const Feedback = v.object({
+  verdict: v.picklist(["right", "wrong"]),
+  comment: v.pipe(v.nullish(text(MAX.comment), ""), v.trim()),
+  question: v.pipe(text(MAX.question), v.trim(), v.nonEmpty()),
+  answer: text(MAX.answer),
+  items: v.pipe(
+    v.array(v.object({ label: text(MAX.label), value: text(MAX.value) })),
+    v.maxLength(MAX.items),
+  ),
+  assumptions: texts(MAX.texts, MAX.text),
+  notes: texts(MAX.texts, MAX.text),
+  data: v.nullish(Data, null),
+});
+
+export type Feedback = v.InferOutput<typeof Feedback>;
 
 export function parseFeedback(body: unknown): Feedback | null {
-  if (!record(body)) return null;
-  const { verdict, comment, question, answer, items, assumptions, notes } = body;
-  const rows = body.data ?? null;
-  if (
-    (verdict !== "right" && verdict !== "wrong") ||
-    !text(comment ?? "", MAX.comment) ||
-    !text(question, MAX.question, false) ||
-    !text(answer, MAX.answer) ||
-    !(Array.isArray(items) && items.length <= MAX.items && items.every(item)) ||
-    !texts(assumptions, MAX.texts, MAX.text) ||
-    !texts(notes, MAX.texts, MAX.text) ||
-    (rows !== null && !data(rows))
-  ) {
-    return null;
-  }
-  return {
-    verdict,
-    comment: ((comment as string | undefined) ?? "").trim(),
-    question: question.trim(),
-    answer,
-    items: items.map((i) => ({ label: i.label, value: i.value })),
-    assumptions,
-    notes,
-    data: rows === null ? null : { columns: rows.columns, rows: rows.rows },
-  };
+  const result = v.safeParse(Feedback, body, { abortEarly: true });
+  return result.success ? result.output : null;
 }
