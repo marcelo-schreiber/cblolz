@@ -102,6 +102,7 @@ Feedback (in `feedback/`): `pnpm dev` (local D1), `pnpm run verify`, `pnpm run d
 - `kill_participation` is ours, (kills + assists) / the team's kills: Riot's divides by the opponents' kills in patches 12.3–12.14 (up to 6.5) and does not exist before.
 - `dragon_soul` = type of a team's 4th elemental dragon from version 9.23 on (same as Riot's event in 581 of 581 games; the event is missing in 11).
 - First blood after an execution: whoever the match JSON says; if nobody, the execution.
+- v4's `firstBloodAssist` is always false: it comes from the kill in the timeline.
 - v4 timelines stop at the last whole minute: the adapter adds the end frame.
 - Promotions held per split ("Split 2 Promotion") are `competition = 'promotion'` with `split` NULL.
 

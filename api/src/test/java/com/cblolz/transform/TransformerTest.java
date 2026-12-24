@@ -100,6 +100,13 @@ class TransformerTest {
         .containsExactly(
             List.of("Flamengo Esports", "18", "10", "4", "Ocean", "1"),
             List.of("Vorax", "3", "1", "0", "null", "0"));
+    // Riot leaves first_blood_assist false in v4: it comes from the kill.
+    assertThat(
+            query(
+                db,
+                "SELECT (SELECT count(*) FROM player_game_stats WHERE first_blood_assist),"
+                    + " (SELECT len(assisting_player_ids) FROM game_events WHERE first_blood)"))
+        .containsExactly(List.of("3", "3"));
     // Unknown, never zero.
     assertThat(
             query(

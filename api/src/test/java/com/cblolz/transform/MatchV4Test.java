@@ -52,7 +52,7 @@ class MatchV4Test {
     JsonNode v4 = JSON.readTree(MATCH);
     assertThat(MatchV4.is(v4)).isTrue();
 
-    JsonNode match = MatchV4.match(v4);
+    JsonNode match = MatchV4.match(v4, JSON.readTree(TIMELINE));
 
     assertThat(MatchV4.is(match)).isFalse();
     assertThat(match.path("gameDuration").asInt()).isEqualTo(125);
@@ -76,7 +76,8 @@ class MatchV4Test {
 
   @Test
   void whatV4LacksIsUnknownNotZeroNorMissing() throws Exception {
-    JsonNode player = MatchV4.match(JSON.readTree(MATCH)).path("participants").path(0);
+    JsonNode player =
+        MatchV4.match(JSON.readTree(MATCH), JSON.readTree(TIMELINE)).path("participants").path(0);
 
     for (String field : new String[] {"objectivesStolen", "totalTimeSpentDead", "spell1Casts"}) {
       assertThat(Transformer.intOrNull(player, field)).as(field).isNull();
@@ -106,6 +107,7 @@ class MatchV4Test {
   @Test
   void anUnknownResultStops() throws Exception {
     JsonNode v4 = JSON.readTree(MATCH.replace("\"Fail\"", "\"Remake\""));
-    assertThatThrownBy(() -> MatchV4.match(v4)).hasMessageContaining("Remake");
+    assertThatThrownBy(() -> MatchV4.match(v4, JSON.readTree(TIMELINE)))
+        .hasMessageContaining("Remake");
   }
 }

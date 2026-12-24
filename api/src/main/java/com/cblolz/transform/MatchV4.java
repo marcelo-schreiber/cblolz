@@ -5,8 +5,10 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Riot's match-v4 JSON (games before 2022) in the shape of match-v5, so the rest of the transform
@@ -46,15 +48,25 @@ final class MatchV4 {
     return match.has("participantIdentities");
   }
 
-  /** The match JSON, as v5 has it. */
-  static JsonNode match(JsonNode v4) {
+  /**
+   * The match JSON, as v5 has it.
+   *
+   * @param timeline the v4 timeline: only it knows who assisted the first blood
+   */
+  static JsonNode match(JsonNode v4, JsonNode timeline) {
     ObjectNode match = JSON.objectNode();
     match.set("gameVersion", v4.path("gameVersion"));
     match.set("gameDuration", v4.path("gameDuration"));
     ArrayNode participants = match.putArray("participants");
     Map<Integer, Integer> deaths = new HashMap<>();
+    Set<Integer> firstBloodAssists = firstBloodAssists(timeline);
     for (JsonNode p : v4.path("participants")) {
-      participants.add(participant(p));
+      ObjectNode participant = participant(p);
+      // Always false in v4, whoever assisted.
+      participant.put(
+          "firstBloodAssist",
+          firstBloodAssists.contains(Transformer.requiredInt(p, "participantId")));
+      participants.add(participant);
       deaths.merge(
           Transformer.requiredInt(p, "teamId"),
           Transformer.requiredInt(p.path("stats"), "deaths"),
@@ -67,6 +79,21 @@ final class MatchV4 {
       teams.add(team(team, deaths.getOrDefault(id == 100 ? 200 : 100, 0)));
     }
     return match;
+  }
+
+  /** Who assisted the first kill made by a player, the one v4 gives the first blood for. */
+  private static Set<Integer> firstBloodAssists(JsonNode timeline) {
+    Set<Integer> assists = new HashSet<>();
+    for (JsonNode frame : timeline.path("frames")) {
+      for (JsonNode event : frame.path("events")) {
+        if ("CHAMPION_KILL".equals(event.path("type").asText())
+            && event.path("killerId").asInt() != 0) {
+          event.path("assistingParticipantIds").forEach(id -> assists.add(id.asInt()));
+          return assists;
+        }
+      }
+    }
+    return assists;
   }
 
   private static ObjectNode participant(JsonNode v4) {

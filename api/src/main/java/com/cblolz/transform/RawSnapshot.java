@@ -73,7 +73,7 @@ final class RawSnapshot {
     JsonNode match = gzipJson(root.resolve("games").resolve(id + ".json.gz"));
     JsonNode timeline = gzipJson(root.resolve("timelines").resolve(id + ".json.gz"));
     return MatchV4.is(match)
-        ? new RiotGame(MatchV4.match(match), MatchV4.timeline(timeline, match))
+        ? new RiotGame(MatchV4.match(match, timeline), MatchV4.timeline(timeline, match))
         : new RiotGame(match, timeline);
   }
 
