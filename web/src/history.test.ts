@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import type { AskResponse } from "./api";
+import type { AskResponse } from "./answer";
 import { clearHistory, loadHistory, saveAnswer } from "./history";
 
 const answer = (text: string): AskResponse => ({

@@ -2,7 +2,7 @@
  * The API's chart (column names) resolved against its rows (column indices). The API already
  * checked it; anything that still does not fit gives no chart, never a guess.
  */
-import type { AnswerChart, AnswerData } from "../api";
+import type { AnswerChart, AnswerData } from "../answer";
 
 export type Cell = string | number | boolean | null;
 type ChartType = AnswerChart["type"];

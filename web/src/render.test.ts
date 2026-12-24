@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { AskResponse } from "./api";
+import type { AskResponse } from "./answer";
 import { formatCell } from "./format";
 import { renderAnswer } from "./render";
 

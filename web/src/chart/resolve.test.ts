@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { AnswerChart } from "../api";
+import type { AnswerChart } from "../answer";
 import { resolveChart } from "./resolve";
 
 const chart = (type: AnswerChart["type"], x: string, series: string | null = null) => ({

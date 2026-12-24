@@ -2,7 +2,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { clock } from "./format";
-import type { GameEvent } from "./types";
+import type { GameEvent } from "./parse";
 import type { Timeline } from "./timeline";
 import { describe } from "./words";
 import EventIcon from "./EventIcon.vue";

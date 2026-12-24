@@ -4,7 +4,8 @@
  * interpolated value (it sets text, never HTML), and nothing here uses unsafeHTML.
  */
 import { html, nothing, render, svg, type TemplateResult } from "lit";
-import type { AnswerData, AnswerItem, AskError, AskResponse, GameRef } from "./api";
+import type { AnswerData, AnswerItem, AskResponse, GameRef } from "./answer";
+import type { AskError } from "./api";
 import type { SavedAnswer } from "./history";
 import { clock } from "./chart/chart-format";
 import type { CzChart } from "./chart/chart-element";

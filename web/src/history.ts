@@ -4,7 +4,7 @@
  * storage is checked like an API response (anything could have written it), and the page shows it
  * as text only, as any answer.
  */
-import { parseAskResponse, type AskResponse } from "./api";
+import { parseAskResponse, type AskResponse } from "./answer";
 import { MAX_QUESTION_LENGTH } from "./config";
 
 export interface SavedAnswer {

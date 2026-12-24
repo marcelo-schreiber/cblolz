@@ -1,60 +1,31 @@
 import { describe, expect, it } from "vitest";
-import { parseReplay, youtube } from "./parse";
+import game from "./game.fixture.json";
+import { parseReplay } from "./parse";
 
-const player = (i: number) => ({
-  nickname: `P${i}`,
-  side: i < 5 ? "blue" : "red",
-  ddragon_key: "Aatrox",
-  items: [3071, 0, "x"],
-});
-
-function replay(game: Record<string, unknown> = {}, players = [...Array(10).keys()].map(player)) {
-  return {
-    game: {
-      id: "LOLTMNT01_1",
-      duration_seconds: 1800,
-      ddragon_version: "16.17.1",
-      vod_game_start: "https://youtu.be/abc?t=100",
-      vod_url: null,
-      ...game,
-    },
-    players,
-    events: [],
-    team_frames: [{ minute: 0, team_id: 1, gold: 2500, gold_diff: 0 }],
-    player_frames: [],
-    item_purchases: [],
-  };
-}
+/** A real game with changes, as the page would get it. */
+const parse = (change: object = {}, player: object = {}) =>
+  parseReplay({
+    ...game,
+    game: { ...game.game, ...change },
+    players: [{ ...game.players[0], ...player }, ...game.players.slice(1)],
+  });
 
 describe("parseReplay", () => {
-  it("keeps a well-formed replay and only real item ids", () => {
-    const parsed = parseReplay(replay());
-
-    expect(parsed?.game.vod_game_start).toBe("https://youtu.be/abc?t=100");
-    expect(parsed?.players[0]!.items).toEqual([3071]);
+  it("reads a real game", () => {
+    expect(parse()?.players.map((p) => p.items)).toEqual(game.players.map((p) => p.items));
   });
 
-  it("turns anything that would build a strange URL into nothing", () => {
-    const parsed = parseReplay(
-      replay({ vod_game_start: "javascript:alert(1)", vod_url: "https://evil.example/v" }, [
-        ...[...Array(9).keys()].map(player),
-        { ...player(9), ddragon_key: "../../x" },
-      ]),
-    );
+  it("lets nothing strange become a URL", () => {
+    expect(parse({ ddragon_version: "../1" })).toBeNull();
+    expect(parse({}, { items: ["../x"] })).toBeNull();
+    expect(parse({}, { ddragon_key: "../../x" })?.players[0]!.ddragon_key).toBe("");
 
-    expect(parsed?.game.vod_game_start).toBeNull();
-    expect(parsed?.game.vod_url).toBeNull();
-    expect(parsed?.players[9]!.ddragon_key).toBe("");
-    expect(parseReplay(replay({ ddragon_version: "../1" }))).toBeNull();
-  });
-});
-
-describe("youtube", () => {
-  it("keeps https YouTube links only", () => {
-    expect(youtube("https://www.youtube.com/watch?v=x")).toBe("https://www.youtube.com/watch?v=x");
-    expect(youtube("http://youtu.be/x")).toBeNull();
-    expect(youtube("https://user@youtu.be/x")).toBeNull();
-    expect(youtube("https://youtu.be.evil.example/x")).toBeNull();
-    expect(youtube(7)).toBeNull();
+    const video = (url: unknown) => parse({ vod_url: url })?.game.vod_url;
+    expect(video("https://www.youtube.com/watch?v=x")).toBe("https://www.youtube.com/watch?v=x");
+    expect(video("https://youtu.be/x?t=1")).toBe("https://youtu.be/x?t=1");
+    expect(video("http://youtu.be/x")).toBeNull();
+    expect(video("https://user@youtu.be/x")).toBeNull();
+    expect(video("https://youtu.be.evil.example/x")).toBeNull();
+    expect(video("javascript:alert(1)")).toBeNull();
   });
 });

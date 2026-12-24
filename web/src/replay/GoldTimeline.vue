@@ -2,7 +2,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, useTemplateRef, watch } from "vue";
 import { clock } from "./format";
-import type { GameEvent } from "./types";
+import type { GameEvent } from "./parse";
 import { GoldChart } from "./gold-chart";
 import { keyAction, type KeyAction } from "./keys";
 import { EVENTS } from "./event-icons";

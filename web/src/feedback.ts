@@ -3,7 +3,7 @@
  * the API on Render), with the question and the answer as the page showed them: a candidate for the
  * eval dataset. One verdict per answer; sending never blocks or breaks the page.
  */
-import type { AskResponse } from "./api";
+import type { AskResponse } from "./answer";
 import { h } from "./render";
 
 export type Verdict = "right" | "wrong";

@@ -1,6 +1,6 @@
 // One game being replayed, and what follows from it at any game time (seconds). Plain data and
 // plain functions of `t`: no framework, no DOM, no globals.
-import type { GameEvent, Player, PlayerFrame, Replay } from "./types";
+import type { GameEvent, Player, PlayerFrame, Replay } from "./parse";
 
 export type Side = "blue" | "red";
 

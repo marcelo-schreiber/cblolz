@@ -1,6 +1,6 @@
 // The replay in words (pt-BR): what the readouts, tooltips and screen readers say.
 import { eventLabel, signedK } from "./format";
-import type { GameEvent } from "./types";
+import type { GameEvent } from "./parse";
 import type { PlayerAt, Side, TeamTally, Timeline } from "./timeline";
 
 export function plural(n: number, one: string, many: string): string {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ask, fetchReplay, fetchStatus, parseAskResponse } from "./api";
+import { parseAskResponse } from "./answer";
+import { ask, fetchReplay, fetchStatus } from "./api";
 
 function json(status: number, body: unknown, headers: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body), {

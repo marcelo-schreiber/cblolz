@@ -1,0 +1,74 @@
+/**
+ * What POST /api/ask answers, and its check: an LLM chose much of it, so each field is checked
+ * before the page uses it. A broken extra (a chart, a list) is dropped; without an answer there is
+ * nothing to show.
+ */
+import * as v from "valibot";
+
+const Strings = v.array(v.string());
+
+const Data = v.object({ columns: Strings, rows: v.array(v.array(v.unknown())) });
+
+/** One line of a list answer: a name and its number, already formatted ("46,7%"). */
+const Item = v.object({ label: v.string(), value: v.string() });
+
+/** A type and column names of `data`, never values: the browser draws the rows. */
+const Chart = v.object({
+  type: v.picklist(["bar", "line", "pie", "scatter"]),
+  x: v.string(),
+  y: v.pipe(Strings, v.minLength(1)),
+  series: v.nullish(v.string(), null),
+});
+
+/** A games.id: letters, digits and underscores (it goes into a URL path). */
+export const GameId = v.pipe(v.string(), v.regex(/^[A-Za-z0-9_]{1,64}$/));
+
+/** A game an answer row is about: its name from the data and, for a play, its second. */
+const Game = v.object({
+  id: GameId,
+  label: v.pipe(v.string(), v.maxLength(200)),
+  t: v.nullish(v.pipe(v.number(), v.integer(), v.minValue(0)), null),
+  vod: v.fallback(v.boolean(), false),
+});
+
+/** `column` holds the game ids (not shown); `rows` has one entry per row of `data`. */
+const Games = v.object({ column: v.string(), rows: v.array(Game) });
+
+const Answer = v.object({
+  answer: v.string(),
+  items: v.fallback(
+    v.pipe(
+      v.array(v.unknown()),
+      v.transform((list) => list.filter((item) => v.is(Item, item))),
+    ),
+    [],
+  ),
+  assumptions: v.fallback(Strings, []),
+  data: v.nullish(Data, null),
+  /** What a limit cut from the result, in Portuguese. */
+  notes: v.fallback(Strings, []),
+  chart: v.fallback(v.nullable(Chart), null),
+  /** Which game each row is about, when the rows name games (the replay opens from them). */
+  games: v.fallback(v.nullable(Games), null),
+});
+
+export type AskResponse = v.InferOutput<typeof Answer>;
+export type AnswerData = v.InferOutput<typeof Data>;
+export type AnswerItem = v.InferOutput<typeof Item>;
+export type AnswerChart = v.InferOutput<typeof Chart>;
+export type GameRef = v.InferOutput<typeof Game>;
+
+/** The answer, or null if the body is not one. */
+export function parseAskResponse(body: unknown): AskResponse | null {
+  const result = v.safeParse(Answer, body);
+  if (!result.success) return null;
+  const { data, chart, games } = result.output;
+  const has = (...names: (string | null)[]) =>
+    names.every((name) => name === null || data?.columns.includes(name));
+  return {
+    ...result.output,
+    chart: data && chart && has(chart.x, ...chart.y, chart.series) ? chart : null,
+    games:
+      data && games && has(games.column) && games.rows.length === data.rows.length ? games : null,
+  };
+}

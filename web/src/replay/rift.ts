@@ -3,7 +3,7 @@ import "pixi.js/unsafe-eval"; // no eval at runtime: works under a CSP without '
 import { Application, Assets, Container, Graphics, Sprite, type Texture } from "pixi.js";
 import { mapToUnit } from "./format";
 import type { PlayerAt, Timeline } from "./timeline";
-import type { GameEvent } from "./types";
+import type { GameEvent } from "./parse";
 
 const BLUE = 0x3aa0ff;
 const RED = 0xff4655;

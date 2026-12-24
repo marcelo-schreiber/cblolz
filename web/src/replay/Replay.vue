@@ -3,7 +3,7 @@
 <script setup lang="ts">
 import { onMounted, ref, shallowRef, useTemplateRef, watch } from "vue";
 import { clock } from "./format";
-import type { GameEvent } from "./types";
+import type { GameEvent } from "./parse";
 import type { KeyAction } from "./keys";
 import { fitMap, WIDE } from "./layout";
 import type { Timeline } from "./timeline";

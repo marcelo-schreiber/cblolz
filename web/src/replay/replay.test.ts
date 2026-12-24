@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { nextTick } from "vue";
 import game from "./game.fixture.json";
-import type { GameEvent, Replay } from "./types";
+import type { GameEvent, Replay } from "./parse";
 
 vi.mock("./rift", () => ({
   PixiRift: class {
@@ -32,7 +32,7 @@ async function open(start = 0, change: Partial<Replay["game"]> = {}, events?: Ga
   Object.assign(replay.game, change);
   if (events) replay.events = events;
   close = mountReplay(screen, replay, {
-    id: replay.game.id,
+    id: game.game.id,
     label: "LOUD x paiN Gaming",
     // A play opens 5 s before it.
     t: start === 0 ? null : start + 5,
@@ -162,15 +162,11 @@ const event = (event_type: string, team_id: number, subtype: string | null = nul
   t: 600,
   event_type,
   subtype,
-  team: null,
   team_id,
   killer: null,
   victim: null,
   assists: null,
   lane: null,
-  first_blood: false,
-  bounty_gold: null,
-  shutdown_gold: null,
   x: null,
   y: null,
 });

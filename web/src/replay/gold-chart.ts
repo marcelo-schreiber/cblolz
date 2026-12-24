@@ -3,7 +3,7 @@
 import uPlot from "uplot";
 import "uplot/dist/uPlot.min.css";
 import { signedK } from "./format";
-import type { GameEvent } from "./types";
+import type { GameEvent } from "./parse";
 import { eventIcon } from "./event-icons";
 import type { Timeline } from "./timeline";
 

@@ -2,14 +2,8 @@
  * The page's behaviour: the server's status (Render's free plan sleeps, and its worker can be
  * restarting), the question form, the waits the API asks for, and the result area.
  */
-import {
-  ask,
-  fetchReplay,
-  type AskError,
-  type AskResponse,
-  type GameRef,
-  type ServerStatus,
-} from "./api";
+import type { AskResponse, GameRef } from "./answer";
+import { ask, fetchReplay, type AskError, type ServerStatus } from "./api";
 import { MAX_QUESTION_LENGTH } from "./config";
 import { renderFeedback, sendFeedback } from "./feedback";
 import { formatWait } from "./format";

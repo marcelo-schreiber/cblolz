@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { AskResponse } from "./api";
+import type { AskResponse } from "./answer";
 import { feedbackPayload, renderFeedback, type FeedbackPayload } from "./feedback";
 
 const RESPONSE: AskResponse = {

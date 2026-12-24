@@ -1,9 +1,9 @@
 // The replay's entry point, loaded only when someone opens a replay (it brings Vue and PixiJS along).
 import { createApp } from "vue";
-import type { GameRef } from "../api";
+import type { GameRef } from "../answer";
 import ReplayScreen from "./ReplayScreen.vue";
 import { Timeline } from "./timeline";
-import type { Replay } from "./types";
+import type { Replay } from "./parse";
 
 /** Seconds of the game shown before a play, so it is seen coming. */
 const LEAD_IN = 5;

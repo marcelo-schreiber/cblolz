@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
-import type { Replay } from "./types";
+import type { Replay } from "./parse";
 import game from "./game.fixture.json";
 import { Timeline } from "./timeline";
 
