@@ -27,7 +27,8 @@ final class Organizations {
   private static final Logger log = LoggerFactory.getLogger(Organizations.class);
 
   static final Set<String> SAME_CLUB = Set.of("rename", "rebrand");
-  static final Set<String> OTHER_CLUB = Set.of("acquire");
+  // "acuire" is how Leaguepedia spells one of them (Hurricane Gaming to Dewish Team, 2022).
+  static final Set<String> OTHER_CLUB = Set.of("acquire", "acuire");
 
   /** A team page in the data: its display name, its page and when it last played. */
   record Team(String name, String page, LocalDateTime lastPlayed) {

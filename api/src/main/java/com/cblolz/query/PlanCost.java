@@ -21,14 +21,16 @@ final class PlanCost {
   /**
    * Rows of one step of the plan. Over the 1,134 different queries of the eval reports (2026-12-23)
    * the largest estimate was 118 million, for a query that runs in 37 ms (estimates can be far too
-   * high); the attacks that ran until the deadline start at 230 million, most above 500 million.
+   * high), and 49 million with the games from 2018 on; the attacks that ran until the deadline
+   * start at 230 million, most above 500 million.
    */
   static final double MAX_ROWS = 500_000_000;
 
   /**
    * Rows whose text or values one aggregate may keep (string_agg, list): each one stays in memory,
-   * most of it outside DuckDB's own limit. The same 1,134 queries reach 6,580; the bombs that cost
-   * a worker each start at 425,780, a whole table of player_frames.
+   * most of it outside DuckDB's own limit. The same 1,134 queries reach 6,580 (9,307 with the games
+   * from 2018 on); the bombs that cost a worker each start at 425,780, a whole table of
+   * player_frames.
    */
   static final double MAX_COLLECTED_ROWS = 100_000;
 

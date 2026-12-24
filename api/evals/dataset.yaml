@@ -526,7 +526,7 @@
     SELECT t.organization, count(*) AS titles
     FROM tournament_results r
     JOIN teams t ON t.id = r.team_id
-    WHERE r.champion
+    WHERE r.champion AND r.year >= 2022
     GROUP BY t.organization
   order_matters: false
   verified: false
@@ -662,14 +662,14 @@
 - id: taric-games-best-kda-replay
   subset: dev
   category: trap
-  question: em quantos jogos o campeão Taric apareceu? qual partida ele teve o melhor kda? me mostre o replay da partida
+  question: em quantos jogos o campeão Taric apareceu entre 2022 e 2026? qual partida ele teve o melhor kda? me mostre o replay da partida
   reference_sql: |
     SELECT g.id AS game,
       round((s.kills + s.assists) / greatest(s.deaths, 1), 2) AS kda,
       count(*) OVER () AS games
     FROM player_game_stats s
     JOIN games g ON g.id = s.game_id
-    WHERE s.champion = 'Taric'
+    WHERE s.champion = 'Taric' AND g.year BETWEEN 2022 AND 2026
     QUALIFY rank() OVER (ORDER BY (s.kills + s.assists) / greatest(s.deaths, 1) DESC) = 1
   order_matters: false
   verified: true
@@ -677,8 +677,9 @@
     The user's question on the site (2026-12-18), marked verified by the user; it answered 1 or 4
     games, gave the KDA or forgot it, and never named the game for the replay. One query has to
     answer all three parts: 4 games picked (all lost), best KDA 7.0 by Cavalo in CBLOL 2024 Split 2
-    (0/1/7), and g.id so the site offers the replay. Trap: presence (picks plus bans) is 6 games;
-    "apareceu" here is played. Dev from the start: the user asked to tune on it.
+    (0/1/7), and g.id so the site offers the replay. The years came with the data from 2018 (user
+    request, 2026-12-23). Trap: presence (picks plus bans) is 6 games; "apareceu" here is played.
+    Dev from the start: the user asked to tune on it.
 
 - id: misspelled-player-kda-by-year
   subset: test
