@@ -1,7 +1,11 @@
-import { describe, expect, it } from "vitest";
-import type { AskResponse } from "./answer";
-import { formatCell } from "./format";
-import { renderAnswer } from "./render";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createApp, type App } from "vue";
+import type { AskResponse } from "../answer";
+import { loadChart } from "../chart/load";
+import { formatCell } from "../format";
+import Answer from "./Answer.vue";
+
+vi.mock("../chart/load", () => ({ loadChart: vi.fn(async () => {}) }));
 
 const HOSTILE = '<img src=x onerror="alert(1)"><script>alert(2)</script>';
 
@@ -18,16 +22,24 @@ function answer(overrides: Partial<AskResponse> = {}): AskResponse {
   };
 }
 
-describe("renderAnswer", () => {
+let app: App | undefined;
+afterEach(() => app?.unmount());
+
+function show(question: string, response: AskResponse): HTMLElement {
+  app = createApp(Answer, { question, response, saved: false, options: { baseUrl: "" } });
+  const holder = document.createElement("div");
+  app.mount(holder);
+  return holder;
+}
+const text = (e: Element | null | undefined) => e?.textContent?.trim();
+
+describe("an answer", () => {
   it("shows the answer, the rows and the assumptions, never SQL", () => {
-    const view = renderAnswer("Quem?", answer());
+    const view = show("Quem?", answer());
 
     expect(view.querySelector(".result-question")?.textContent).toBe("Quem?");
     expect(view.querySelector(".result-answer")?.textContent).toBe("Disamis, com 7.");
-    expect([...view.querySelectorAll("th")].map((th) => th.textContent)).toEqual([
-      "player",
-      "first bloods",
-    ]);
+    expect([...view.querySelectorAll("th")].map(text)).toEqual(["player", "first bloods"]);
     expect([...view.querySelectorAll("td")].map((td) => td.textContent)).toEqual(["Disamis", "7"]);
     expect(view.querySelector("td:last-child")?.className).toBe("num");
     expect([...view.querySelectorAll(".result-sub")].map((t) => t.textContent)).toEqual([
@@ -40,7 +52,7 @@ describe("renderAnswer", () => {
   });
 
   it("never turns what the LLM wrote into HTML", () => {
-    const view = renderAnswer(
+    const view = show(
       HOSTILE,
       answer({
         answer: HOSTILE,
@@ -55,7 +67,7 @@ describe("renderAnswer", () => {
     expect(view.querySelector("script")).toBeNull();
     expect(view.querySelector(".result-answer")?.textContent).toBe(HOSTILE);
     expect(view.querySelector("td")?.textContent).toBe(HOSTILE);
-    expect(view.querySelector(".answer-label")?.textContent).toBe(HOSTILE);
+    expect(text(view.querySelector(".answer-label"))).toBe(HOSTILE);
   });
 
   const charted = (overrides: Partial<AskResponse> = {}) =>
@@ -75,16 +87,25 @@ describe("renderAnswer", () => {
       ...overrides,
     });
 
-  it("shows a chart with the rows one tab away, instead of the list", () => {
-    const view = renderAnswer("Top 2?", charted());
+  it("shows a chart with the rows one tab away, instead of the list", async () => {
+    const view = show("Top 2?", charted());
 
     const tabs = [...view.querySelectorAll('[role="tab"]')];
     expect(tabs.map((t) => t.textContent?.trim())).toEqual(["Gráfico de barras", "Dados (2)"]);
     expect(tabs.map((t) => t.getAttribute("aria-selected"))).toEqual(["true", "false"]);
-    expect(view.querySelector("cz-chart")).not.toBeNull();
+    await vi.waitFor(() => expect(view.querySelector("cz-chart")).not.toBeNull());
     expect(view.querySelector<HTMLElement>("#panel-data")?.hidden).toBe(true);
     expect(view.querySelectorAll("#panel-data td")).toHaveLength(4);
     expect(view.querySelector(".answer-list")).toBeNull();
+  });
+
+  it("shows the list and the rows when the chart's code does not load", async () => {
+    vi.mocked(loadChart).mockRejectedValueOnce(new Error("offline"));
+    const view = show("Top 2?", charted());
+
+    await vi.waitFor(() => expect(view.querySelectorAll(".answer-list li")).toHaveLength(2));
+    expect(view.querySelector('[role="tab"]')).toBeNull();
+    expect(view.querySelectorAll("td")).toHaveLength(4);
   });
 });
 
@@ -93,7 +114,7 @@ describe("games in an answer", () => {
   const ref = (id: string, t: number | null) => ({ id, label: `Jogo ${id}`, t, vod: false });
 
   it("one game: a button under the answer, and its id never shown", () => {
-    const view = renderAnswer(
+    const view = show(
       "Primeiro abate?",
       answer({
         data: { columns: ["Jogador", "Jogo", "Segundo do lance"], rows: [["Tutsz", GAME, 448]] },
@@ -105,15 +126,12 @@ describe("games in an answer", () => {
     expect(open?.textContent?.trim()).toBe("Assistir ao lance (7:28)");
     expect(open?.getAttribute("aria-label")).toBe(`Assistir ao lance (7:28): Jogo ${GAME}`);
     expect(view.querySelector(".replay-game")?.textContent).toBe(`Jogo ${GAME}`);
-    expect([...view.querySelectorAll("th")].map((th) => th.textContent)).toEqual([
-      "Jogador",
-      "Segundo do lance",
-    ]);
+    expect([...view.querySelectorAll("th")].map(text)).toEqual(["Jogador", "Segundo do lance"]);
     expect([...view.querySelectorAll("td")].map((td) => td.textContent)).not.toContain(GAME);
   });
 
   it("several games: a button on each row", () => {
-    const view = renderAnswer(
+    const view = show(
       "Jogos mais longos?",
       answer({
         data: {
@@ -129,7 +147,10 @@ describe("games in an answer", () => {
 
     expect(view.querySelector(".replay-open")).toBeNull();
     const rows = [...view.querySelectorAll("tbody [data-replay]")];
-    expect(rows.map((b) => b.getAttribute("data-replay"))).toEqual(["0", "1"]);
+    expect(rows.map((b) => b.getAttribute("aria-label"))).toEqual([
+      "Assistir ao jogo: Jogo A_1",
+      "Assistir ao jogo: Jogo B_2",
+    ]);
     expect(rows[0]!.textContent?.trim()).toBe("Assistir");
     expect(view.querySelector("tbody .replay-game")?.textContent).toBe("Jogo A_1");
   });

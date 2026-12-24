@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { AskResponse } from "./answer";
-import { feedbackPayload, renderFeedback, type FeedbackPayload } from "./feedback";
+import { createApp, nextTick } from "vue";
+import type { AskResponse } from "../answer";
+import { feedbackPayload, type FeedbackPayload } from "../feedback";
+import Feedback from "./Feedback.vue";
 
 const RESPONSE: AskResponse = {
   answer: "Os líderes em first blood:",
@@ -24,26 +26,30 @@ describe("feedbackPayload", () => {
   });
 });
 
-describe("renderFeedback", () => {
+describe("right or wrong", () => {
   function mount(results: boolean[]) {
     const sent: FeedbackPayload[] = [];
-    const view = renderFeedback("Quem?", RESPONSE, async (payload) => {
-      sent.push(payload);
-      return results.shift() ?? true;
-    });
-    document.body.replaceChildren(view);
-    const q = <T extends HTMLElement>(selector: string) => view.querySelector<T>(selector)!;
-    return { view, sent, q };
+    const fetch = (async (_url: unknown, init: RequestInit) => {
+      sent.push(JSON.parse(String(init.body)));
+      return new Response(null, { status: (results.shift() ?? true) ? 204 : 503 });
+    }) as typeof globalThis.fetch;
+    const options = { baseUrl: "", feedbackUrl: "", fetch };
+    createApp(Feedback, { question: "Quem?", response: RESPONSE, options }).mount(document.body);
+    const q = <T extends HTMLElement>(selector: string) =>
+      document.body.querySelector<T>(selector)!;
+    return { sent, q };
   }
   const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
   it("asks for an optional comment before sending wrong", async () => {
     const { sent, q } = mount([true]);
     q<HTMLButtonElement>('[data-verdict="wrong"]').click();
+    await nextTick();
     expect(sent).toEqual([]);
     expect(q(".feedback-form").hidden).toBe(false);
 
     q<HTMLTextAreaElement>("textarea").value = "Faltou o Brance.";
+    q("textarea").dispatchEvent(new Event("input"));
     q<HTMLFormElement>(".feedback-form").requestSubmit();
     await tick();
 

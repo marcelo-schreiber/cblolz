@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import page from "../index.html?raw";
-import { start, type App, type AppOptions } from "./app";
-import game from "./replay/game.fixture.json";
+import { createSSRApp, nextTick, type App as VueApp } from "vue";
+import { prerender } from "../prerender";
+import game from "../replay/game.fixture.json";
+import App from "./App.vue";
+import type { PageOptions } from "./use-asking";
 
 // The replay's map (WebGL) and chart (canvas) have nothing to draw on here.
 const freed = vi.hoisted(() => vi.fn());
-vi.mock("./replay/rift", () => ({
+vi.mock("../replay/rift", () => ({
   PixiRift: class {
     ready = Promise.resolve();
     frame() {}
@@ -76,28 +78,51 @@ const until = async (check: () => boolean, ms = 2000) => {
   }
 };
 
-let app: App | undefined;
+let app: VueApp | undefined;
+const html = await prerender();
 
 beforeEach(() => {
-  const parsed = new DOMParser().parseFromString(page, "text/html");
-  parsed.querySelectorAll("script").forEach((script) => script.remove());
-  document.body.replaceChildren(...parsed.body.childNodes);
+  document.body.innerHTML = `<div id="app">${html}</div>`;
   window.history.replaceState(null, "", "/");
   localStorage.clear();
 });
 
-afterEach(() => app?.stop());
+afterEach(() => {
+  app?.unmount();
+  app = undefined;
+});
 
-function launch(api: ReturnType<typeof fakeApi>, extra: Partial<AppOptions> = {}) {
-  app = start(document, {
+/** Opens the page as main.ts does, over the HTML the build wrote. */
+function launch(api: Pick<ReturnType<typeof fakeApi>, "fetch">, extra: Partial<PageOptions> = {}) {
+  const options: PageOptions = {
     baseUrl: "",
     fetch: api.fetch,
     pollDelayMs: { starting: 1, offline: 1, unavailable: 1 },
     wakeTimeoutMs: 500,
     backgroundPollMs: 50,
     ...extra,
-  });
-  return app;
+  };
+  app = createSSRApp(App, { options });
+  app.mount("#app");
+}
+
+const status = () => $("#server-status").textContent;
+const ready = () => until(() => status() === "Pronto");
+
+/** Types a question, sends it and waits for what comes back. */
+async function ask(question: string) {
+  const box = $<HTMLTextAreaElement>("#question");
+  box.value = question;
+  box.dispatchEvent(new Event("input"));
+  $<HTMLFormElement>("#ask-form").requestSubmit();
+  await nextTick();
+  await until(() => $("#ask-button").textContent?.trim() !== "Perguntando…");
+}
+
+async function click(selector: string) {
+  $(selector).click();
+  await nextTick();
+  await nextTick();
 }
 
 function setVisibility(state: DocumentVisibilityState) {
@@ -110,17 +135,16 @@ describe("the status in the corner", () => {
 
   it("says the server is waking up while the first check is slow", async () => {
     const api = fakeApi(["ready"], [], 80);
-    const app = launch(api, { slowCheckMs: 20 });
+    launch(api, { slowCheckMs: 20 });
 
-    await until(() => $("#server-status").textContent === "Acordando");
-    await until(() => app.status() === "ready");
-    expect($("#server-status").textContent).toBe("Pronto");
+    await until(() => status() === "Acordando");
+    await ready();
   });
 
   it("a hidden page stops checking and lets the server sleep", async () => {
     const api = fakeApi(["ready"], []);
-    const app = launch(api, { refreshMs: 20 });
-    await until(() => app.status() === "ready");
+    launch(api, { refreshMs: 20 });
+    await ready();
     setVisibility("hidden");
     const before = api.statusCalls();
 
@@ -133,14 +157,14 @@ describe("the status in the corner", () => {
 
   it("an old ready is checked again before asking", async () => {
     const api = fakeApi(["ready", "starting", "ready"], [() => json(200, ANSWER)]);
-    const app = launch(api, { refreshMs: 40 });
-    await until(() => app.status() === "ready");
+    launch(api, { refreshMs: 40 });
+    await ready();
     // Hidden: no refresh, so the ready gets old (the server may have gone back to sleep).
     setVisibility("hidden");
     await new Promise((resolve) => setTimeout(resolve, 60));
     expect(api.statusCalls()).toBe(1);
 
-    await app.submit("Quantos jogos?");
+    await ask("Quantos jogos?");
 
     expect(api.statusCalls()).toBe(3);
     expect(api.asked).toEqual(["Quantos jogos?"]);
@@ -149,14 +173,30 @@ describe("the status in the corner", () => {
 });
 
 describe("the page", () => {
+  it("is in the HTML with its examples, for search engines, and takes it over as it is", async () => {
+    expect(html).toContain("Pergunte sobre o CBLOL");
+    expect(html).toContain("Quantos títulos cada time ganhou desde 2022?");
+    // The CSP allows no inline style.
+    expect(html).not.toContain("style=");
+
+    const warn = vi.spyOn(console, "warn");
+    const box = $<HTMLTextAreaElement>("#question");
+    box.value = "Digitado antes";
+    launch(fakeApi(["ready"], []));
+    await ready();
+
+    expect($("#question")).toBe(box);
+    expect(box.value).toBe("Digitado antes");
+    expect($("#counter").textContent).toBe("14/500");
+    expect(warn.mock.calls.filter(([message]) => /Vue warn/.test(message))).toEqual([]);
+  });
+
   it("asks a ready server and shows the answer", async () => {
     const api = fakeApi(["ready"], [() => json(200, ANSWER)]);
-    const app = launch(api);
-    await until(() => app.status() === "ready");
-    expect($("#server-status").textContent).toBe("Pronto");
+    launch(api);
+    await ready();
 
-    $<HTMLTextAreaElement>("#question").value = "  Quantos jogos?  ";
-    await app.submit($<HTMLTextAreaElement>("#question").value);
+    await ask("  Quantos jogos?  ");
 
     expect(api.asked).toEqual(["Quantos jogos?"]);
     expect($("#result-band").hidden).toBe(false);
@@ -168,9 +208,9 @@ describe("the page", () => {
 
   it("waits for a sleeping server to wake before asking", async () => {
     const api = fakeApi(["starting", "starting", "ready"], [() => json(200, ANSWER)]);
-    const app = launch(api);
+    launch(api);
 
-    await app.submit("Quantos jogos?");
+    await ask("Quantos jogos?");
 
     expect(api.statusCalls()).toBeGreaterThanOrEqual(3);
     expect(api.asked).toEqual(["Quantos jogos?"]);
@@ -182,16 +222,16 @@ describe("the page", () => {
       ["ready"],
       [() => json(429, { error: "RATE_LIMITED", message: "Calma." }, { "Retry-After": "30" })],
     );
-    const app = launch(api);
-    await until(() => app.status() === "ready");
+    launch(api);
+    await ready();
 
-    await app.submit("Um?");
-    await app.submit("Dois?");
+    await ask("Um?");
+    await ask("Dois?");
 
     expect(api.asked).toEqual(["Um?"]);
     const button = $<HTMLButtonElement>("#ask-button");
     expect(button.disabled).toBe(true);
-    expect(button.textContent).toBe("Aguarde 30 s");
+    expect(button.textContent?.trim()).toBe("Aguarde 30 s");
     expect($<HTMLButtonElement>("[data-example]").disabled).toBe(true);
     expect($(".result-error").textContent).toContain("Muitas perguntas seguidas");
   });
@@ -199,8 +239,8 @@ describe("the page", () => {
   it("a shared link fills the box but never asks by itself", async () => {
     window.history.replaceState(null, "", "/?q=Quem%20ganhou%3F");
     const api = fakeApi(["ready"], []);
-    const app = launch(api);
-    await until(() => app.status() === "ready");
+    launch(api);
+    await ready();
 
     expect($<HTMLTextAreaElement>("#question").value).toBe("Quem ganhou?");
     expect($("#counter").textContent).toBe("12/500");
@@ -224,36 +264,37 @@ describe("a replay from an answer", () => {
 
   it("opens the game of the answer, and a game that does not load leads back to it", async () => {
     const api = fakeApi(["ready"], [() => json(200, PLAY)]);
-    const app = launch(api);
-    await until(() => app.status() === "ready");
-    await app.submit("Primeiro abate da final?");
+    launch(api);
+    await ready();
+    await ask("Primeiro abate da final?");
 
     const open = $<HTMLButtonElement>("[data-replay]");
     expect(open.textContent?.trim()).toBe("Assistir ao lance (7:28)");
-    open.click();
+    await click("[data-replay]");
     // The replay's screen opens at once, with the way back; the answer stays as it was behind it.
-    expect($("#replay-screen").hidden).toBe(false);
     expect($("#replay-screen [data-back]")).not.toBeNull();
     expect($("#result .result-answer").textContent).toBe("Tutsz abriu o jogo aos 7:28.");
     await until(() => document.querySelector(".result-error") !== null);
 
     expect(api.replays).toEqual([`/api/games/${GAME}/replay`]);
     expect($(".result-error .result-title").textContent).toBe("Algo deu errado");
-    $<HTMLButtonElement>("[data-back]").click();
+    await click("[data-back]");
 
-    expect($("#replay-screen").hidden).toBe(true);
+    expect(document.querySelector("#replay-screen")).toBeNull();
+    expect($(".page").hidden).toBe(false);
     expect($(".result-answer").textContent).toBe("Tutsz abriu o jogo aos 7:28.");
     expect(document.activeElement).toBe($("[data-replay]"));
   });
 
   it("shows the replay from just before the play, and frees it on the way back", async () => {
     const api = fakeApi(["ready"], [() => json(200, PLAY)], 0, game);
-    const app = launch(api);
-    await until(() => app.status() === "ready");
-    await app.submit("Primeiro abate da final?");
-    $<HTMLButtonElement>("[data-replay]").click();
+    launch(api);
+    await ready();
+    await ask("Primeiro abate da final?");
+    await click("[data-replay]");
     await until(() => document.querySelector(".replay") !== null);
 
+    expect($(".page").hidden).toBe(true);
     expect($("#replay-title").textContent).toBe(
       "Replay: FURIA x LØS · CBLOL 2026 Split 2 Playoffs",
     );
@@ -261,13 +302,13 @@ describe("a replay from an answer", () => {
     expect(document.activeElement).toBe($("#replay-screen [data-back]"));
     expect(freed).not.toHaveBeenCalled();
 
-    $<HTMLButtonElement>("#replay-screen [data-back]").click();
+    await click("[data-back]");
     expect(freed).toHaveBeenCalledOnce();
-    expect($("#replay-screen").childElementCount).toBe(0);
+    expect(document.querySelector("#replay-screen")).toBeNull();
     expect(document.activeElement).toBe($("[data-replay]"));
 
     // And it opens again.
-    $<HTMLButtonElement>("[data-replay]").click();
+    await click("[data-replay]");
     await until(() => document.querySelector(".replay") !== null);
   });
 });
@@ -275,26 +316,25 @@ describe("a replay from an answer", () => {
 describe("the questions this browser asked", () => {
   it("replace the examples, open without asking again, and can be erased", async () => {
     const api = fakeApi(["ready"], [() => json(200, ANSWER)]);
-    const app = launch(api);
-    await until(() => app.status() === "ready");
+    launch(api);
+    await ready();
     expect($("#examples").hidden).toBe(false);
     expect($("#history").hidden).toBe(true);
 
-    await app.submit("Quantos jogos?");
+    await ask("Quantos jogos?");
 
     expect($("#examples").hidden).toBe(true);
     expect($("#history").hidden).toBe(false);
     const saved = $<HTMLButtonElement>("[data-history]");
     expect(saved.textContent?.trim()).toBe("Quantos jogos?");
 
-    $<HTMLTextAreaElement>("#question").value = "";
-    saved.click();
+    await click("[data-history]");
     expect(api.asked).toEqual(["Quantos jogos?"]);
     expect($(".result-answer").textContent).toBe("Houve 194 jogos.");
     expect($(".result-saved")).not.toBeNull();
     expect($<HTMLTextAreaElement>("#question").value).toBe("Quantos jogos?");
 
-    $<HTMLButtonElement>("#history-clear").click();
+    await click("#history-clear");
     expect($("#examples").hidden).toBe(false);
     expect($("#history").hidden).toBe(true);
     expect(localStorage.length).toBe(0);
@@ -312,10 +352,10 @@ describe("feedback on an answer", () => {
       }
       return api.fetch(url, init);
     }) as typeof globalThis.fetch;
-    const app = launch({ ...api, fetch }, { feedbackUrl: "https://w.example" });
-    await until(() => app.status() === "ready");
+    launch({ ...api, fetch }, { feedbackUrl: "https://w.example" });
+    await ready();
 
-    await app.submit("Quantos jogos?");
+    await ask("Quantos jogos?");
     $<HTMLButtonElement>('[data-verdict="right"]').click();
     await until(() => $(".feedback-status").textContent === "Obrigado.");
 

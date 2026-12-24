@@ -1,0 +1,107 @@
+<!-- The page: the question, its result and, in place of both, the replay of a game. It is also
+     written into index.html when the site is built (prerender.ts), so what it shows first must not
+     depend on the browser. -->
+<script setup lang="ts">
+import { nextTick, shallowRef, useTemplateRef, watch } from "vue";
+import type { GameRef } from "../answer";
+import Answer from "./Answer.vue";
+import AskForm from "./AskForm.vue";
+import ErrorState from "./ErrorState.vue";
+import Faq from "./Faq.vue";
+import LoadingState from "./LoadingState.vue";
+import ReplayScreen from "./ReplayScreen.vue";
+import StatusBadge from "./StatusBadge.vue";
+import Suggestions from "./Suggestions.vue";
+import { useAsking, type PageOptions } from "./use-asking";
+
+const { options } = defineProps<{ options: PageOptions }>();
+
+const { question, view, status, busy, cooldown, asked, submit, open, forget } = useAsking(options);
+const form = useTemplateRef("form");
+const band = useTemplateRef("band");
+const result = useTemplateRef("result");
+
+async function ask(text = question.value) {
+  question.value = text;
+  if (!(await submit())) form.value?.focus();
+}
+
+watch(view, async (now) => {
+  // A chart draws itself a moment after it enters the page: the old height holds until then, or the
+  // page would be shorter for an instant and the browser would scroll it up.
+  const box = result.value!;
+  box.style.minHeight = `${box.offsetHeight}px`;
+  await nextTick();
+  if (now?.is === "loading" || (now?.is === "answer" && now.saved)) {
+    band.value?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  requestAnimationFrame(() => (box.style.minHeight = ""));
+});
+
+/* ---------- the replay of a game of the answer ---------- */
+
+/** The game on screen, and where the page was: the answer waits behind it, as it was. */
+const replay = shallowRef<{ game: GameRef; button: HTMLElement; scroll: number } | null>(null);
+
+async function watchGame(game: GameRef, button: HTMLElement) {
+  replay.value = { game, button, scroll: window.scrollY };
+  await nextTick();
+  window.scrollTo(0, 0);
+}
+
+async function backToAnswer() {
+  if (!replay.value) return;
+  const { button, scroll } = replay.value;
+  replay.value = null;
+  await nextTick();
+  window.scrollTo(0, scroll);
+  button.focus({ preventScroll: true });
+}
+</script>
+
+<template>
+  <header class="topbar">
+    <nav class="nav" aria-label="Principal">
+      <a class="wordmark" href="/">cblolz</a>
+      <StatusBadge :status />
+    </nav>
+  </header>
+  <main class="page" :hidden="replay !== null">
+    <section class="frame hero" aria-labelledby="hero-title">
+      <h1 id="hero-title" class="hero-title">Pergunte sobre o CBLOL</h1>
+      <p class="hero-lead">Splits e playoffs de 2022 a 2026 e promoções.</p>
+      <AskForm ref="form" v-model="question" :busy :cooldown @submit="ask()" />
+      <Suggestions :asked :busy :waiting="cooldown > 0" @ask="ask" @open="open" @clear="forget" />
+    </section>
+    <section
+      id="result-band"
+      ref="band"
+      class="frame result-band"
+      :hidden="view === null"
+      aria-label="Resultado"
+    >
+      <div id="result" ref="result">
+        <LoadingState
+          v-if="view?.is === 'loading'"
+          :key="view.phase"
+          :question="view.question"
+          :phase="view.phase"
+        />
+        <ErrorState v-else-if="view?.is === 'error'" :error="view.error" />
+        <!-- A new answer is a new element: its tab and its feedback start over. -->
+        <Answer
+          v-else-if="view?.is === 'answer'"
+          :key="view.question + view.saved"
+          v-bind="view"
+          :options
+          @watch-game="watchGame"
+        />
+      </div>
+    </section>
+    <Faq />
+  </main>
+  <!-- A replay takes the screen on its own (three columns and a map need the whole width). -->
+  <main v-if="replay" id="replay-screen" class="replay-screen" tabindex="-1">
+    <ReplayScreen :game="replay.game" :options @back="backToAnswer" />
+  </main>
+</template>

@@ -1,7 +1,7 @@
 // What a visitor sees and does in the replay. The map (WebGL) and the chart (canvas) have nothing to
 // draw on here.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { nextTick } from "vue";
+import { createApp, nextTick } from "vue";
 import game from "./game.fixture.json";
 import type { GameEvent, Replay } from "./parse";
 
@@ -20,7 +20,7 @@ vi.mock("uplot", () => ({
     destroy() {}
   },
 }));
-const { mountReplay } = await import("./view");
+const { Replay: ReplayView, replayProps } = await import("./view");
 const { EVENTS, eventIcon } = await import("./event-icons");
 
 const screen = document.body;
@@ -31,13 +31,17 @@ async function open(start = 0, change: Partial<Replay["game"]> = {}, events?: Ga
   const replay = structuredClone(game) as unknown as Replay;
   Object.assign(replay.game, change);
   if (events) replay.events = events;
-  close = mountReplay(screen, replay, {
+  // A play opens 5 s before it.
+  const t = start === 0 ? null : start + 5;
+  const props = replayProps(replay, {
     id: game.game.id,
     label: "LOUD x paiN Gaming",
-    // A play opens 5 s before it.
-    t: start === 0 ? null : start + 5,
+    t,
     vod: false,
   });
+  const app = createApp(ReplayView, props!);
+  app.mount(screen);
+  close = () => app.unmount();
   await nextTick();
 }
 

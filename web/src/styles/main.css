@@ -633,6 +633,10 @@ summary {
 cz-chart {
   display: block;
 }
+/* The room of a chart whose code is still loading. */
+.chart-wait {
+  min-height: 340px;
+}
 /* "Baixar imagem" sits above the chart, on the right. */
 .chart-actions {
   display: flex;

@@ -18,8 +18,8 @@ lives in `src/styles/tokens.css`; `src/styles/main.css` uses only tokens.
   numbers (Rajdhani has no tabular figures, so `tabular-nums` does nothing with it). Things that appear
   late (the winner, "morto", the event list beside the map) go over what is there.
 - **Dark only.** The look is the game client's; there is no light theme.
-- **Text from the API is text.** Views use lit-html templates and the replay Vue ones, which escape
-  every value; never `unsafeHTML`, `v-html`, `innerHTML` or static inline styles (CSP).
+- **Text from the API is text.** Views are Vue templates (Lit in the chart), which escape every
+  value; never `v-html`, `unsafeHTML`, `innerHTML` or static inline styles (CSP).
 - **Icons are pictures, never text glyphs** (user decision): League's own for what is in the game,
   SVG paths (`control-icons.ts`) for controls.
 
