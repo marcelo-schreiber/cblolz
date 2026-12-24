@@ -14,7 +14,22 @@ class VodLinksTest {
         .isEqualTo("https://www.youtube.com/watch?v=sfLfistyYl8");
     // Older rows say http: kept, as https.
     assertThat(VodLinks.youtube("http://www.youtube.com/watch?v=ttUUvzy1Pvs&t=362s"))
-        .isEqualTo("https://www.youtube.com/watch?v=ttUUvzy1Pvs&t=362s");
+        .isEqualTo("https://www.youtube.com/watch?v=ttUUvzy1Pvs&t=362");
+  }
+
+  @Test
+  void writesTheStartTimeInSeconds() {
+    assertThat(VodLinks.youtube("https://www.youtube.com/watch?v=umLc9wIKppU&t=9m19s"))
+        .isEqualTo("https://www.youtube.com/watch?v=umLc9wIKppU&t=559");
+    assertThat(VodLinks.youtube("https://www.youtube.com/watch?v=-pAUUu2dLIk#t=8m53s"))
+        .isEqualTo("https://www.youtube.com/watch?v=-pAUUu2dLIk&t=533");
+    assertThat(VodLinks.youtube("https://www.youtube.com/watch?v=v-QW8nSw2cA#t=8m"))
+        .isEqualTo("https://www.youtube.com/watch?v=v-QW8nSw2cA&t=480");
+    assertThat(VodLinks.youtube("https://youtu.be/bD3_7rX6eNY&t=499"))
+        .isEqualTo("https://youtu.be/bD3_7rX6eNY?t=499");
+    assertThat(VodLinks.youtube("https://youtu.be/x?t=1h2m3s"))
+        .isEqualTo("https://youtu.be/x?t=3723");
+    assertThat(VodLinks.youtube("https://youtu.be/x?t=soon")).isEqualTo("https://youtu.be/x");
   }
 
   @Test
