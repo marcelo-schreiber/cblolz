@@ -2,7 +2,7 @@
 <script setup lang="ts">
 import { useResizeObserver } from "@vueuse/core";
 import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from "vue";
-import { clock } from "./format";
+import { clock } from "../format";
 import { revealMap } from "./layout";
 import { PixiRift } from "./rift";
 import type { Timeline } from "./timeline";

@@ -49,9 +49,7 @@ const open = (game: GameRef, button: HTMLElement) => emit("watchGame", game, but
 
 <template>
   <article class="result" aria-live="polite">
-    <div class="result-head">
-      <h2 class="result-label">Resposta</h2>
-    </div>
+    <h2 class="section-title">Resposta</h2>
     <p class="result-question">{{ question }}</p>
     <p v-if="saved" class="result-saved">
       Resposta guardada neste navegador. Pergunte de novo para atualizar.

@@ -20,7 +20,7 @@ vi.mock("uplot", () => ({
     destroy() {}
   },
 }));
-const { Replay: ReplayView, replayProps } = await import("./view");
+const { default: ReplayView } = await import("./Replay.vue");
 const { EVENTS, eventIcon } = await import("./event-icons");
 
 const screen = document.body;
@@ -33,13 +33,8 @@ async function open(start = 0, change: Partial<Replay["game"]> = {}, events?: Ga
   if (events) replay.events = events;
   // A play opens 5 s before it.
   const t = start === 0 ? null : start + 5;
-  const props = replayProps(replay, {
-    id: game.game.id,
-    label: "LOUD x paiN Gaming",
-    t,
-    vod: false,
-  });
-  const app = createApp(ReplayView, props!);
+  const ref = { id: game.game.id, label: "LOUD x paiN Gaming", t, vod: false };
+  const app = createApp(ReplayView, { replay, game: ref });
   app.mount(screen);
   close = () => app.unmount();
   await nextTick();

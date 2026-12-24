@@ -1,7 +1,7 @@
 <!-- A player at time t: champion, level, K/D/A, items and CS. -->
 <script setup lang="ts">
 import { computed } from "vue";
-import { roleNames } from "./format";
+import { roleNames } from "../format";
 import type { Kda, PlayerAt, Timeline } from "./timeline";
 import { plural } from "./words";
 

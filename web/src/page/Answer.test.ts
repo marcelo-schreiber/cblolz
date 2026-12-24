@@ -1,11 +1,17 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createApp, type App } from "vue";
+import { createApp, h, type App } from "vue";
 import type { AskResponse } from "../answer";
-import { loadChart } from "../chart/load";
 import { formatCell } from "../format";
 import Answer from "./Answer.vue";
 
-vi.mock("../chart/load", () => ({ loadChart: vi.fn(async () => {}) }));
+// Chart.js has no canvas to draw on here.
+const chartCode = vi.hoisted(() => ({ loads: true }));
+vi.mock("../chart/AnswerChart.vue", () => ({
+  get default() {
+    if (!chartCode.loads) throw new Error("offline");
+    return { template: "", render: () => h("canvas") };
+  },
+}));
 
 const HOSTILE = '<img src=x onerror="alert(1)"><script>alert(2)</script>';
 
@@ -93,14 +99,14 @@ describe("an answer", () => {
     const tabs = [...view.querySelectorAll('[role="tab"]')];
     expect(tabs.map((t) => t.textContent?.trim())).toEqual(["Gráfico de barras", "Dados (2)"]);
     expect(tabs.map((t) => t.getAttribute("aria-selected"))).toEqual(["true", "false"]);
-    await vi.waitFor(() => expect(view.querySelector("cz-chart")).not.toBeNull());
+    await vi.waitFor(() => expect(view.querySelector("canvas")).not.toBeNull());
     expect(view.querySelector<HTMLElement>("#panel-data")?.hidden).toBe(true);
     expect(view.querySelectorAll("#panel-data td")).toHaveLength(4);
     expect(view.querySelector(".answer-list")).toBeNull();
   });
 
   it("shows the list and the rows when the chart's code does not load", async () => {
-    vi.mocked(loadChart).mockRejectedValueOnce(new Error("offline"));
+    chartCode.loads = false;
     const view = show("Top 2?", charted());
 
     await vi.waitFor(() => expect(view.querySelectorAll(".answer-list li")).toHaveLength(2));

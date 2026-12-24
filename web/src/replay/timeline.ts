@@ -100,10 +100,6 @@ export class Timeline {
     return side === "blue" ? this.game.blue_team : this.game.red_team;
   }
 
-  roster(side: Side): Player[] {
-    return this.players.filter((p) => p.side === side);
-  }
-
   player(nickname: string | null): Player | undefined {
     return nickname === null ? undefined : this.playerByNick.get(nickname);
   }

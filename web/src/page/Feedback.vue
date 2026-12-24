@@ -1,9 +1,9 @@
 <!-- "Right or wrong?" under an answer: "Certa" sends at once, "Errada" first opens an optional
-     comment. One verdict per answer. -->
+     comment. One verdict per answer. It goes to the feedback Worker on Cloudflare (not to the API on
+     Render), with the question and the answer as shown: a candidate for the eval dataset. -->
 <script setup lang="ts">
 import { nextTick, ref, useTemplateRef } from "vue";
 import type { AskResponse } from "../answer";
-import { feedbackPayload, MAX_COMMENT_LENGTH, sendFeedback, type Verdict } from "../feedback";
 import type { PageOptions } from "./use-asking";
 
 const { question, response, options } = defineProps<{
@@ -11,6 +11,10 @@ const { question, response, options } = defineProps<{
   response: AskResponse;
   options: PageOptions;
 }>();
+
+/** The Worker refuses longer comments, and bodies over 32 KB: past this, the rows are left out. */
+const MAX_COMMENT_LENGTH = 500;
+const MAX_PAYLOAD_BYTES = 30_000;
 
 const state = ref<"idle" | "sending" | "sent" | "failed">("idle");
 const STATUS = {
@@ -30,12 +34,26 @@ async function openComment() {
   box.value?.focus();
 }
 
-async function send(verdict: Verdict) {
+async function send(verdict: "right" | "wrong") {
   if (state.value === "sending") return;
   state.value = "sending";
-  const text = verdict === "wrong" ? comment.value : "";
-  const ok = await sendFeedback(feedbackPayload(question, response, verdict, text), options);
-  state.value = ok ? "sent" : "failed";
+  const { answer, items, assumptions, notes, data } = response;
+  const text = verdict === "wrong" ? comment.value.trim().slice(0, MAX_COMMENT_LENGTH) : "";
+  const payload = { verdict, comment: text, question, answer, items, assumptions, notes, data };
+  let body = JSON.stringify(payload);
+  if (new Blob([body]).size > MAX_PAYLOAD_BYTES) body = JSON.stringify({ ...payload, data: null });
+  try {
+    const { ok } = await (options.fetch ?? fetch)(`${options.feedbackUrl}/feedback`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body,
+      signal: AbortSignal.timeout(10_000),
+      credentials: "omit",
+    });
+    state.value = ok ? "sent" : "failed";
+  } catch {
+    state.value = "failed";
+  }
 }
 </script>
 

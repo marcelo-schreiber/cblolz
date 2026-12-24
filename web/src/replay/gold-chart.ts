@@ -2,14 +2,14 @@
 // drag to move the time. Blue side's markers sit in a strip above the plot, red side's below it.
 import uPlot from "uplot";
 import "uplot/dist/uPlot.min.css";
-import { signedK } from "./format";
+import { signedK } from "../format";
 import type { GameEvent } from "./parse";
 import { eventIcon } from "./event-icons";
 import type { Timeline } from "./timeline";
 
 /** Room for a labelled scale and two marker lanes per side, and the whole replay still fits a
     1440x900 screen. */
-export const GOLD_HEIGHT = 166;
+const GOLD_HEIGHT = 166;
 
 /** Height of each marker strip (two lanes: objectives outside, kills next to the plot). */
 const MARK_STRIP = 28;
@@ -244,7 +244,7 @@ function painted(image: HTMLImageElement, color: string): CanvasImageSource {
 }
 
 /** Labels every 500, 1k, 2k, 5k...: two or three lines per side. */
-export function goldSplits(max: number, limit: number): number[] {
+function goldSplits(max: number, limit: number): number[] {
   const step = [500, 1000, 2000, 2500, 5000, 10000, 20000].find((s) => max / s <= 3) ?? 20000;
   const splits: number[] = [];
   for (let v = -Math.floor(limit / step) * step; v <= limit; v += step) splits.push(v);

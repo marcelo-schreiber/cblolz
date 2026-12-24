@@ -18,10 +18,10 @@ lives in `src/styles/tokens.css`; `src/styles/main.css` uses only tokens.
   numbers (Rajdhani has no tabular figures, so `tabular-nums` does nothing with it). Things that appear
   late (the winner, "morto", the event list beside the map) go over what is there.
 - **Dark only.** The look is the game client's; there is no light theme.
-- **Text from the API is text.** Views are Vue templates (Lit in the chart), which escape every
-  value; never `v-html`, `unsafeHTML`, `innerHTML` or static inline styles (CSP).
+- **Text from the API is text.** Views are Vue templates, which escape every value, and the chart is a
+  canvas; never `v-html`, `innerHTML` or static inline styles (CSP).
 - **Icons are pictures, never text glyphs** (user decision): League's own for what is in the game,
-  SVG paths (`control-icons.ts`) for controls.
+  SVG paths (`ControlIcon.vue`) for controls.
 
 ## Color
 
@@ -86,9 +86,10 @@ lives in `src/styles/tokens.css`; `src/styles/main.css` uses only tokens.
   colors, the same in the score bar, on the gold chart, in its legend, in the feed and in the event
   list; the plain dragon when the element is unknown. Kills are the client's crossed swords: gold on
   the page, the killer's side color on the chart.
-- **Chart** (`cz-chart`, uPlot): flat teal bars and lines with a faint wash under a single line,
-  every value printed on bars, scatter series told apart by shape as well as color, the pie as SVG
-  with a legend that lists every value. Tooltips on hover and tap; never drag-to-zoom.
+- **Chart** (`AnswerChart.vue`, Chart.js): flat teal bars and lines with a faint wash under a single line,
+  every value printed on bars, scatter series told apart by shape as well as color, the pie
+  with a legend that lists every value. Bars lie down on phones, with long names or above 12 of
+  them. Tooltips on hover, tap and the arrow keys; never drag-to-zoom.
   "Baixar imagem" saves a PNG card: the question as the title, what is plotted, the chart drawn
   again at 1200 px (the same on any screen), its legend and the source credit.
 - **States** (`.result-state`): centered; a spinning ring while waiting (stops with reduced motion),

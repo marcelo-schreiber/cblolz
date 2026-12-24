@@ -1,26 +1,25 @@
 import vue from "@vitejs/plugin-vue";
+import { createSSRApp } from "vue";
+import { renderToString } from "vue/server-renderer";
 import { createServer, type Plugin } from "vite";
 import { defineConfig } from "vitest/config";
 
-const page = () =>
-  vue({ template: { compilerOptions: { isCustomElement: (tag) => tag === "cz-chart" } } });
-
-/** Writes the page into index.html (src/prerender.ts). */
+/** Writes the page into index.html: search engines and the first paint do not wait for its code. */
 function prerender(): Plugin {
   return {
     name: "prerender",
     async transformIndexHtml(html) {
       const vite = await createServer({
         configFile: false,
-        plugins: [page()],
+        plugins: [vue()],
         server: { middlewareMode: true, ws: false, watch: null },
         optimizeDeps: { noDiscovery: true },
         appType: "custom",
         logLevel: "error",
       });
       try {
-        const { prerender } = await vite.ssrLoadModule("/src/prerender.ts");
-        const body: string = await prerender();
+        const { default: App } = await vite.ssrLoadModule("/src/page/App.vue");
+        const body = await renderToString(createSSRApp(App, { options: { baseUrl: "" } }));
         return html.replace("<!--app-->", () => body);
       } finally {
         await vite.close();
@@ -36,7 +35,7 @@ function prerender(): Plugin {
 // API's api.cors.allowed-origins. /feedback goes the same way to `wrangler dev` (cd feedback && pnpm
 // dev), which lets a request without Origin through like the API does.
 export default defineConfig({
-  plugins: [page(), prerender()],
+  plugins: [vue(), prerender()],
   server: {
     port: 5173,
     proxy: {

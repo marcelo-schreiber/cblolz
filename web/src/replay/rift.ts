@@ -1,13 +1,21 @@
 // PixiJS (WebGL) Summoner's Rift of the replay: champion tokens and pulses for fights and objectives.
 import "pixi.js/unsafe-eval"; // no eval at runtime: works under a CSP without 'unsafe-eval'
 import { Application, Assets, Container, Graphics, Sprite, type Texture } from "pixi.js";
-import { mapToUnit } from "./format";
 import type { PlayerAt, Timeline } from "./timeline";
 import type { GameEvent } from "./parse";
 
 const BLUE = 0x3aa0ff;
 const RED = 0xff4655;
 const GOLD = 0xc8aa6e;
+
+/** Riot map coordinates (0..~15k, origin at the blue base) to 0..1 from the map's top-left. */
+const MAP_MIN = -120;
+const MAP_MAX_X = 14870;
+const MAP_MAX_Y = 14980;
+
+function mapToUnit(x: number, y: number): [number, number] {
+  return [(x - MAP_MIN) / (MAP_MAX_X - MAP_MIN), 1 - (y - MAP_MIN) / (MAP_MAX_Y - MAP_MIN)];
+}
 
 export class PixiRift {
   private app = new Application();
@@ -56,7 +64,7 @@ export class PixiRift {
     // No decoding in a worker: it would start from a blob: URL, which the CSP does not allow.
     Assets.setPreferences({ preferWorkers: false });
     const tex = (await Assets.load(urls)) as Record<string, Texture>;
-    if (this.destroyed) return this.release();
+    if (this.destroyed) return;
     this.map = new Sprite(tex[map]);
     this.map.alpha = 0.92;
     this.app.stage.addChild(this.map, this.fx);
@@ -69,8 +77,6 @@ export class PixiRift {
       const mask = new Graphics().circle(0, 0, 1).fill(0xffffff);
       face.mask = mask;
       root.addChild(glow, ring, face, mask);
-      root.label = p.nickname;
-      (root as Container & { side?: string }).side = p.side;
       this.app.stage.addChild(root);
       this.tokens.set(p.nickname, { root, ring, glow, face });
     }

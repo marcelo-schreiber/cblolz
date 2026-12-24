@@ -11,8 +11,6 @@ export interface ResolvedChart {
   type: ChartType;
   x: number;
   y: number[];
-  /** Kept for the prototype's chart code: the API names no separate label column. */
-  label: number | null;
   series: number | null;
   columns: string[];
   rows: Cell[][];
@@ -31,13 +29,12 @@ export function resolveChart(
   const named = series === null && chart.type !== "scatter" ? nameEachRow(data, x, y) : null;
   if (named) {
     // One mark per name: a line would need a number along x.
-    return { type: chart.type === "line" ? "bar" : chart.type, y, label: null, series, ...named };
+    return { type: chart.type === "line" ? "bar" : chart.type, y, series, ...named };
   }
   return {
     type: chart.type,
     x,
     y,
-    label: null,
     series,
     columns: data.columns,
     rows: data.rows as Cell[][],

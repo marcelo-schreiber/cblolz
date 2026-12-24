@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createSSRApp, nextTick, type App as VueApp } from "vue";
-import { prerender } from "../prerender";
+import { renderToString } from "vue/server-renderer";
 import game from "../replay/game.fixture.json";
 import App from "./App.vue";
 import type { PageOptions } from "./use-asking";
@@ -79,7 +79,8 @@ const until = async (check: () => boolean, ms = 2000) => {
 };
 
 let app: VueApp | undefined;
-const html = await prerender();
+/** As vite.config.ts writes it into index.html. */
+const html = await renderToString(createSSRApp(App, { options: { baseUrl: "" } }));
 
 beforeEach(() => {
   document.body.innerHTML = `<div id="app">${html}</div>`;

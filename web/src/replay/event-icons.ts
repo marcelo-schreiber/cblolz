@@ -16,7 +16,7 @@ import kill from "./icons/kill.png";
 import riftHerald from "./icons/rift-herald.png";
 import tower from "./icons/tower.png";
 import voidGrub from "./icons/void-grub.png";
-import { dragonNames } from "./format";
+import { dragonNames } from "../format";
 
 /** The kinds of event with a marker, in the legend's order. */
 export const EVENTS: Record<string, { name: string; icon: string }> = {

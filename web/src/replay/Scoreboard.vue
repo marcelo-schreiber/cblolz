@@ -1,7 +1,7 @@
 <!-- The score bar in team colors: gold, objectives, dragons and names around the kills and the clock. -->
 <script setup lang="ts">
 import { computed } from "vue";
-import { clock, compact, signedK } from "./format";
+import { clock, compact, signedK } from "../format";
 import type { Side, Timeline } from "./timeline";
 import { counters, goldLead, plural } from "./words";
 import ControlIcon from "./ControlIcon.vue";

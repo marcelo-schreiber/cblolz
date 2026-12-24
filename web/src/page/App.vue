@@ -1,5 +1,5 @@
 <!-- The page: the question, its result and, in place of both, the replay of a game. It is also
-     written into index.html when the site is built (prerender.ts), so what it shows first must not
+     written into index.html when the site is built (vite.config.ts), so what it shows first must not
      depend on the browser. -->
 <script setup lang="ts">
 import { nextTick, shallowRef, useTemplateRef, watch } from "vue";

@@ -2,7 +2,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import type { GameRef } from "../answer";
-import { clock } from "../chart/chart-format";
+import { clock } from "../format";
 
 /** `short`: in a table's row. */
 const { game, short } = defineProps<{ game: GameRef; short?: boolean }>();

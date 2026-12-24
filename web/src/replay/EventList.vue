@@ -1,7 +1,7 @@
 <!-- Every marker of the chart as a list: the way in for keyboards and screen readers. -->
 <script setup lang="ts">
 import { useTemplateRef } from "vue";
-import { clock } from "./format";
+import { clock } from "../format";
 import type { GameEvent } from "./parse";
 import type { Timeline } from "./timeline";
 import { describe } from "./words";

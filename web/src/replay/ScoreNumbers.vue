@@ -1,7 +1,7 @@
 <!-- A team's gold and objectives in the score bar. -->
 <script setup lang="ts">
 import { computed } from "vue";
-import { num } from "./format";
+import { num } from "../format";
 import type { TeamTally, Timeline } from "./timeline";
 import { counters, plural } from "./words";
 

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createApp, nextTick } from "vue";
 import type { AskResponse } from "../answer";
-import { feedbackPayload, type FeedbackPayload } from "../feedback";
 import Feedback from "./Feedback.vue";
 
 const RESPONSE: AskResponse = {
@@ -14,27 +13,15 @@ const RESPONSE: AskResponse = {
   games: null,
 };
 
-describe("feedbackPayload", () => {
-  it("leaves the rows out when they would pass the Worker's body limit", () => {
-    const big: AskResponse = {
-      ...RESPONSE,
-      data: { columns: ["x"], rows: Array.from({ length: 50 }, () => ["á".repeat(400)]) },
-    };
-    const payload = feedbackPayload("Quem?", big, "right", "");
-    expect(payload.data).toBeNull();
-    expect(payload.answer).toBe(RESPONSE.answer);
-  });
-});
-
 describe("right or wrong", () => {
-  function mount(results: boolean[]) {
-    const sent: FeedbackPayload[] = [];
+  function mount(results: boolean[], response = RESPONSE) {
+    const sent: Record<string, unknown>[] = [];
     const fetch = (async (_url: unknown, init: RequestInit) => {
       sent.push(JSON.parse(String(init.body)));
       return new Response(null, { status: (results.shift() ?? true) ? 204 : 503 });
     }) as typeof globalThis.fetch;
     const options = { baseUrl: "", feedbackUrl: "", fetch };
-    createApp(Feedback, { question: "Quem?", response: RESPONSE, options }).mount(document.body);
+    createApp(Feedback, { question: "Quem?", response, options }).mount(document.body);
     const q = <T extends HTMLElement>(selector: string) =>
       document.body.querySelector<T>(selector)!;
     return { sent, q };
@@ -71,5 +58,13 @@ describe("right or wrong", () => {
     await tick();
     expect(sent).toHaveLength(2);
     expect(q(".feedback-status").textContent).toBe("Obrigado.");
+  });
+
+  it("leaves the rows out when they would pass the Worker's body limit", async () => {
+    const rows = Array.from({ length: 50 }, () => ["á".repeat(400)]);
+    const { sent, q } = mount([true], { ...RESPONSE, data: { columns: ["x"], rows } });
+    q<HTMLButtonElement>('[data-verdict="right"]').click();
+    await tick();
+    expect(sent[0]).toMatchObject({ answer: RESPONSE.answer, data: null });
   });
 });

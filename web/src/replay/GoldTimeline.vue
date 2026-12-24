@@ -1,7 +1,7 @@
 <!-- The gold-difference chart, which is also the scrubber, with its legend and the event list. -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, useTemplateRef, watch } from "vue";
-import { clock } from "./format";
+import { clock } from "../format";
 import type { GameEvent } from "./parse";
 import { GoldChart } from "./gold-chart";
 import { keyAction, type KeyAction } from "./keys";

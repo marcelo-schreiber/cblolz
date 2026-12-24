@@ -1,7 +1,32 @@
 // The replay in words (pt-BR): what the readouts, tooltips and screen readers say.
-import { eventLabel, signedK } from "./format";
+import { dragonNames, signedK } from "../format";
 import type { GameEvent } from "./parse";
 import type { PlayerAt, Side, TeamTally, Timeline } from "./timeline";
+
+const laneNames: Record<string, string> = { top: "topo", mid: "meio", bot: "inferior" };
+
+const towerNames: Record<string, string> = {
+  outer: "externa",
+  inner: "interna",
+  base: "da base",
+  nexus: "do Nexus",
+};
+
+const objectiveNames: Record<string, string> = {
+  void_grub: "Larva do Vazio",
+  rift_herald: "Arauto",
+  baron: "Barão",
+  atakhan: "Atakhan",
+};
+
+/** An objective, e.g. "Dragão Montanha", "Torre externa (meio)". */
+function objective({ event_type: type, subtype, lane }: GameEvent): string {
+  const where = lane ? ` (${laneNames[lane] ?? lane})` : "";
+  if (type === "dragon") return `Dragão ${dragonNames[subtype ?? ""] ?? subtype ?? ""}`.trim();
+  if (type === "tower") return `Torre ${towerNames[subtype ?? ""] ?? ""}${where}`.trim();
+  if (type === "inhibitor") return `Inibidor${where}`;
+  return objectiveNames[type] ?? type;
+}
 
 export function plural(n: number, one: string, many: string): string {
   return n === 1 ? one : many;
@@ -12,7 +37,7 @@ export function describe(timeline: Timeline, e: GameEvent): string {
   const team = timeline.teamName(timeline.sideOf(e.team_id));
   if (e.event_type === "kill")
     return `${team}: ${e.killer ?? "execução"} abateu ${e.victim ?? ""}`.trim();
-  return `${team}: ${eventLabel(e.event_type, e.subtype, e.lane)}`;
+  return `${team}: ${objective(e)}`;
 }
 
 /** The score's counters after gold, towers and dragons, the most important first (a very narrow
@@ -53,7 +78,7 @@ export function goldSummary(timeline: Timeline): string {
 }
 
 /** Rough area of Summoner's Rift for a Riot position (0..~15k, origin at the blue base). */
-export function zoneOf(x: number, y: number): string {
+function zoneOf(x: number, y: number): string {
   const sum = x + y;
   if (sum < 5200) return "base azul";
   if (sum > 24600) return "base vermelha";
@@ -93,7 +118,7 @@ export function video(timeline: Timeline, t: number): { href: string; atMoment: 
 }
 
 /** The broadcast at game time t: the video's game-start offset plus t (approximate: pauses shift it). */
-export function vodAt(url: string, t: number): string {
+function vodAt(url: string, t: number): string {
   const u = new URL(url);
   const start = Number(u.searchParams.get("t") ?? 0);
   u.searchParams.set("t", String(Math.max(0, Math.floor(start + t))));

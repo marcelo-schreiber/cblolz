@@ -2,7 +2,7 @@
      Fixed to the bottom edge on stacked layouts, with the clock and the lead. -->
 <script setup lang="ts">
 import { computed } from "vue";
-import { clock, num, signedK } from "./format";
+import { clock, num, signedK } from "../format";
 import { keyAction, type KeyAction } from "./keys";
 import type { Timeline } from "./timeline";
 import { describe, goldLead, video } from "./words";

@@ -3,11 +3,12 @@
 <script setup lang="ts">
 import { useMediaQuery } from "@vueuse/core";
 import { onMounted, ref, shallowRef, useTemplateRef, watch } from "vue";
-import { clock } from "./format";
-import type { GameEvent } from "./parse";
+import { clock } from "../format";
+import type { GameRef } from "../answer";
+import type { GameEvent, Replay } from "./parse";
 import type { KeyAction } from "./keys";
 import { fitMap, WIDE } from "./layout";
-import type { Timeline } from "./timeline";
+import { Timeline } from "./timeline";
 import { describe } from "./words";
 import GoldTimeline from "./GoldTimeline.vue";
 import KillFeed from "./KillFeed.vue";
@@ -17,11 +18,12 @@ import Scoreboard from "./Scoreboard.vue";
 import Transport from "./Transport.vue";
 import { usePlayback } from "./use-playback";
 
-const props = defineProps<{ timeline: Timeline; start: number; label: string }>();
+const { replay, game } = defineProps<{ replay: Replay; game: GameRef }>();
 
 // One replay per mount: the props never change after it.
-const { timeline } = props;
-const playback = usePlayback(timeline, props.start);
+const timeline = new Timeline(replay);
+/** A play opens a few seconds before it, so it is seen coming. */
+const playback = usePlayback(timeline, game.t === null ? 0 : game.t - 5);
 const wide = useMediaQuery(WIDE);
 
 /** The event in focus: a hovered marker, or the one a jump, the feed or the list went to. Opened a
@@ -69,7 +71,7 @@ function act(action: KeyAction) {
 
 <template>
   <div ref="root" class="replay">
-    <p class="game-line">{{ label }}</p>
+    <p class="game-line">{{ game.label }}</p>
     <Scoreboard :timeline :t="playback.t" />
     <!-- The page's order follows the layout, so focus follows the screen. -->
     <Roster v-if="wide" :timeline :t="playback.t" side="blue" />

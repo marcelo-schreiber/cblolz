@@ -4,6 +4,7 @@
  */
 import * as v from "valibot";
 import { GameId, parseAskResponse, type AskResponse } from "./answer";
+import { parseReplay, type Replay } from "./replay/parse";
 
 export interface AskError {
   /** "api": it answered {error, message}. "network": no usable answer. "timeout": we gave up. */
@@ -19,7 +20,7 @@ export interface AskError {
 
 type Failure = { ok: false; error: AskError };
 export type AskOutcome = { ok: true; response: AskResponse } | Failure;
-export type ReplayOutcome = { ok: true; body: unknown } | Failure;
+export type ReplayOutcome = { ok: true; replay: Replay } | Failure;
 
 /** What GET /api/status says, plus "offline" when it could not be read at all. */
 export type ServerStatus = "ready" | "starting" | "unavailable" | "offline";
@@ -74,7 +75,9 @@ async function send(path: string, options: CallOptions, init: RequestInit = {}, 
 }
 
 /** The body of a 200, or what went wrong in words for the page. */
-async function call(...args: Parameters<typeof send>): Promise<ReplayOutcome> {
+async function call(
+  ...args: Parameters<typeof send>
+): Promise<{ ok: true; body: unknown } | Failure> {
   try {
     const { response, body } = await send(...args);
     if (response.ok && body !== undefined) return { ok: true, body };
@@ -101,10 +104,13 @@ export async function ask(question: string, options: CallOptions): Promise<AskOu
   return response ? { ok: true, response } : failure("network", "BAD_RESPONSE", { status: 200 });
 }
 
-/** The replay document of one game (checked by the replay module before anything draws it). */
+/** One game to replay. */
 export async function fetchReplay(id: string, options: CallOptions): Promise<ReplayOutcome> {
   if (!v.is(GameId, id)) return failure("api", "NOT_FOUND", { message: "Jogo não encontrado." });
-  return call(`/api/games/${id}/replay`, options);
+  const outcome = await call(`/api/games/${id}/replay`, options);
+  if (!outcome.ok) return outcome;
+  const replay = parseReplay(outcome.body);
+  return replay ? { ok: true, replay } : failure("network", "BAD_RESPONSE", { status: 200 });
 }
 
 export async function fetchStatus(options: CallOptions): Promise<ServerStatus> {

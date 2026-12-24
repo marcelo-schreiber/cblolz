@@ -1,9 +1,7 @@
 <!-- "Gráfico" and "Dados" as tabs (the APG tabs pattern: arrows, Home and End move between them).
      The chart draws the rows; the slot is the same rows as a table. -->
 <script setup lang="ts">
-import { nextTick, onMounted, ref, useTemplateRef } from "vue";
-import type { CzChart } from "../chart/chart-element";
-import { loadChart } from "../chart/load";
+import { nextTick, onMounted, ref, shallowRef, useTemplateRef } from "vue";
 import type { ResolvedChart } from "../chart/resolve";
 
 /** `title` names the downloaded image, as text on a canvas. */
@@ -15,14 +13,13 @@ const NAMES = { bar: "barras", line: "linha", pie: "pizza", scatter: "dispersão
 type Tab = "chart" | "data";
 const tab = ref<Tab>("chart");
 const tabs = useTemplateRef("tabs");
-const plot = useTemplateRef<CzChart>("plot");
+const plot = useTemplateRef<{ download(question: string): void }>("plot");
 
-const ready = ref(false);
+const AnswerChart = shallowRef<typeof import("../chart/AnswerChart.vue").default>();
 onMounted(() =>
-  loadChart().then(
-    () => (ready.value = true),
-    () => emit("failed"),
-  ),
+  import("../chart/AnswerChart.vue")
+    .then((code) => (AnswerChart.value = code.default))
+    .catch(() => emit("failed")),
 );
 
 async function onKeydown(event: KeyboardEvent) {
@@ -62,11 +59,11 @@ async function onKeydown(event: KeyboardEvent) {
     </div>
     <div id="panel-chart" role="tabpanel" aria-labelledby="tab-chart" :hidden="tab !== 'chart'">
       <div class="chart-actions">
-        <button class="btn-ghost" type="button" data-download @click="plot?.exportPng(title)">
+        <button class="btn-ghost" type="button" data-download @click="plot?.download(title)">
           Baixar imagem
         </button>
       </div>
-      <cz-chart v-if="ready" ref="plot" :chart.prop="chart"></cz-chart>
+      <component :is="AnswerChart" v-if="AnswerChart" ref="plot" :chart />
       <div v-else class="chart-wait"></div>
     </div>
     <div id="panel-data" role="tabpanel" aria-labelledby="tab-data" :hidden="tab !== 'data'">

@@ -1,7 +1,7 @@
 <!-- The latest kills, newest first; each one goes to its moment. -->
 <script setup lang="ts">
 import { computed } from "vue";
-import { clock } from "./format";
+import { clock } from "../format";
 import type { GameEvent } from "./parse";
 import type { Timeline } from "./timeline";
 import { describe } from "./words";

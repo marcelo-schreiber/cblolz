@@ -1,13 +1,12 @@
 // What happens to a question: the wait for a sleeping server, the call, and the answer or the error
 // it leaves on screen. No markup: App.vue draws it.
 import { useDocumentVisibility, useIntervalFn } from "@vueuse/core";
-import { computed, onMounted, onScopeDispose, ref, shallowRef, watch } from "vue";
+import { computed, onMounted, ref, shallowRef, watch } from "vue";
 import type { AskResponse } from "../answer";
 import { ask, type AskError, type ServerStatus } from "../api";
-import { loadChart } from "../chart/load";
 import { MAX_QUESTION_LENGTH } from "../config";
 import { clearHistory, loadHistory, MAX_SAVED, saveAnswer, type SavedAnswer } from "../history";
-import { badgeFor, createServerMonitor, type ShownStatus } from "../server";
+import { useServer } from "../server";
 
 export interface PageOptions {
   baseUrl: string;
@@ -52,7 +51,6 @@ export function useAsking(options: PageOptions) {
   const asking = ref<string | null>(null);
   const view = shallowRef<View | null>(null);
   const saved = shallowRef<SavedAnswer[]>([]);
-  const status = ref<ShownStatus>("checking");
   const busy = computed(() => asking.value !== null);
 
   /**
@@ -67,23 +65,20 @@ export function useAsking(options: PageOptions) {
 
   /* ---------- the server ---------- */
 
-  const server = createServerMonitor({
+  const server = useServer({
     call: options,
     delays: { ...DELAYS, ...options.pollDelayMs },
     slowCheckMs: options.slowCheckMs ?? 3_000,
     refreshMs,
-    onChange: (state) => (status.value = badgeFor(state)),
   });
   // A visible page checks again every refreshMs and when it comes back into view; a hidden one lets
   // the server sleep.
   const visibility = useDocumentVisibility();
   const refresh = () => {
-    if (visibility.value !== "hidden" && !server.state().polling)
-      void server.poll(backgroundPollMs);
+    if (visibility.value !== "hidden" && !server.polling.value) void server.poll(backgroundPollMs);
   };
   watch(visibility, refresh);
   const refresher = useIntervalFn(refresh, refreshMs, { immediate: false });
-  onScopeDispose(() => server.stop());
 
   /* ---------- the wait the API asks for ---------- */
 
@@ -106,7 +101,7 @@ export function useAsking(options: PageOptions) {
       count();
     }
     if (error.kind === "network" || error.code === "UNAVAILABLE") {
-      server.set(error.kind === "network" ? "offline" : "unavailable");
+      server.status.value = error.kind === "network" ? "offline" : "unavailable";
       void server.poll(backgroundPollMs);
     }
   }
@@ -116,9 +111,8 @@ export function useAsking(options: PageOptions) {
    * so only a server that is asleep or still starting is worth waiting for.
    */
   async function awake(question: string): Promise<boolean> {
-    if (server.state().status === "ready" && !server.readyIsFresh()) server.set("checking");
-    const { status } = server.state();
-    if (status === "ready" || status === "unavailable") return true;
+    server.expire();
+    if (["ready", "unavailable"].includes(server.status.value)) return true;
     view.value = { is: "loading", question, phase: "waking" };
     return server.waitForReady(wakeTimeoutMs);
   }
@@ -136,7 +130,7 @@ export function useAsking(options: PageOptions) {
     asking.value = text;
     rememberInUrl(text);
     // The answer may bring a chart: its code arrives while the question runs.
-    void loadChart().catch(() => {});
+    void import("../chart/AnswerChart.vue").catch(() => {});
     try {
       if (!(await awake(text))) {
         fail({ kind: "network", code: "NETWORK", message: "O servidor não acordou a tempo." });
@@ -177,7 +171,7 @@ export function useAsking(options: PageOptions) {
     refresher.resume();
   });
 
-  return { question, view, status, busy, cooldown, asked, submit, open, forget };
+  return { question, view, status: server.shown, busy, cooldown, asked, submit, open, forget };
 }
 
 /** Read before Vue takes over the HTML, as that resets the box. Empty while the site is built. */
