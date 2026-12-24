@@ -20,6 +20,10 @@ transform:
     # its old page is today Flamengo MDL, a Circuito Desafiante team (promotion 2026): another club.
     - team: Flamengo MDL
       organization: Flamengo MDL
+    # The team that won 2019 is not LØS to anyone: Los Grandes joined in 2022 and kept the spot when
+    # Flamengo left (user decision).
+    - team: Flamengo Esports
+      organization: Flamengo Esports
   # Playoff tabs of tournament pages that are not playoffs pages (Leaguepedia's IsPlayoffs is per
   # page). Every such page with a tab other than "Week N" or "Day N" must be listed, even with no
   # playoff tabs: the transform stops otherwise. Check the format on the tournament page.

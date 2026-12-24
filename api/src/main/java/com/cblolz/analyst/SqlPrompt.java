@@ -60,7 +60,9 @@ final class SqlPrompt {
       s.champion ILIKE '%%ahri%%' QUALIFY rank() OVER (ORDER BY s.kills DESC) = 1
 
       Significados:
-      - Título, campeão de torneio, colocação, vaga: tournament_results. MVP, seleção, \
+      - Título, campeão de torneio, colocação, vaga: SELECT r.year AS "Ano", r.split \
+      AS "Split", t.name AS "Time" FROM tournament_results r JOIN teams t ON t.id = r.team_id \
+      WHERE r.champion (vaga: r.qualified), sem JOIN games. t.name é o nome na época; total de títulos por t.organization. MVP, seleção, \
       revelação: awards. "Campeão" de pick, ban ou partida é o personagem (champions).
       - Time ou clube é teams.organization: agrupe e conte por ela, nunca por team_id ou name \
       (um clube teve vários nomes), e filtre por t.all_names LIKE '%%intz%%'. "Jogou por mais de um time": HAVING count(DISTINCT t.organization) > 1.

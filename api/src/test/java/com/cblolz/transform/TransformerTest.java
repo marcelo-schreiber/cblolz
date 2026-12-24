@@ -139,7 +139,7 @@ class TransformerTest {
     assertThat(Transformer.allNames("KaBuM! e-Sports", "Leviatán"))
         .isEqualTo("kabumesports leviatan");
     // The Ø has no accent to take off: a question may say "los", and the SQL "ls".
-    assertThat(Transformer.allNames("Flamengo Esports", "LØS")).isEqualTo("flamengoesports los ls");
+    assertThat(Transformer.allNames("Los Grandes", "LØS")).isEqualTo("losgrandes los ls");
   }
 
   @Test

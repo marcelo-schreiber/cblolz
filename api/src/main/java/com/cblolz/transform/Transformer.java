@@ -931,8 +931,8 @@ public final class Transformer {
   }
 
   /**
-   * What a question may call a team: its name then and its club's name now, so "Flamengo" and "LØS"
-   * both find the games of Flamengo Esports. Already in lower-case letters and digits, like the
+   * What a question may call a team: its name then and its club's name now, so "Vorax" and
+   * "Liberty" both find the games of Vorax. Already in lower-case letters and digits, like the
    * texts the prompt asks for: the model compares it with a plain LIKE. The "Ø" is there as "o" and
    * left out ("los ls"), the two ways a question may be read.
    */
