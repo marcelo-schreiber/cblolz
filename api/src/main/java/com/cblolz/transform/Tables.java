@@ -31,10 +31,12 @@ final class Tables {
     static final Column<String> SHORT_NAME = varchar("short_name", true);
     static final Column<String> COUNTRY = varchar("country", true);
     static final Column<String> ORGANIZATION = varchar("organization");
+    static final Column<String> ALL_NAMES = varchar("all_names");
     static final Column<String> LEAGUEPEDIA_PAGE = varchar("leaguepedia_page");
 
     static final Table TABLE =
-        new Table("teams", ID, NAME, SHORT_NAME, COUNTRY, ORGANIZATION, LEAGUEPEDIA_PAGE);
+        new Table(
+            "teams", ID, NAME, SHORT_NAME, COUNTRY, ORGANIZATION, ALL_NAMES, LEAGUEPEDIA_PAGE);
 
     private Teams() {}
   }
@@ -222,8 +224,8 @@ final class Tables {
     static final Column<Integer> DAMAGE_TO_TOWERS = integer("damage_to_towers");
     static final Column<Integer> DAMAGE_TO_OBJECTIVES = integer("damage_to_objectives");
     static final Column<Integer> HEALING = integer("healing");
-    static final Column<Integer> ALLY_HEALING = integer("ally_healing");
-    static final Column<Integer> ALLY_SHIELDING = integer("ally_shielding");
+    static final Column<Integer> ALLY_HEALING = integer("ally_healing", true);
+    static final Column<Integer> ALLY_SHIELDING = integer("ally_shielding", true);
     static final Column<Integer> CC_TIME_SECONDS = integer("cc_time_seconds");
     static final Column<Integer> VISION_SCORE = integer("vision_score");
     static final Column<Integer> WARDS_PLACED = integer("wards_placed");
@@ -241,10 +243,10 @@ final class Tables {
     static final Column<Boolean> FIRST_TOWER_ASSIST = bool("first_tower_assist");
     static final Column<Integer> TURRET_KILLS = integer("turret_kills");
     static final Column<Integer> TURRET_PLATES = integer("turret_plates", true);
-    static final Column<Integer> OBJECTIVES_STOLEN = integer("objectives_stolen");
+    static final Column<Integer> OBJECTIVES_STOLEN = integer("objectives_stolen", true);
     static final Column<Double> KILL_PARTICIPATION = decimal("kill_participation", true);
     static final Column<Integer> MAX_CS_ADVANTAGE = integer("max_cs_advantage", true);
-    static final Column<Integer> TIME_DEAD_SECONDS = integer("time_dead_seconds");
+    static final Column<Integer> TIME_DEAD_SECONDS = integer("time_dead_seconds", true);
     static final Column<List<Integer>> ITEMS = integerList("items");
     static final Column<Integer> TRINKET = integer("trinket", true);
     static final Column<String> KEYSTONE = varchar("keystone", true);
@@ -396,7 +398,7 @@ final class Tables {
     static final Column<Integer> LEVEL = integer("level");
     static final Column<Integer> CS = integer("cs");
     static final Column<Integer> JUNGLE_CS = integer("jungle_cs");
-    static final Column<Integer> DAMAGE_TO_CHAMPIONS = integer("damage_to_champions");
+    static final Column<Integer> DAMAGE_TO_CHAMPIONS = integer("damage_to_champions", true);
     static final Column<Integer> POSITION_X = integer("position_x");
     static final Column<Integer> POSITION_Y = integer("position_y");
 

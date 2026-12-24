@@ -10,9 +10,9 @@ import java.util.function.Function;
 
 /**
  * Rows for picks_bans from one Leaguepedia PicksAndBansS7 row. Team1 is the blue side. Each team's
- * bans and picks are listed in its own order (Team1Ban1..5, Team1Pick1..5, with Team1RoleN the role
- * of Team1PickN); the professional draft order interleaves them. Every pick must be the champion
- * that the team's player of that role actually played.
+ * bans and picks are listed in its own order (Team1Ban1..5, Team1Pick1..5); the professional draft
+ * order interleaves them. Every pick must be a champion that one of the team's players actually
+ * played, and gets that player and their role.
  */
 final class DraftRows {
 
@@ -86,14 +86,14 @@ final class DraftRows {
       String role = null;
       Integer player = null;
       if ("pick".equals(step.action())) {
-        role = Transformer.role(draft.get(prefix + "Role" + step.index()));
-        Played actual = played.get(step.team() + "/" + role);
-        if (actual == null || !Objects.equals(actual.championId(), champion)) {
+        Map.Entry<String, Played> actual = playedBy(step.team(), champion, played);
+        if (actual == null) {
           throw new IllegalStateException(
-              "Draft has %s picking %s for %s, but that is not what was played"
-                  .formatted(draft.get(prefix), name, role));
+              "Draft has %s picking %s, but that is not what was played"
+                  .formatted(draft.get(prefix), name));
         }
-        player = actual.playerId();
+        role = actual.getKey().substring(actual.getKey().indexOf('/') + 1);
+        player = actual.getValue().playerId();
       }
       Row row = PicksBans.TABLE.row();
       row.set(PicksBans.GAME_ID, gameId);
@@ -109,6 +109,22 @@ final class DraftRows {
       rows.add(row);
     }
     return rows;
+  }
+
+  /**
+   * Who played a team's champion. The champion says it alone: the draft's own role is the lane, and
+   * in the lane swaps of 2018 and 2019 that was not the player's role in the scoreboard, which
+   * player_game_stats has.
+   */
+  private static Map.Entry<String, Played> playedBy(
+      int team, Integer champion, Map<String, Played> played) {
+    for (Map.Entry<String, Played> entry : played.entrySet()) {
+      if (entry.getKey().startsWith(team + "/")
+          && Objects.equals(entry.getValue().championId(), champion)) {
+        return entry;
+      }
+    }
+    return null;
   }
 
   /**

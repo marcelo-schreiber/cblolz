@@ -66,12 +66,15 @@ final class RawSnapshot {
     }
   }
 
-  JsonNode game(String id) {
-    return gzipJson(root.resolve("games").resolve(id + ".json.gz"));
-  }
+  /** One game's Riot data, always in the shape of match-v5 ({@link MatchV4}). */
+  record RiotGame(JsonNode match, JsonNode timeline) {}
 
-  JsonNode timeline(String id) {
-    return gzipJson(root.resolve("timelines").resolve(id + ".json.gz"));
+  RiotGame game(String id) {
+    JsonNode match = gzipJson(root.resolve("games").resolve(id + ".json.gz"));
+    JsonNode timeline = gzipJson(root.resolve("timelines").resolve(id + ".json.gz"));
+    return MatchV4.is(match)
+        ? new RiotGame(MatchV4.match(match, timeline), MatchV4.timeline(timeline, match))
+        : new RiotGame(match, timeline);
   }
 
   /** Data Dragon versions present in the snapshot, oldest first. */

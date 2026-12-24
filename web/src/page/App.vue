@@ -69,7 +69,7 @@ async function backToAnswer() {
   <main class="page" :hidden="replay !== null">
     <section class="frame hero" aria-labelledby="hero-title">
       <h1 id="hero-title" class="hero-title">Pergunte sobre o CBLOL</h1>
-      <p class="hero-lead">Splits e playoffs de 2022 a 2026 e promoções.</p>
+      <p class="hero-lead">Splits e playoffs de 2018 a 2026 e promoções.</p>
       <AskForm ref="form" v-model="question" :busy :cooldown @submit="ask()" />
       <Suggestions :asked :busy :waiting="cooldown > 0" @ask="ask" @open="open" @clear="forget" />
     </section>

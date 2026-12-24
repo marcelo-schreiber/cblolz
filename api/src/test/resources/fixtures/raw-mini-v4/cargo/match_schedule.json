@@ -1,0 +1,23 @@
+[
+ {
+  "MatchId": "CBLOL/2021 Season/Split 1_Week 1_5",
+  "OverviewPage": "CBLOL/2021 Season/Split 1",
+  "DateTimeUTC": "2021-01-16 20:00:00",
+  "Team1": "Flamengo Esports",
+  "Team2": "Vorax",
+  "Winner": "1",
+  "Team1Score": "1",
+  "Team2Score": "0",
+  "BestOf": "1",
+  "Round": "",
+  "Phase": "",
+  "Tab": "Week 1",
+  "MatchDay": "1",
+  "IsTiebreaker": "0",
+  "FF": "",
+  "MVP": "",
+  "Patch": "11.1",
+  "ShownName": "CBLOL 2021 Split 1",
+  "DateTimeUTC__precision": "0"
+ }
+]

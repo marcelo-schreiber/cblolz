@@ -38,6 +38,18 @@ class TournamentPagesTest {
   }
 
   @Test
+  void aPromotionForOneSplitIsNotThatSplit() {
+    for (String stage : List.of("Split 2 Promotion", "Split 2 Promotion and Access")) {
+      String page = "CBLOL/2018 Season/" + stage;
+      assertThat(TournamentPages.competition(page)).isEqualTo("promotion");
+      assertThat(TournamentPages.split(page)).isNull();
+      assertThat(TournamentPages.coverage(List.of(game(page, 2018, 1))))
+          .isEqualTo(
+              "Torneios no banco: promoção para o Split 2 de 2018 (jogada em 2024), 1 jogos.");
+    }
+  }
+
+  @Test
   void otherStagesOrShapesStopTheBuild() {
     assertThatThrownBy(() -> TournamentPages.split("CBLOL/2016 Season/Regional Finals"))
         .hasMessageContaining("CBLOL/2016 Season/Regional Finals")

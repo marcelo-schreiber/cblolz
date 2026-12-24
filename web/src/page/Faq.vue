@@ -8,9 +8,8 @@
         <summary>O que dá para perguntar?</summary>
         <div class="disclosure-body">
           <p>
-            CBLOL de 2022 a 2026, LTA Sul 2025, Copa CBLOL 2026 e as promoções para 2026 e 2027:
-            jogadores, times, campeões, draft, itens, objetivos e o jogo minuto a minuto. Antes de
-            2022, ainda não.
+            CBLOL de 2018 a 2026, LTA Sul 2025, Copa CBLOL 2026 e as promoções: jogadores, times,
+            campeões, draft, itens, objetivos e o jogo minuto a minuto. Antes de 2018, ainda não.
           </p>
         </div>
       </details>

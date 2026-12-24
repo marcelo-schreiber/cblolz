@@ -20,10 +20,25 @@ transform:
     # its old page is today Flamengo MDL, a Circuito Desafiante team (promotion 2026): another club.
     - team: Flamengo MDL
       organization: Flamengo MDL
+    # The team that won 2019 is not LØS to anyone: Los Grandes joined in 2022 and kept the spot when
+    # Flamengo left (user decision).
+    - team: Flamengo Esports
+      organization: Flamengo Esports
   # Playoff tabs of tournament pages that are not playoffs pages (Leaguepedia's IsPlayoffs is per
   # page). Every such page with a tab other than "Week N" or "Day N" must be listed, even with no
   # playoff tabs: the transform stops otherwise. Check the format on the tournament page.
   stages:
+    # Promotion series until 2020, one per split: their own competition, not playoffs.
+    - tournament: CBLOL/2018 Season/Split 2 Promotion and Access
+      playoff-tabs: []
+    - tournament: CBLOL/2019 Season/Split 1 Promotion
+      playoff-tabs: []
+    - tournament: CBLOL/2019 Season/Split 2 Promotion
+      playoff-tabs: []
+    - tournament: CBLOL/2020 Season/Split 1 Promotion
+      playoff-tabs: []
+    - tournament: CBLOL/2020 Season/Split 2 Promotion
+      playoff-tabs: []
     # Regular season tiebreakers, played after Week 8.
     - tournament: CBLOL/2024 Season/Split 2
       playoff-tabs: []
@@ -53,3 +68,7 @@ transform:
       reason: >-
         A kill at 25:57 by Azir's team names Amumu (participant 5) as the killer without any of his
         damage; Riot's player stats leave it out, its team kills count it
+    - game: ESPORTSTMNT01_1434988
+      reason: >-
+        The Rift Herald at 19:55 has no killer in the timeline, so its team is unknown there; the
+        match JSON gives it to KaBuM! (two in the game)

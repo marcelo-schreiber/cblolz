@@ -19,7 +19,11 @@ import java.util.regex.Pattern;
 final class TournamentPages {
 
   private static final Pattern PAGE = Pattern.compile("([^/]+)/\\d{4} Season/(.+)");
-  private static final Pattern SPLIT = Pattern.compile("Split (\\d+)\\b.*");
+  private static final Pattern SPLIT = Pattern.compile("Split (\\d+)( Playoffs)?");
+  // One per season ("Promotion") or, until 2020, one per split ("Split 2 Promotion", "Split 2
+  // Promotion and Access").
+  private static final Pattern PROMOTION_STAGE =
+      Pattern.compile("(?:Split (\\d+) )?Promotion( and Access)?");
 
   /** games.competition values. */
   static final String SPLIT_COMPETITION = "split";
@@ -49,18 +53,22 @@ final class TournamentPages {
     if (SPLIT.matcher(stage).matches()) {
       return SPLIT_COMPETITION;
     }
-    return switch (stage) {
-      case "Cup" -> CUP;
-      case "Promotion" -> PROMOTION;
-      default ->
-          throw new IllegalStateException(
-              ("Tournament page '%s' is not a split, the Cup or the promotion: decide how"
-                      + " games.competition and games.split show it")
-                  .formatted(page));
-    };
+    if (PROMOTION_STAGE.matcher(stage).matches()) {
+      return PROMOTION;
+    }
+    if ("Cup".equals(stage)) {
+      return CUP;
+    }
+    throw new IllegalStateException(
+        ("Tournament page '%s' is not a split, the Cup or the promotion: decide how"
+                + " games.competition and games.split show it")
+            .formatted(page));
   }
 
-  /** The split number: "Split 2 Playoffs" is 2. Null for the Cup and the promotion. */
+  /**
+   * The split number: "Split 2 Playoffs" is 2. Null for the Cup and the promotion, even a promotion
+   * for one split: its games are not games of that split.
+   */
   static Integer split(String page) {
     Matcher split = SPLIT.matcher(stage(page));
     if (split.matches()) {
@@ -100,10 +108,7 @@ final class TournamentPages {
     Map<String, List<String>> stagesByEdition = new LinkedHashMap<>();
     for (Game game : sorted) {
       boolean promotion = PROMOTION.equals(competition(game.page()));
-      String edition =
-          promotion
-              ? "promoção para a temporada " + game.year()
-              : league(game.page()) + " " + game.year();
+      String edition = promotion ? promotion(game) : league(game.page()) + " " + game.year();
       String detail = promotion ? "jogada em " + game.start().getYear() : stage(game.page());
       List<String> details = stagesByEdition.computeIfAbsent(edition, k -> new ArrayList<>());
       if (!details.contains(detail)) {
@@ -114,6 +119,14 @@ final class TournamentPages {
     stagesByEdition.forEach(
         (edition, stages) -> editions.add(edition + " (" + joinPortuguese(stages) + ")"));
     return "Torneios no banco: %s, %d jogos.".formatted(joinPortuguese(editions), games.size());
+  }
+
+  /** "promoção para a temporada 2027", "promoção para o Split 2 de 2019". */
+  private static String promotion(Game game) {
+    Matcher stage = PROMOTION_STAGE.matcher(stage(game.page()));
+    return stage.matches() && stage.group(1) != null
+        ? "promoção para o Split " + stage.group(1) + " de " + game.year()
+        : "promoção para a temporada " + game.year();
   }
 
   /**

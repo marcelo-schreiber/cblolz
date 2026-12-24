@@ -123,13 +123,20 @@ final class TimelineRows {
     if (allFrames.isEmpty()) {
       throw new IllegalStateException("Timeline has no frames");
     }
-    boolean firstKill = true;
+    // When a game opens with an execution, Riot gives the first blood to nobody (one game of 2022)
+    // or to the next kill (one of 2021): the match JSON says which.
+    boolean firstBloodHasPlayer = false;
+    for (JsonNode p : riot.path("participants")) {
+      firstBloodHasPlayer |= p.path("firstBloodKill").asBoolean();
+    }
+    boolean firstBloodDone = false;
     for (JsonNode frame : allFrames) {
       for (JsonNode event : frame.path("events")) {
         switch (event.path("type").asText()) {
           case "CHAMPION_KILL" -> {
-            addKill(event, firstKill);
-            firstKill = false;
+            boolean counts = event.path("killerId").asInt() != 0 || !firstBloodHasPlayer;
+            addKill(event, counts && !firstBloodDone);
+            firstBloodDone |= counts;
           }
           case "ELITE_MONSTER_KILL" -> addMonster(event);
           case "BUILDING_KILL" -> addBuilding(event);
@@ -145,7 +152,7 @@ final class TimelineRows {
       }
     }
     addFrames(allFrames);
-    check(riot);
+    check(riot, !timeline.path(MatchV4.WITHOUT_LEVEL_UPS).asBoolean());
     return this;
   }
 
@@ -164,9 +171,14 @@ final class TimelineRows {
     row.set(GameEvents.PLAYER_ID, killer == 0 ? null : participant(killer, "killerId").playerId());
     row.set(GameEvents.VICTIM_PLAYER_ID, victim.playerId());
     row.set(GameEvents.FIRST_BLOOD, firstBlood);
-    row.set(GameEvents.BOUNTY_GOLD, event.path("bounty").asInt(0));
-    row.set(GameEvents.SHUTDOWN_GOLD, event.path("shutdownBounty").asInt(0));
+    row.set(GameEvents.BOUNTY_GOLD, goldOrNull(event, "bounty"));
+    row.set(GameEvents.SHUTDOWN_GOLD, goldOrNull(event, "shutdownBounty"));
     finish(row, event, null);
+  }
+
+  /** Gold of a kill: 0 when Riot leaves it out, NULL when it is unknown ({@link MatchV4}). */
+  private static Integer goldOrNull(JsonNode kill, String field) {
+    return kill.path(field).isNull() ? null : Integer.valueOf(kill.path(field).asInt(0));
   }
 
   private static boolean diedToMonstersOnly(JsonNode kill) {
@@ -190,10 +202,7 @@ final class TimelineRows {
       return;
     }
     String type = known(MONSTERS, event.path("monsterType").asText(), "monster type");
-    String subtype =
-        "dragon".equals(type)
-            ? known(DRAGONS, event.path("monsterSubType").asText(), "dragon type")
-            : null;
+    String subtype = "dragon".equals(type) ? dragon(event.path("monsterSubType").asText()) : null;
     Row row = event(event, type, subtype);
     row.set(GameEvents.TEAM_ID, team(event.path("killerTeamId").asInt()));
     row.set(GameEvents.PLAYER_ID, playerOrNull(event.path("killerId").asInt()));
@@ -381,7 +390,7 @@ final class TimelineRows {
         row.set(PlayerFrames.JUNGLE_CS, jungle);
         row.set(
             PlayerFrames.DAMAGE_TO_CHAMPIONS,
-            Transformer.requiredInt(state.path("damageStats"), "totalDamageDoneToChampions"));
+            Transformer.intOrNull(state.path("damageStats"), "totalDamageDoneToChampions"));
         row.set(PlayerFrames.POSITION_X, Transformer.requiredInt(state.path("position"), "x"));
         row.set(PlayerFrames.POSITION_Y, Transformer.requiredInt(state.path("position"), "y"));
         frames.add(row);
@@ -397,7 +406,7 @@ final class TimelineRows {
   }
 
   /** The timeline must add up to the totals of the match JSON. */
-  private void check(JsonNode riot) {
+  private void check(JsonNode riot, boolean hasLevelUps) {
     Map<Integer, int[]> byPlayer = new HashMap<>();
     Map<String, Integer> byTeamAndType = new HashMap<>();
     Integer firstBloodKiller = null;
@@ -451,7 +460,9 @@ final class TimelineRows {
                     expected[2]));
       }
       int finalLevel = Transformer.requiredInt(p, "champLevel");
-      if (levels.getOrDefault(participant.playerId(), 1) != finalLevel) {
+      if (!hasLevelUps) {
+        checkLastFrame(p, participant.playerId(), finalLevel);
+      } else if (levels.getOrDefault(participant.playerId(), 1) != finalLevel) {
         mismatch(
             "Timeline gives participant %d level %d, the match JSON says %d"
                 .formatted(
@@ -482,12 +493,42 @@ final class TimelineRows {
     }
   }
 
+  /**
+   * Without the level-ups, the last minute's level and gold still cannot be above the final ones.
+   */
+  private void checkLastFrame(JsonNode p, int player, int finalLevel) {
+    Row last = null;
+    for (Row frame : frames) {
+      if (frame.get(PlayerFrames.PLAYER_ID) == player) {
+        last = frame;
+      }
+    }
+    int finalGold = Transformer.requiredInt(p, "goldEarned");
+    if (last != null
+        && (last.get(PlayerFrames.LEVEL) > finalLevel
+            || last.get(PlayerFrames.TOTAL_GOLD) > finalGold)) {
+      mismatch(
+          "Timeline gives participant %d level %d and %d gold, the match JSON says %d and %d"
+              .formatted(
+                  p.path("participantId").asInt(),
+                  last.get(PlayerFrames.LEVEL),
+                  last.get(PlayerFrames.TOTAL_GOLD),
+                  finalLevel,
+                  finalGold));
+    }
+  }
+
   private Participant participant(int id, String field) {
     Participant p = participants.get(id);
     if (p == null) {
       throw new IllegalStateException("Unknown participant %d in %s".formatted(id, field));
     }
     return p;
+  }
+
+  /** The name of a Riot dragon type: "FIRE_DRAGON" is "Infernal". */
+  static String dragon(String riotType) {
+    return known(DRAGONS, riotType, "dragon type");
   }
 
   /** killerId of a monster or structure: 1 to 10 is a player, anything else (minions) is null. */
