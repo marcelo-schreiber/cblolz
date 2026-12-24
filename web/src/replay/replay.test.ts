@@ -145,6 +145,11 @@ describe("the replay", () => {
     expect($<HTMLAnchorElement>(".vod").href).toBe("https://youtu.be/abc?t=160");
     close();
 
+    // A start time that cannot be read never becomes "t=NaN".
+    await open(60, { vod_game_start: "https://youtu.be/abc?t=soon" });
+    expect($<HTMLAnchorElement>(".vod").href).toBe("https://youtu.be/abc?t=soon");
+    close();
+
     await open(60, { vod_url: "https://youtu.be/xyz" });
     expect($<HTMLAnchorElement>(".vod").href).toBe("https://youtu.be/xyz");
   });

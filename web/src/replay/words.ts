@@ -113,14 +113,20 @@ export function championTip(timeline: Timeline, nickname: string | null, t: numb
 /** The game's video, and whether it opens at time t. */
 export function video(timeline: Timeline, t: number): { href: string; atMoment: boolean } | null {
   const { vod_game_start, vod_url } = timeline.game;
-  if (vod_game_start) return { href: vodAt(vod_game_start, t), atMoment: true };
-  return vod_url ? { href: vod_url, atMoment: false } : null;
+  const moment = vod_game_start && vodAt(vod_game_start, t);
+  if (moment) return { href: moment, atMoment: true };
+  const href = vod_url ?? vod_game_start;
+  return href ? { href, atMoment: false } : null;
 }
 
-/** The broadcast at game time t: the video's game-start offset plus t (approximate: pauses shift it). */
-function vodAt(url: string, t: number): string {
+/**
+ * The broadcast at game time t: the video's game-start offset plus t (approximate: pauses shift it).
+ * Null if the link does not say, in seconds, when the game starts.
+ */
+function vodAt(url: string, t: number): string | null {
   const u = new URL(url);
-  const start = Number(u.searchParams.get("t") ?? 0);
-  u.searchParams.set("t", String(Math.max(0, Math.floor(start + t))));
+  const start = /^(\d+)s?$/.exec(u.searchParams.get("t") ?? "")?.[1];
+  if (!start) return null;
+  u.searchParams.set("t", String(Math.max(0, Math.floor(Number(start) + t))));
   return u.toString();
 }
