@@ -1,37 +1,14 @@
 /**
  * Whether the server would answer a question now. Render's free plan sleeps after 15 min without
- * requests and its worker can be restarting, so the page keeps one view of the server here: the
- * last status read, when, and whether a check is under way. What the corner shows is a pure function
- * of that state ({@link badgeFor}).
+ * requests and its worker can be restarting, so the page keeps one view of the server here.
  */
+import { promiseTimeout, until } from "@vueuse/core";
+import { computed, onScopeDispose, ref } from "vue";
 import { fetchStatus, type CallOptions, type ServerStatus } from "./api";
 
 export type ShownStatus = ServerStatus | "checking";
 
-/** Everything the monitor knows, in one place. */
-export interface MonitorState {
-  status: ShownStatus;
-  /** When the status was last read from the server (ms since the epoch). */
-  checkedAt: number;
-  /** A status request has been pending for longer than slowCheckMs. */
-  slowCheck: boolean;
-  /** A polling loop is running. */
-  polling: boolean;
-}
-
-/**
- * What the corner says. While the page still checks, a slow or failed check is a server waking up
- * (Render holds the first request ~40 s, and its proxy may answer without CORS meanwhile); "Sem
- * conexão" only once the page gives up.
- */
-export function badgeFor(state: MonitorState): ShownStatus {
-  const waking =
-    (state.status === "checking" && state.slowCheck) ||
-    (state.status === "offline" && state.polling);
-  return waking ? "starting" : state.status;
-}
-
-export interface MonitorOptions {
+interface ServerOptions {
   call: CallOptions;
   /** Between status checks, by the last status seen. */
   delays: Record<ServerStatus, number>;
@@ -39,107 +16,57 @@ export interface MonitorOptions {
   slowCheckMs: number;
   /** How old a "ready" may be before it is checked again. */
   refreshMs: number;
-  /** Called whenever the state changes. */
-  onChange: (state: MonitorState) => void;
 }
 
-export interface ServerMonitor {
-  state(): MonitorState;
-  /** Sets the status (from a question's outcome, or "checking" to force a new check). */
-  set(next: ShownStatus): void;
-  /** Checks until ready or {@code forMs} passes; one loop at a time, extended by later calls. */
-  poll(forMs: number): Promise<void>;
-  /** A "ready" younger than refreshMs: a server that may have gone back to sleep is not. */
-  readyIsFresh(): boolean;
-  /** Resolves true once the server is ready, false after the timeout. */
-  waitForReady(timeoutMs: number): Promise<boolean>;
-  stop(): void;
-}
-
-const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-
-export function createServerMonitor(options: MonitorOptions): ServerMonitor {
-  const state: MonitorState = {
-    status: "checking",
-    checkedAt: 0,
-    slowCheck: false,
-    polling: false,
-  };
-  let loop: Promise<void> | null = null;
+export function useServer({ call, delays, slowCheckMs, refreshMs }: ServerOptions) {
+  const status = ref<ShownStatus>("checking");
+  const polling = ref(false);
+  const slow = ref(false);
+  /** When the status was last read, and until when to keep reading it. */
+  let checkedAt = 0;
   let pollUntil = 0;
   let stopped = false;
-  const readyWaiters = new Set<() => void>();
+  onScopeDispose(() => (stopped = true));
 
-  const changed = () => options.onChange({ ...state });
+  /**
+   * What the corner says. While the page still checks, a slow or failed check is a server waking up
+   * (Render holds the first request ~40 s, and its proxy may answer without CORS meanwhile); "Sem
+   * conexão" only once the page gives up.
+   */
+  const shown = computed<ShownStatus>(() => {
+    const waking =
+      (status.value === "checking" && slow.value) || (status.value === "offline" && polling.value);
+    return waking ? "starting" : status.value;
+  });
 
-  function set(next: ShownStatus) {
-    state.status = next;
-    if (next !== "checking") {
-      state.checkedAt = Date.now();
-    }
-    changed();
-    if (next === "ready") {
-      for (const wake of readyWaiters) wake();
-      readyWaiters.clear();
-    }
-  }
-
-  function poll(forMs: number): Promise<void> {
+  /** Checks until ready or `forMs` passes; one loop at a time, extended by later calls. */
+  async function poll(forMs: number) {
     pollUntil = Math.max(pollUntil, Date.now() + forMs);
-    if (loop) {
-      return loop;
+    if (polling.value) return;
+    polling.value = true;
+    while (!stopped) {
+      const timer = setTimeout(() => (slow.value = true), slowCheckMs);
+      const next = await fetchStatus(call);
+      clearTimeout(timer);
+      slow.value = false;
+      checkedAt = Date.now();
+      status.value = next;
+      if (next === "ready" || checkedAt >= pollUntil) break;
+      await promiseTimeout(delays[next]);
     }
-    state.polling = true;
-    loop = (async () => {
-      try {
-        while (!stopped) {
-          const slow = setTimeout(() => {
-            state.slowCheck = true;
-            changed();
-          }, options.slowCheckMs);
-          const next = await fetchStatus(options.call);
-          clearTimeout(slow);
-          state.slowCheck = false;
-          if (stopped) return;
-          set(next);
-          if (next === "ready" || Date.now() >= pollUntil) return;
-          await sleep(options.delays[next]);
-        }
-      } finally {
-        loop = null;
-        state.polling = false;
-        changed();
-      }
-    })();
-    changed();
-    return loop;
+    polling.value = false;
   }
 
-  function waitForReady(timeoutMs: number): Promise<boolean> {
-    if (state.status === "ready") return Promise.resolve(true);
-    return new Promise((resolve) => {
-      const wake = () => {
-        clearTimeout(timer);
-        resolve(true);
-      };
-      const timer = setTimeout(() => {
-        readyWaiters.delete(wake);
-        resolve(false);
-      }, timeoutMs);
-      readyWaiters.add(wake);
-      void poll(timeoutMs);
-    });
+  /** True once the server is ready, false after the timeout. */
+  async function waitForReady(timeout: number): Promise<boolean> {
+    void poll(timeout);
+    return (await until(status).toBe("ready", { timeout })) === "ready";
   }
 
-  return {
-    state: () => ({ ...state }),
-    set,
-    poll,
-    readyIsFresh: () =>
-      state.status === "ready" && Date.now() - state.checkedAt < options.refreshMs,
-    waitForReady,
-    stop() {
-      stopped = true;
-    },
-  };
+  /** An old "ready" is not trusted: the server may have gone back to sleep. */
+  function expire() {
+    if (status.value === "ready" && Date.now() - checkedAt >= refreshMs) status.value = "checking";
+  }
+
+  return { status, shown, polling, poll, waitForReady, expire };
 }

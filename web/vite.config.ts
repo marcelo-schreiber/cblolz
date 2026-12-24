@@ -1,4 +1,32 @@
+import vue from "@vitejs/plugin-vue";
+import { createSSRApp } from "vue";
+import { renderToString } from "vue/server-renderer";
+import { createServer, type Plugin } from "vite";
 import { defineConfig } from "vitest/config";
+
+/** Writes the page into index.html: search engines and the first paint do not wait for its code. */
+function prerender(): Plugin {
+  return {
+    name: "prerender",
+    async transformIndexHtml(html) {
+      const vite = await createServer({
+        configFile: false,
+        plugins: [vue()],
+        server: { middlewareMode: true, ws: false, watch: null },
+        optimizeDeps: { noDiscovery: true },
+        appType: "custom",
+        logLevel: "error",
+      });
+      try {
+        const { default: App } = await vite.ssrLoadModule("/src/page/App.vue");
+        const body = await renderToString(createSSRApp(App, { options: { baseUrl: "" } }));
+        return html.replace("<!--app-->", () => body);
+      } finally {
+        await vite.close();
+      }
+    },
+  };
+}
 
 // Locally the API runs on :8080 (cd api && ./mvnw spring-boot:run): the dev server forwards /api
 // to it, so the browser sees one origin. The proxy drops the browser's Origin header
@@ -7,6 +35,7 @@ import { defineConfig } from "vitest/config";
 // API's api.cors.allowed-origins. /feedback goes the same way to `wrangler dev` (cd feedback && pnpm
 // dev), which lets a request without Origin through like the API does.
 export default defineConfig({
+  plugins: [vue(), prerender()],
   server: {
     port: 5173,
     proxy: {

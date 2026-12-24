@@ -4,13 +4,17 @@
  * storage is checked like an API response (anything could have written it), and the page shows it
  * as text only, as any answer.
  */
-import { parseAskResponse, type AskResponse } from "./api";
+import * as v from "valibot";
+import { Answer, listOf, type AskResponse } from "./answer";
 import { MAX_QUESTION_LENGTH } from "./config";
 
-export interface SavedAnswer {
-  question: string;
-  response: AskResponse;
-}
+const Saved = v.object({
+  question: v.pipe(v.string(), v.maxLength(MAX_QUESTION_LENGTH)),
+  response: Answer,
+});
+const Stored = v.pipe(v.string(), v.parseJson(), listOf(Saved));
+
+export type SavedAnswer = v.InferOutput<typeof Saved>;
 
 const KEY = "cblolz:history";
 /** Answers kept, newest first (each is a few KB to ~30 KB with 50 rows). */
@@ -26,24 +30,8 @@ function storage(): Storage | null {
 }
 
 export function loadHistory(store: Storage | null = storage()): SavedAnswer[] {
-  let raw: unknown;
-  try {
-    raw = JSON.parse(store?.getItem(KEY) ?? "[]");
-  } catch {
-    return [];
-  }
-  if (!Array.isArray(raw)) return [];
-  const saved: SavedAnswer[] = [];
-  for (const entry of raw) {
-    if (typeof entry !== "object" || entry === null) continue;
-    const { question, response } = entry as Record<string, unknown>;
-    const parsed = parseAskResponse(response);
-    if (typeof question === "string" && question.length <= MAX_QUESTION_LENGTH && parsed) {
-      saved.push({ question, response: parsed });
-    }
-    if (saved.length === MAX_SAVED) break;
-  }
-  return saved;
+  const result = v.safeParse(Stored, store?.getItem(KEY) ?? "[]");
+  return result.success ? result.output.slice(0, MAX_SAVED) : [];
 }
 
 /** Puts the answer first (a repeated question moves up) and returns the new list. */

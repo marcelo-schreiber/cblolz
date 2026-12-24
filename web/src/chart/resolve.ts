@@ -2,7 +2,7 @@
  * The API's chart (column names) resolved against its rows (column indices). The API already
  * checked it; anything that still does not fit gives no chart, never a guess.
  */
-import type { AnswerChart, AnswerData } from "../api";
+import type { AnswerChart, AnswerData } from "../answer";
 
 export type Cell = string | number | boolean | null;
 type ChartType = AnswerChart["type"];
@@ -11,8 +11,6 @@ export interface ResolvedChart {
   type: ChartType;
   x: number;
   y: number[];
-  /** Kept for the prototype's chart code: the API names no separate label column. */
-  label: number | null;
   series: number | null;
   columns: string[];
   rows: Cell[][];
@@ -31,13 +29,12 @@ export function resolveChart(
   const named = series === null && chart.type !== "scatter" ? nameEachRow(data, x, y) : null;
   if (named) {
     // One mark per name: a line would need a number along x.
-    return { type: chart.type === "line" ? "bar" : chart.type, y, label: null, series, ...named };
+    return { type: chart.type === "line" ? "bar" : chart.type, y, series, ...named };
   }
   return {
     type: chart.type,
     x,
     y,
-    label: null,
     series,
     columns: data.columns,
     rows: data.rows as Cell[][],

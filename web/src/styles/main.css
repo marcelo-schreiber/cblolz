@@ -195,6 +195,9 @@ a {
   border: 0;
   cursor: pointer;
 }
+.replay-back-link svg {
+  vertical-align: -2px;
+}
 .replay-back-link:hover {
   text-decoration: underline;
 }
@@ -346,7 +349,8 @@ textarea:focus {
 }
 
 /* Secondary actions: an outlined rectangle. */
-.btn-ghost {
+.btn-ghost,
+.btn-replay {
   font: 700 var(--text-sm) var(--font-ui);
   letter-spacing: var(--tracking-caps);
   text-transform: uppercase;
@@ -369,15 +373,8 @@ textarea:focus {
 /* Opens the replay of a game: outlined in the action color (the hex button stays the one
    primary action of the page). */
 .btn-replay {
-  font: 700 var(--text-sm) var(--font-ui);
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
   color: var(--color-hex);
-  background: none;
-  border: var(--line-width) solid var(--color-hex);
-  padding: var(--space-2) var(--space-4);
-  min-height: calc(var(--space-6) + var(--space-1));
-  cursor: pointer;
+  border-color: var(--color-hex);
 }
 .btn-replay:hover {
   background: var(--color-hex-wash);
@@ -502,27 +499,6 @@ summary {
 }
 
 /* ---------- result ---------- */
-.result-head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  margin-bottom: var(--space-3);
-}
-.result-label {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: var(--space-3);
-  margin: 0;
-  font: 700 var(--text-lg) var(--font-ui);
-  color: var(--color-gold-2);
-}
-.result-label::after {
-  content: "";
-  flex: 1;
-  height: var(--line-width);
-  background: var(--color-gold-5);
-}
 .result-question {
   margin: 0;
   font: 600 var(--text-md) var(--font-ui);
@@ -627,8 +603,12 @@ summary {
   color: var(--color-gold-1);
   border-bottom-color: var(--color-hex);
 }
-cz-chart {
-  display: block;
+.chart-box {
+  position: relative;
+}
+/* The room of a chart whose code is still loading. */
+.chart-wait {
+  min-height: 340px;
 }
 /* "Baixar imagem" sits above the chart, on the right. */
 .chart-actions {
@@ -795,8 +775,5 @@ cz-chart {
   .ring,
   .status-badge::before {
     animation: none;
-  }
-  html {
-    scroll-behavior: auto;
   }
 }

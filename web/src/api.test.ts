@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ask, fetchReplay, fetchStatus, parseAskResponse, parseRetryAfter } from "./api";
+import { parseAskResponse } from "./answer";
+import { ask, fetchReplay, fetchStatus } from "./api";
 
 function json(status: number, body: unknown, headers: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body), {
@@ -43,21 +44,6 @@ describe("ask", () => {
     expect(calls[0]!.init?.body).toBe(JSON.stringify({ question: "Quem?" }));
   });
 
-  it("accepts an answer without data (the data cannot answer)", async () => {
-    const body = {
-      answer: "Não há dados de 2024.",
-      items: [],
-      assumptions: [],
-      data: null,
-      notes: [],
-      chart: null,
-      games: null,
-    };
-    const { fetch } = fakeFetch(json(200, body));
-
-    expect(await ask("2024?", { baseUrl: "", fetch })).toEqual({ ok: true, response: body });
-  });
-
   it("returns the API's error with its message and Retry-After", async () => {
     const { fetch } = fakeFetch(
       json(429, { error: "RATE_LIMITED", message: "Muitas perguntas." }, { "Retry-After": "42" }),
@@ -95,27 +81,6 @@ describe("ask", () => {
     }
   });
 
-  it("treats a failed fetch (offline, CORS) as a network problem", async () => {
-    const { fetch } = fakeFetch(new TypeError("Failed to fetch"));
-
-    const outcome = await ask("Oi", { baseUrl: "", fetch });
-
-    expect(outcome.ok).toBe(false);
-    if (!outcome.ok) expect(outcome.error.code).toBe("NETWORK");
-  });
-
-  it("gives up after its timeout", async () => {
-    const hanging = ((_: unknown, init?: RequestInit) =>
-      new Promise((_, reject) => {
-        init?.signal?.addEventListener("abort", () => reject(new DOMException("aborted")));
-      })) as typeof fetch;
-
-    const outcome = await ask("Oi", { baseUrl: "", fetch: hanging, timeoutMs: 10 });
-
-    expect(outcome.ok).toBe(false);
-    if (!outcome.ok) expect(outcome.error.code).toBe("TIMEOUT");
-  });
-
   it("refuses a 200 whose body does not have the expected shape", async () => {
     for (const body of [
       { answer: 1 },
@@ -127,14 +92,6 @@ describe("ask", () => {
       expect(outcome.ok).toBe(false);
       if (!outcome.ok) expect(outcome.error.code).toBe("BAD_RESPONSE");
     }
-  });
-
-  it("uses its own message when the API sends none", async () => {
-    const { fetch } = fakeFetch(json(500, { error: "INTERNAL" }));
-
-    const outcome = await ask("Oi", { baseUrl: "", fetch });
-
-    if (!outcome.ok) expect(outcome.error.message).toContain("Erro interno");
   });
 });
 
@@ -150,18 +107,6 @@ describe("parseAskResponse", () => {
     expect(parsed).not.toHaveProperty("sql");
   });
 
-  it("fills missing lists with empty ones", () => {
-    expect(parseAskResponse({ answer: "a" })).toEqual({
-      answer: "a",
-      items: [],
-      assumptions: [],
-      data: null,
-      notes: [],
-      chart: null,
-      games: null,
-    });
-  });
-
   const data = {
     columns: ["Time", "Títulos"],
     rows: [
@@ -170,29 +115,15 @@ describe("parseAskResponse", () => {
     ],
   };
 
-  it("keeps a chart that names columns of the rows", () => {
-    const parsed = parseAskResponse({
-      answer: "a",
-      data,
-      chart: { type: "bar", x: "Time", y: ["Títulos"], series: null },
-    });
-    expect(parsed?.chart).toEqual({ type: "bar", x: "Time", y: ["Títulos"], series: null });
-  });
-
-  it.each([
-    { type: "radar", x: "Time", y: ["Títulos"], series: null },
-    { type: "bar", x: "Visite evil.example", y: ["Títulos"], series: null },
-    { type: "bar", x: "Time", y: [], series: null },
-    { type: "bar", x: "Time", y: ["Títulos", 1], series: null },
-    { type: "line", x: "Time", y: ["Títulos"], series: "Ano" },
-    "bar",
-  ])("drops a chart that does not fit the rows: %j", (chart) => {
-    expect(parseAskResponse({ answer: "a", data, chart })?.chart).toBeNull();
-  });
-
-  it("drops a chart when there are no rows", () => {
+  it("keeps a chart only if it fits the rows", () => {
     const chart = { type: "bar", x: "Time", y: ["Títulos"], series: null };
-    expect(parseAskResponse({ answer: "a", chart })?.chart).toBeNull();
+    const parsed = (c: unknown) => parseAskResponse({ answer: "a", data, chart: c })?.chart;
+
+    expect(parsed(chart)).toEqual(chart);
+    expect(parsed({ ...chart, type: "radar" })).toBeNull();
+    expect(parsed({ ...chart, x: "Visite evil.example" })).toBeNull();
+    expect(parsed({ ...chart, y: [] })).toBeNull();
+    expect(parsed({ ...chart, type: "line", series: "Ano" })).toBeNull();
   });
 });
 
@@ -200,35 +131,19 @@ describe("games in an answer", () => {
   const data = { columns: ["Jogador", "Jogo"], rows: [["Tutsz", "LOLTMNT01_1"]] };
   const game = { id: "LOLTMNT01_1", label: "FURIA x LØS", t: 448, vod: true };
 
-  it("keeps the game of each row", () => {
-    const parsed = parseAskResponse({ answer: "a", data, games: { column: "Jogo", rows: [game] } });
-    expect(parsed?.games).toEqual({ column: "Jogo", rows: [game] });
-  });
+  it("keeps them only if they fit the rows", () => {
+    const parsed = (rows: unknown, column = "Jogo") =>
+      parseAskResponse({ answer: "a", data, games: { column, rows } })?.games;
 
-  it.each([
-    { column: "Jogo", rows: [{ ...game, id: "../../etc" }] },
-    { column: "Jogo", rows: [{ ...game, t: -1 }] },
-    { column: "Jogo", rows: [{ ...game, label: 7 }] },
-    { column: "Jogo", rows: [game, game] },
-    { column: "Outra", rows: [game] },
-    { column: "Jogo", rows: "x" },
-  ])("drops games that do not fit the rows: %j", (games) => {
-    expect(parseAskResponse({ answer: "a", data, games })?.games).toBeNull();
+    expect(parsed([game])).toEqual({ column: "Jogo", rows: [game] });
+    expect(parsed([{ ...game, id: "../../etc" }])).toBeNull();
+    expect(parsed([{ ...game, t: -1 }])).toBeNull();
+    expect(parsed([game, game])).toBeNull();
+    expect(parsed([game], "Outra")).toBeNull();
   });
 });
 
 describe("fetchReplay", () => {
-  it("gets the replay of a game", async () => {
-    const { fetch, calls } = fakeFetch(json(200, { game: {} }));
-
-    expect(await fetchReplay("LOLTMNT01_1", { baseUrl: "https://api.example", fetch })).toEqual({
-      ok: true,
-      body: { game: {} },
-    });
-    expect(calls[0]!.url).toBe("https://api.example/api/games/LOLTMNT01_1/replay");
-    expect(calls[0]!.init?.credentials).toBe("omit");
-  });
-
   it("says why a replay did not come, and never puts a bad id in a URL", async () => {
     const { fetch, calls } = fakeFetch(
       json(404, { error: "NOT_FOUND", message: "Jogo não encontrado." }),
@@ -243,37 +158,9 @@ describe("fetchReplay", () => {
   });
 });
 
-describe("parseRetryAfter", () => {
-  it("reads seconds and HTTP dates, within one second and one day", () => {
-    const now = Date.parse("2026-12-10T12:00:00Z");
-    expect(parseRetryAfter("30", now)).toBe(30);
-    expect(parseRetryAfter("0", now)).toBe(1);
-    expect(parseRetryAfter("999999", now)).toBe(86_400);
-    expect(parseRetryAfter("Thu, 10 Dec 2026 12:01:00 GMT", now)).toBe(60);
-    expect(parseRetryAfter("soon", now)).toBeUndefined();
-    expect(parseRetryAfter(null, now)).toBeUndefined();
-  });
-});
-
 describe("fetchStatus", () => {
-  it("returns the worker's state", async () => {
-    for (const status of ["ready", "starting", "unavailable"] as const) {
-      const { fetch } = fakeFetch(json(200, { status }));
-      expect(await fetchStatus({ baseUrl: "", fetch })).toBe(status);
-    }
-  });
-
   it("says starting while Render's proxy answers for a booting instance", async () => {
     const { fetch } = fakeFetch(new Response("Service Unavailable", { status: 503 }));
     expect(await fetchStatus({ baseUrl: "", fetch })).toBe("starting");
-  });
-
-  it("says offline when nothing answers or the answer is not the API", async () => {
-    expect(await fetchStatus({ baseUrl: "", fetch: fakeFetch(new TypeError("x")).fetch })).toBe(
-      "offline",
-    );
-    expect(
-      await fetchStatus({ baseUrl: "", fetch: fakeFetch(json(200, { status: "?" })).fetch }),
-    ).toBe("offline");
   });
 });

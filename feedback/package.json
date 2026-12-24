@@ -21,5 +21,8 @@
     "vitest": "5.1.2",
     "wrangler": "4.176.0"
   },
-  "packageManager": "pnpm@12.28.0"
+  "packageManager": "pnpm@12.28.0",
+  "dependencies": {
+    "valibot": "1.6.0"
+  }
 }

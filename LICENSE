@@ -22,4 +22,5 @@ SOFTWARE.
 
 This license covers the source code only. The data published in the GitHub
 Releases (raw snapshot and cblolz.duckdb) is derived from Leaguepedia and is
-licensed under CC BY-SA 3.0: see README.md.
+licensed under CC BY-SA 3.0: see README.md. The icons in web/src/replay/icons/
+are the property of Riot Games.

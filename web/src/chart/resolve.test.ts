@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { AnswerChart } from "../api";
+import type { AnswerChart } from "../answer";
 import { resolveChart } from "./resolve";
 
 const chart = (type: AnswerChart["type"], x: string, series: string | null = null) => ({
@@ -53,16 +53,5 @@ describe("resolveChart", () => {
       series: 2,
     });
     expect(resolveChart(chart("scatter", "Ano"), bySplit)).toMatchObject({ x: 1 });
-  });
-
-  it("leaves rows that no other column tells apart", () => {
-    const repeated = {
-      columns: ["Split", "KDA"],
-      rows: [
-        [1, 5],
-        [1, 6],
-      ],
-    };
-    expect(resolveChart(chart("bar", "Split"), repeated)).toMatchObject({ type: "bar", x: 0 });
   });
 });

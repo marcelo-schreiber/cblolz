@@ -1,66 +1,99 @@
-// Checks the replay document before anything draws it. Text goes into the page only as text
-// (lit-html escapes it); what becomes a URL is checked here: icon names, item ids and video links.
-import type { Game, Player, Replay } from "./types";
+// The document of GET /api/games/{id}/replay (api: ReplayExport): the fields the replay uses, checked
+// before anything draws them. Text goes into the page only as text (Vue escapes it); what becomes a
+// URL is checked here: icon names, item ids, the art's version and video links.
+import * as v from "valibot";
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
-const isArray = (v: unknown): v is unknown[] => Array.isArray(v);
-
-/** Data Dragon keys are letters and digits ("MonkeyKing", "KSante"). */
-const ICON_KEY = /^[A-Za-z0-9]{1,40}$/;
+const Text = v.nullable(v.string());
+const Amount = v.nullable(v.number());
 
 /** A YouTube link over https, or null: anything else never becomes a link. */
-export function youtube(url: unknown): string | null {
-  if (typeof url !== "string") return null;
-  try {
-    const u = new URL(url);
-    const hosts = ["youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be"];
-    return u.protocol === "https:" && hosts.includes(u.hostname) && !u.username && !u.port
-      ? u.toString()
-      : null;
-  } catch {
-    return null;
-  }
-}
+const YouTube = v.fallback(
+  v.nullable(
+    v.pipe(v.string(), v.url(), v.regex(/^https:\/\/(((www|m)\.)?youtube\.com|youtu\.be)\//)),
+  ),
+  null,
+);
+
+const Game = v.object({
+  duration_seconds: v.pipe(v.number(), v.gtValue(0)),
+  blue_team_id: v.number(),
+  red_team_id: v.number(),
+  blue_team: v.string(),
+  red_team: v.string(),
+  winner: v.string(),
+  /** The broadcast at the game's start (`t` in seconds), if there is one. */
+  vod_game_start: YouTube,
+  /** A video of this game alone (older years), if there is one. */
+  vod_url: YouTube,
+  /** The Data Dragon version of the game's patch ("16.17.1"): champion and item art of that time. */
+  ddragon_version: v.pipe(v.string(), v.regex(/^\d{1,2}\.\d{1,2}\.\d{1,2}$/)),
+});
+
+const Player = v.object({
+  nickname: v.string(),
+  side: v.picklist(["blue", "red"]),
+  role: v.string(),
+  champion: v.string(),
+  /** Data Dragon's key: letters and digits ("MonkeyKing"), or nothing. */
+  ddragon_key: v.fallback(v.pipe(v.string(), v.regex(/^[A-Za-z0-9]{1,40}$/)), ""),
+  kills: v.number(),
+  deaths: v.number(),
+  assists: v.number(),
+  items: v.array(v.pipe(v.number(), v.integer(), v.minValue(1))),
+});
+
+const GameEvent = v.object({
+  t: v.number(),
+  event_type: v.string(),
+  subtype: Text,
+  team_id: Amount,
+  killer: Text,
+  victim: Text,
+  assists: v.nullable(v.array(v.string())),
+  lane: Text,
+  x: Amount,
+  y: Amount,
+});
+
+const TeamFrame = v.object({
+  minute: v.number(),
+  team_id: v.number(),
+  gold: v.number(),
+  gold_diff: v.number(),
+});
+
+const PlayerFrame = v.object({
+  minute: v.number(),
+  nickname: v.string(),
+  level: v.number(),
+  cs: v.number(),
+  x: v.number(),
+  y: v.number(),
+});
+
+const ItemPurchase = v.object({
+  t: v.number(),
+  nickname: v.string(),
+  item_id: v.number(),
+  item: Text,
+});
+
+const Replay = v.object({
+  game: Game,
+  players: v.pipe(v.array(Player), v.length(10)),
+  events: v.array(GameEvent),
+  team_frames: v.pipe(v.array(TeamFrame), v.minLength(1)),
+  player_frames: v.array(PlayerFrame),
+  item_purchases: v.array(ItemPurchase),
+});
+
+export type Replay = v.InferOutput<typeof Replay>;
+export type Player = v.InferOutput<typeof Player>;
+export type GameEvent = v.InferOutput<typeof GameEvent>;
+export type PlayerFrame = v.InferOutput<typeof PlayerFrame>;
 
 /** The replay, or null if the document is not one. */
 export function parseReplay(body: unknown): Replay | null {
-  if (!isObject(body) || !isObject(body.game)) return null;
-  const parts = ["players", "events", "team_frames", "player_frames", "item_purchases"] as const;
-  if (!parts.every((p) => isArray(body[p]))) return null;
-  const game = body.game as unknown as Game;
-  const players = (body.players as unknown[]).filter(isObject) as unknown as Player[];
-  if (
-    typeof game.id !== "string" ||
-    typeof game.duration_seconds !== "number" ||
-    typeof game.ddragon_version !== "string" ||
-    !/^\d{1,2}\.\d{1,2}\.\d{1,2}$/.test(game.ddragon_version) ||
-    game.duration_seconds <= 0 ||
-    players.length !== 10 ||
-    !players.every(
-      (p) =>
-        typeof p.nickname === "string" &&
-        (p.side === "blue" || p.side === "red") &&
-        typeof p.ddragon_key === "string" &&
-        isArray(p.items),
-    ) ||
-    (body.team_frames as unknown[]).length === 0
-  ) {
-    return null;
-  }
-  return {
-    game: {
-      ...game,
-      vod_game_start: youtube(game.vod_game_start),
-      vod_url: youtube(game.vod_url),
-    },
-    players: players.map((p) => ({
-      ...p,
-      ddragon_key: ICON_KEY.test(p.ddragon_key) ? p.ddragon_key : "",
-      items: p.items.filter((id) => Number.isInteger(id) && id > 0),
-    })),
-    events: body.events as Replay["events"],
-    team_frames: body.team_frames as Replay["team_frames"],
-    player_frames: body.player_frames as Replay["player_frames"],
-    item_purchases: body.item_purchases as Replay["item_purchases"],
-  };
+  const result = v.safeParse(Replay, body);
+  return result.success ? result.output : null;
 }

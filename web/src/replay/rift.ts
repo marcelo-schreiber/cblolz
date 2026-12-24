@@ -1,13 +1,21 @@
 // PixiJS (WebGL) Summoner's Rift of the replay: champion tokens and pulses for fights and objectives.
 import "pixi.js/unsafe-eval"; // no eval at runtime: works under a CSP without 'unsafe-eval'
 import { Application, Assets, Container, Graphics, Sprite, type Texture } from "pixi.js";
-import { mapToUnit } from "./format";
-import { championImage, mapImage, players, type PlayerAt } from "./state";
-import type { GameEvent } from "./types";
+import type { PlayerAt, Timeline } from "./timeline";
+import type { GameEvent } from "./parse";
 
 const BLUE = 0x3aa0ff;
 const RED = 0xff4655;
 const GOLD = 0xc8aa6e;
+
+/** Riot map coordinates (0..~15k, origin at the blue base) to 0..1 from the map's top-left. */
+const MAP_MIN = -120;
+const MAP_MAX_X = 14870;
+const MAP_MAX_Y = 14980;
+
+function mapToUnit(x: number, y: number): [number, number] {
+  return [(x - MAP_MIN) / (MAP_MAX_X - MAP_MIN), 1 - (y - MAP_MIN) / (MAP_MAX_Y - MAP_MIN)];
+}
 
 export class PixiRift {
   private app = new Application();
@@ -26,7 +34,10 @@ export class PixiRift {
   /** Where each champion was drawn last (CSS pixels), for hover and tap. */
   private drawn: { nick: string; x: number; y: number }[] = [];
 
-  constructor(private host: HTMLElement) {
+  constructor(
+    private host: HTMLElement,
+    private timeline: Timeline,
+  ) {
     this.ready = this.init();
   }
 
@@ -47,17 +58,13 @@ export class PixiRift {
     // Pixi sets touch-action: none, which stops a swipe on a phone-sized map from scrolling.
     this.app.canvas.style.touchAction = "pan-y";
     this.host.append(this.app.canvas);
-    const map = mapImage();
-    const urls = [
-      map,
-      ...players
-        .map((p) => championImage(p.ddragon_key))
-        .filter((u): u is string => u !== undefined),
-    ];
+    const { players } = this.timeline;
+    const map = this.timeline.mapImage();
+    const urls = [map, ...players.map((p) => this.timeline.championImage(p)).filter(Boolean)];
     // No decoding in a worker: it would start from a blob: URL, which the CSP does not allow.
     Assets.setPreferences({ preferWorkers: false });
     const tex = (await Assets.load(urls)) as Record<string, Texture>;
-    if (this.destroyed) return this.release();
+    if (this.destroyed) return;
     this.map = new Sprite(tex[map]);
     this.map.alpha = 0.92;
     this.app.stage.addChild(this.map, this.fx);
@@ -65,13 +72,11 @@ export class PixiRift {
       const root = new Container();
       const glow = new Graphics();
       const ring = new Graphics();
-      const face = new Sprite(tex[championImage(p.ddragon_key) ?? ""]);
+      const face = new Sprite(tex[this.timeline.championImage(p)]);
       face.anchor.set(0.5);
       const mask = new Graphics().circle(0, 0, 1).fill(0xffffff);
       face.mask = mask;
       root.addChild(glow, ring, face, mask);
-      root.label = p.nickname;
-      (root as Container & { side?: string }).side = p.side;
       this.app.stage.addChild(root);
       this.tokens.set(p.nickname, { root, ring, glow, face });
     }
@@ -95,7 +100,7 @@ export class PixiRift {
     }
     const r = Math.max(10, this.size * 0.03);
     for (const [nick, t] of this.tokens) {
-      const side = players.find((p) => p.nickname === nick)!.side;
+      const side = this.timeline.player(nick)!.side;
       const color = side === "blue" ? BLUE : RED;
       t.glow
         .clear()
@@ -155,7 +160,7 @@ export class PixiRift {
       const k = age / 20;
       const color =
         e.event_type === "kill"
-          ? players.find((p) => p.nickname === e.killer)?.side === "blue"
+          ? this.timeline.player(e.killer)?.side === "blue"
             ? BLUE
             : RED
           : GOLD;
