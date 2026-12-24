@@ -99,7 +99,7 @@ With 25 questions, runs vary by about ±5 points, so the top three were a tie; t
 | Cold start after sleeping, on Render | ~40 s |
 | Idle memory | ~175–190 MiB |
 | Memory-bomb query through the API | refused; peaks ~270 MiB, no OOM kill |
-| Image | ~245 MB compressed; database 74 MB and replays 24 MB for 2,075 games |
+| Image | ~239 MB compressed; database 74 MB and replays 24 MB for 2,075 games |
 
 **Cost guardrails:** US$ 0.11 per day in total, US$ 0.01 per client per day, and 5 questions a minute per IP. The prompt, which carries the whole schema, is mostly served from the provider's cache after the first question.
 
