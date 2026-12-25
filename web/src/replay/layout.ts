@@ -41,8 +41,8 @@ function fitStacked(root: HTMLElement): void {
     getComputedStyle(controls).position === "fixed"
       ? window.innerHeight - controls.getBoundingClientRect().top + 12
       : 0;
-  // On phones, the latest kills show under it too.
-  const feed = window.matchMedia("(max-width: 760px)").matches ? 188 : 0;
+  // On phones, what the tabs show is in sight under it too.
+  const feed = window.matchMedia("(max-width: 760px)").matches ? 258 : 0;
   const free = Math.max(200, Math.round(window.innerHeight - above - below - feed));
   root.style.setProperty("--free", `${free}px`);
 }

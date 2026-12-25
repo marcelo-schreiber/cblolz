@@ -4,6 +4,7 @@
 import { computed, ref } from "vue";
 import { localName } from "../format";
 import type { AskResponse, GameRef } from "../answer";
+import { chartOfList } from "../chart/from-list";
 import { resolveChart } from "../chart/resolve";
 import AnswerList from "./AnswerList.vue";
 import AnswerTable from "./AnswerTable.vue";
@@ -37,7 +38,11 @@ const data = computed(() => {
 
 /** The chart's code did not load: the rows alone say the same. */
 const chartFailed = ref(false);
-const chart = computed(() => (chartFailed.value ? null : resolveChart(response.chart, data.value)));
+const chart = computed(() =>
+  chartFailed.value
+    ? null
+    : resolveChart(response.chart ?? chartOfList(response.items, data.value), data.value),
+);
 
 /** One game (a play, or several rows of the same game): one button under the answer. */
 const single = computed(() => {
@@ -85,6 +90,7 @@ const open = (game: GameRef, button: HTMLElement) => emit("watchGame", game, but
         v-if="chart"
         :chart
         :title="question"
+        :answer="response.answer"
         :count="data.rows.length"
         @failed="chartFailed = true"
       >

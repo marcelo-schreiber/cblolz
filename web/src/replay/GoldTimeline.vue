@@ -53,12 +53,7 @@ function onKeydown(e: KeyboardEvent) {
 
 <template>
   <section class="timeline" aria-labelledby="gold-title">
-    <h2 id="gold-title">
-      Vantagem de ouro
-      <span class="tl-hint"
-        >(acima {{ timeline.teamName("blue") }}, abaixo {{ timeline.teamName("red") }})</span
-      >
-    </h2>
+    <h2 id="gold-title">Vantagem de ouro</h2>
     <div
       ref="host"
       class="gold"
@@ -105,14 +100,10 @@ h2 {
   font: 700 16px/1.3 var(--font-ui);
   color: var(--color-gold-2);
 }
-.tl-hint {
-  font-weight: 600;
-  color: var(--color-ink-2);
-}
 .gold {
   width: 100%;
   min-width: 0;
-  min-height: 246px;
+  min-height: 206px;
   cursor: ew-resize;
   user-select: none;
   touch-action: pan-y;
@@ -158,16 +149,24 @@ h2 {
     display: block;
   }
   .timeline {
-    padding-inline: 12px;
+    padding: 0;
+    background: none;
+    border: 0;
   }
-  .tl-hint {
-    display: block;
-    font-size: 14px;
+  /* The tab says it. */
+  h2 {
+    order: 1;
   }
 }
 @media (min-width: 761px) {
   .timeline {
     grid-area: tl;
+  }
+}
+/* The score names them, with the same icons. */
+@media (min-width: 1440px) {
+  .legend :is(.void_grub, .rift_herald, .baron, .atakhan, .tower) {
+    display: none;
   }
 }
 /* The title and the legend on one line. */

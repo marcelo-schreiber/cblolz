@@ -68,7 +68,7 @@ export class PixiRift {
     this.map = new Sprite(tex[map]);
     this.map.alpha = 0.92;
     // Closer to the panels' navy: the champions stand out.
-    this.map.tint = 0xb4c0d4;
+    this.map.tint = 0x9cc0e8;
     this.app.stage.addChild(this.map, this.fx);
     for (const p of players) {
       const root = new Container();
@@ -136,11 +136,11 @@ export class PixiRift {
       if (!tok) continue;
       let [x, y] = this.px(pa.x, pa.y);
       for (let tries = 0; tries < 12; tries++) {
-        const hit = this.drawn.find((d) => (d.x - x) ** 2 + (d.y - y) ** 2 < (r * 1.9) ** 2);
+        const hit = this.drawn.find((d) => (d.x - x) ** 2 + (d.y - y) ** 2 < (r * 2.2) ** 2);
         if (!hit) break;
         const a = Math.atan2(y - hit.y, x - hit.x) || tries * 2.4;
-        x = hit.x + Math.cos(a) * r * 2;
-        y = hit.y + Math.sin(a) * r * 2;
+        x = hit.x + Math.cos(a) * r * 2.3;
+        y = hit.y + Math.sin(a) * r * 2.3;
       }
       x = Math.max(r, Math.min(this.size - r, x));
       y = Math.max(r, Math.min(this.size - r, y));

@@ -29,14 +29,14 @@ lives in `src/styles/tokens.css`; `src/styles/main.css` uses only tokens.
 |---|---|
 | `--color-void` | Page background |
 | `--color-panel` | Panels (frames), table headers |
-| `--color-panel-raised` / `--color-panel-hover` | The hex button at rest / on hover |
+| `--color-panel-raised` / `--color-panel-hover` | The quiet hex button and hovered rows / buttons on hover |
 | `--color-field` | Text fields, list tiles |
 | `--color-gold-1` | Main text on panels, the answer |
 | `--color-gold-2` | Titles, frame corners, labels |
 | `--color-gold-3` | Field borders, hover edges |
 | `--color-gold-4` / `--color-gold-5` | Frame borders / hairlines next to titles |
 | `--color-hex` | Actions, links, focus rings, numbers in lists |
-| `--color-hex-wash` / `-fill` / `-bar` | Teal behind a highlighted row / faint edges and drawings / the bars of a ranked list |
+| `--color-hex-wash` / `-fill` | Teal behind a highlighted row / faint edges and drawings |
 | `--color-ink` / `-2` / `-3` | Body text / secondary / tertiary; all 4.8:1 or more on panels |
 | `--color-edge` | Edges of controls and cards (3:1 or more, WCAG 1.4.11) |
 | `--color-blue` / `--color-red` | Blue and red side (charts and replay) |
@@ -56,21 +56,22 @@ lives in `src/styles/tokens.css`; `src/styles/main.css` uses only tokens.
 - **Frame** (`.frame`): a panel with a 1 px gold border and two gold corner brackets (top-left and
   bottom-right) around the question or, once there is one, its answer. The FAQ and the visitor's
   questions are plain boxes (no background, no brackets), so the framed one stands out. Not nested.
-- **Hex button** (`.btn-hex`): the one primary action, a teal-edged hexagon. Focus draws inside the
-  shape (clip-path cuts outlines).
+- **Hex button** (`.btn-hex`): the one primary action, a solid teal hexagon with dark text; only its edge
+  while the field holds the question already on screen, or while disabled (grey). Focus draws inside
+  the shape (clip-path cuts outlines).
 - **Ghost button** (`.btn-ghost`): secondary actions ("Certa", "Errada", "Voltar à resposta"), an
   outlined rectangle with tracked capitals.
 - **Section title** (`.section-title`): gold, sentence case, a hairline to the right.
 - **Example** (`.example`): an outlined card that asks its question, with a small flat drawing of
   the answer's shape (`ExampleArt.vue`; no champion art, user decision 2026-12-25). Once the browser has asked
   something, the visitor's own questions ("Suas perguntas", at most two lines each) take the
-  examples' place (four, then "Ver todas"), with a quiet "Apagar histórico" (`.btn-link`) under
-  them. Beside an answer both are plain lines without drawings; a refusal shows the examples as
-  cards inside the answer instead.
+  examples' place (four, then "Ver todas"), with a quiet "Apagar histórico" (`.btn-link`) on their
+  title's line. Under an answer the questions asked are cards in a row and the examples one-line
+  chips, without drawings; a refusal shows the examples as cards inside the answer instead.
 - **Answer list** (`.answer-list`): name on the left, number in teal on the right, never broken in
   two. Short names sit side by side; if any is long or has a detail ("TitaN — INTZ x RED Canids"),
   every item takes the whole width, with the detail in a smaller line under the name. Three or more
-  amounts are ranked: a bar each, with its number right after it.
+  amounts that match the rows are a bar chart instead (`chart/from-list.ts`).
 - **Data table** (`.data-table`): gold headers, numbers right-aligned with the same decimals,
   scrolls inside its box (never widens the page), ten rows before "Mostrar todas". When a row is a
   game, small squares tell the blue and the red team. On phones a wide row is a card (`.cards`): the
@@ -92,8 +93,10 @@ lives in `src/styles/tokens.css`; `src/styles/main.css` uses only tokens.
   side and on the right for the red.
   On the gold chart objectives are badges ringed in the side's color, neighbors of a kind one badge
   with a count, and kills are ticks; the handle sits on the line. It is the slider on desktops; the
-  controls have their own below 1280 px, with a tick for each play. A phone's chart keeps only the
-  big objectives and says where the others are.
+  controls have their own below 1280 px, with a tick for each play. Each team's name is in the
+  corner where it leads. On phones the gold chart ("Ouro") and the players ("Jogadores") are two
+  more tabs under the map, and the chart keeps only the big objectives and says where the others are.
+  Player cards and event rows have no border, only the side's stripe.
   The score bar marks the winner from the start (a gold "Vitória" tag by the name) and counts
   only the objectives the game had: grubs, Atakhan and the herald come and go with the years.
 - **Event icons** (`replay/event-icons.ts`, `replay/icons/`): League's minimap icons, in their own
@@ -101,7 +104,7 @@ lives in `src/styles/tokens.css`; `src/styles/main.css` uses only tokens.
   list; the plain dragon when the element is unknown. Kills are the client's crossed swords, and ticks on the
   chart.
 - **Chart** (`AnswerChart.vue`, Chart.js): flat teal bars and lines with a faint wash under a single line,
-  every value printed on bars, scatter points named beside them where there is room, series told apart by shape as well as color,
+  the bar the answer names first in full teal and the others muted, every value printed on bars, scatter points named beside them where there is room, series told apart by shape as well as color,
   the pie with its slices named (a legend when they are many or small). An axis shows as many
   decimals on every label. Bars lie down on phones, with long names or above 10 of
   them. Tooltips on hover, tap and the arrow keys; never drag-to-zoom.
@@ -114,8 +117,8 @@ lives in `src/styles/tokens.css`; `src/styles/main.css` uses only tokens.
 ## Layout
 
 - Content up to `--content-max`. From 1100 px, the home is the question beside the FAQ
-  (`--side-width`). With a result, the question is one line across the top, the answer and the FAQ
-  are under it, and the visitor's questions and the examples are beside them (`--side-narrow`).
+  (`--side-width`). With a result there is one column: the question on one line (with a way to
+  clear it), the answer, the visitor's questions, the examples, and the FAQ behind a link.
 - The replay has no top bar: the way back, the game's name and the wordmark share one line.
 - One column below 1100 px; 44 px targets (`--target-min`) below 760 px.
 - Spacing from `--space-1` (4 px) to `--space-8` (64 px); related things closer than unrelated.

@@ -101,7 +101,14 @@ async function backToAnswer() {
     <section class="frame hero" aria-labelledby="hero-title">
       <h1 id="hero-title" class="hero-title">Pergunte sobre o CBLOL</h1>
       <p class="hero-lead">Splits, playoffs e séries de promoção de 2018 a 2026.</p>
-      <AskForm ref="form" v-model="question" :busy :cooldown @submit="ask()" />
+      <AskForm
+        ref="form"
+        v-model="question"
+        :busy
+        :cooldown
+        :answered="view?.is === 'loading' ? null : current"
+        @submit="ask()"
+      />
       <Suggestions
         v-if="view === null"
         :asked
@@ -146,8 +153,8 @@ async function backToAnswer() {
         />
       </div>
     </section>
-    <!-- With a result on screen, the questions wait beside it (under it on phones). -->
-    <section v-if="view !== null" class="frame side" aria-label="Perguntas">
+    <!-- With a result on screen, the ways on are under it. -->
+    <section v-if="view !== null" class="next" aria-label="Perguntas">
       <Suggestions
         :asked
         :current
@@ -159,7 +166,7 @@ async function backToAnswer() {
         @clear="forget"
       />
     </section>
-    <Faq />
+    <Faq :folded="view !== null" />
   </main>
   <!-- A replay takes the screen on its own (three columns and a map need the whole width). -->
   <main v-if="replay" id="replay-screen" class="replay-screen" tabindex="-1">

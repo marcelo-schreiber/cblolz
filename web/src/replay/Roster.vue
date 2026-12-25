@@ -46,8 +46,8 @@ h2 {
   color: var(--color-void);
   background: var(--side);
 }
-/* Beside the map the score bar says it. */
-@media (min-width: 1280px) {
+/* The score bar right over it says it. */
+@media (min-width: 1280px), (max-width: 760px) {
   h2 {
     position: absolute;
     width: 1px;

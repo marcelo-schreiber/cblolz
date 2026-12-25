@@ -101,6 +101,12 @@ a {
   margin: 0 auto;
   padding: var(--space-3) var(--space-5);
 }
+/* From here up the question's own box is in sight, with a way to clear it. */
+@media (min-width: 1100px) {
+  .new-question {
+    display: none;
+  }
+}
 .btn-link.new-question {
   min-height: 36px;
   margin-block: calc(-1 * var(--space-2));
@@ -185,34 +191,12 @@ a {
     position: sticky;
     top: calc(var(--space-8) + var(--space-3));
   }
-  /* With a result: the question on one line across the page, the answer under it, and the visitor's
-     questions beside it. The FAQ follows the answer, whatever its height. */
+  /* With a result: one column, the question on one line over its answer and the ways on under it. */
   .page.answering {
-    grid-template-columns: minmax(0, 1fr) var(--side-narrow);
-    grid-template-areas:
-      "hero hero"
-      "result side"
-      "faq side";
-    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template: none / minmax(0, 1fr);
   }
-  .side {
-    grid-area: side;
-  }
-  .answering .frame.faq {
-    position: relative;
-    top: auto;
-  }
-  /* Seven of them, read down each column. */
-  .answering .faq-list {
-    display: grid;
-    grid-template: repeat(4, auto) / repeat(2, minmax(0, 1fr));
-    grid-auto-flow: column;
-    align-items: start;
-    column-gap: var(--space-5);
-  }
-  .answering .side {
-    position: sticky;
-    top: calc(var(--space-8) - var(--space-1));
+  .answering :is(.hero, .result-band) {
+    grid-area: auto;
   }
   /* The box right above says it already. */
   #result .result-question {
@@ -317,7 +301,7 @@ a {
     padding: var(--space-5) var(--space-4) var(--space-7);
   }
   .frame {
-    padding: var(--space-5) var(--space-4);
+    padding: var(--space-5) var(--space-3);
   }
 }
 .frame::before,
@@ -340,13 +324,17 @@ a {
   border-left: 0;
   border-top: 0;
 }
-/* Plain boxes, so the frame of the question or of its answer is the one that stands out. */
-:is(.side, .faq).frame {
+/* A plain box, so the question's frame is the one that stands out. */
+.faq.frame summary {
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.faq.frame {
   background: none;
   border-color: var(--color-gold-5);
 }
-:is(.side, .faq).frame::before,
-:is(.side, .faq).frame::after {
+.faq.frame::before,
+.faq.frame::after {
   content: none;
 }
 .section-title {
@@ -449,7 +437,7 @@ textarea:focus {
   text-transform: uppercase;
   position: relative;
   z-index: 0;
-  color: var(--color-gold-1);
+  color: var(--color-void);
   background: var(--color-hex);
   border: 0;
   padding: var(--space-4) var(--space-6);
@@ -474,10 +462,10 @@ textarea:focus {
   position: absolute;
   inset: var(--edge-width) 3px;
   z-index: -1;
-  background: var(--color-panel-raised);
+  background: var(--color-hex);
 }
 .btn-hex:hover::before {
-  background: var(--color-panel-hover);
+  background: var(--color-gold-1);
 }
 .btn-hex:focus-visible {
   outline: 3px solid transparent;
@@ -496,6 +484,43 @@ textarea:focus {
   background: var(--color-panel);
 }
 
+/* The question on screen, not changed yet: only its edge. */
+.btn-hex.quiet:not(:disabled) {
+  color: var(--color-gold-1);
+}
+.btn-hex.quiet:not(:disabled, :hover)::before {
+  background: var(--color-panel-raised);
+}
+.btn-hex.quiet:hover {
+  color: var(--color-void);
+}
+.ask-clear {
+  display: none;
+}
+@media (min-width: 1100px) {
+  .answering .ask-form {
+    position: relative;
+  }
+  .answering #question {
+    padding-right: var(--space-7);
+  }
+  .ask-clear {
+    position: absolute;
+    top: 6px;
+    right: calc(232px + var(--space-3) + 6px);
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    color: var(--color-ink-2);
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+  .ask-clear:hover {
+    color: var(--color-gold-1);
+  }
+}
 /* As wide as its longest label ("Perguntando…"), so asking never resizes it. */
 .ask-row .btn-hex {
   min-width: 232px;
@@ -635,10 +660,6 @@ textarea:focus {
     width: 100%;
     max-width: 112px;
   }
-  .side .examples-five .example {
-    flex-direction: row;
-    align-items: center;
-  }
 }
 .example-art {
   flex: none;
@@ -699,49 +720,54 @@ textarea:focus {
 .example:disabled .example-art {
   opacity: 0.5;
 }
-/* A pause or a running question. */
-.side .example:disabled:not([data-history]) {
-  opacity: 0.7;
-}
 .example:disabled {
   color: var(--color-ink-3);
   cursor: not-allowed;
 }
 
-/* Beside an answer the words are enough. */
-.side .example-art {
+/* Under an answer: the visitor's questions, then the examples, a row of each; the words are enough. */
+.next .example-art {
   display: none;
 }
-/* Beside an answer: one quiet line per question instead of cards, the one on screen marked. */
-.side .history-foot + .section-title {
-  margin-top: var(--space-4);
-}
-.side .examples-list {
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0;
-}
-.side .examples-list > li {
-  grid-column: auto;
-}
-.side .example {
+.next .example {
   background: none;
-  padding: var(--space-2) var(--space-3);
   font-size: var(--text-sm);
-  border-width: 0 0 var(--line-width) var(--edge-width);
-  border-color: transparent transparent var(--color-line-2);
 }
-.side .example:not([data-history]) {
-  font-weight: 600;
-  color: var(--color-ink-2);
-}
-.side .example:hover {
+.next .example:hover {
   background: var(--color-row-hover);
 }
-.side .example[aria-current="true"] {
-  border-left-color: var(--color-hex);
-  background: var(--color-panel);
+.next .example[aria-current="true"] {
+  border-color: var(--color-hex);
 }
-
+#history .examples-list + .section-title {
+  margin-top: var(--space-5);
+}
+@media (min-width: 1100px) {
+  #history .examples-list:not(.examples-five) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+/* Examples are one-line chips, to tell them from the questions asked. */
+.next .examples-five {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.next .examples-five .example {
+  flex-direction: row;
+  align-items: center;
+  min-height: 40px;
+  padding: var(--space-1) var(--space-3);
+  font-weight: 600;
+  color: var(--color-ink);
+  border-color: var(--color-line-2);
+}
+.next .example:disabled {
+  opacity: 0.55;
+}
+.faq-fold {
+  margin: 0;
+}
 /* A saved question is the visitor's own words: at most two lines on its card. */
 .example-text {
   display: -webkit-box;
@@ -750,10 +776,13 @@ textarea:focus {
   line-clamp: 2;
   overflow: hidden;
 }
-.history-foot {
+.history-head {
   display: flex;
-  justify-content: space-between;
-  margin: var(--space-2) 0 0;
+  align-items: baseline;
+  gap: var(--space-4);
+}
+.history-head .section-title {
+  flex: 1;
 }
 /* A quiet text action (clearing the history): the action color, no frame. */
 .btn-link {
@@ -771,7 +800,6 @@ textarea:focus {
   text-decoration: underline;
 }
 #history-clear {
-  margin-left: auto;
   color: var(--color-ink-2);
 }
 .result-saved {
@@ -851,33 +879,6 @@ summary::after {
   padding: var(--space-2) var(--space-3);
   background: var(--color-field);
   border: var(--line-width) solid var(--color-line-2);
-}
-/* Amounts to compare: a line each, with a bar as long as its share of the largest. */
-.answer-list.ranked {
-  grid-template-columns: fit-content(45%) minmax(0, 1fr);
-  gap: var(--space-2) var(--space-4);
-}
-.answer-list.ranked li {
-  display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: subgrid;
-  padding: 0;
-  background: none;
-  border: 0;
-}
-.answer-amount {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-.answer-bar {
-  height: 24px;
-  background: var(--color-hex-bar);
-  border-right: var(--edge-width) solid var(--color-hex);
-}
-.ranked .answer-value {
-  max-width: none;
-  font-size: var(--text-lg);
 }
 .answer-label {
   min-width: 0;
@@ -1078,7 +1079,7 @@ details.result-data > summary {
     color: var(--color-gold-1);
   }
   /* The teams on two lines, whatever their length. */
-  .data-table.cards :is(.of-blue, .of-red) {
+  .data-table.cards .replay-game > :is(.of-blue, .of-red) {
     display: block;
   }
   .data-table.cards .x {
@@ -1101,7 +1102,7 @@ details.result-data > summary {
   display: grid;
   place-items: center;
   gap: var(--space-3);
-  padding: var(--space-6) var(--space-4);
+  padding: var(--space-5) var(--space-4);
   text-align: center;
 }
 .result-title {

@@ -9,9 +9,9 @@ import type { Timeline } from "./timeline";
 
 /** Room for a labelled scale and two marker lanes per side, and the whole replay still fits a
     1440x900 screen. */
-const GOLD_HEIGHT = 246;
-/** Under a phone's map there is room for a taller one. */
-const goldHeight = (width: number) => (width < NARROW ? 270 : GOLD_HEIGHT);
+const GOLD_HEIGHT = 232;
+/** Between a phone's map and its controls. */
+const goldHeight = (width: number) => (width < NARROW ? 206 : GOLD_HEIGHT);
 
 /** Height of each marker strip (two lanes: objectives outside, kills next to the plot). */
 const MARK_STRIP = 46;
@@ -183,8 +183,16 @@ export class GoldChart {
         if (n > 1) this.count(ctx, n, x + size / 2, y + size / 3, px);
       });
     }
-    ctx.lineWidth = 2 * px;
+    // Who leads above the zero line and who below, in the corners the line reaches last.
+    ctx.font = `700 ${15 * px}px Rajdhani, sans-serif`;
+    ctx.textAlign = "left";
     ctx.textBaseline = "middle";
+    for (const side of ["blue", "red"] as const) {
+      ctx.fillStyle = SIDE_COLOR[side];
+      const y = side === "blue" ? top + 11 * px : top + height - 10 * px;
+      ctx.fillText(this.timeline.teamName(side), left + 8 * px, y);
+    }
+    ctx.lineWidth = 2 * px;
     const now = u.valToPos(this.t / 60, "x", true);
     // What has not happened yet is shaded, inside the plot only: markers keep full contrast.
     ctx.fillStyle = "#010a1399";
@@ -202,7 +210,9 @@ export class GoldChart {
     const after = now < left + width * 0.9;
     ctx.font = `700 ${15 * px}px Rajdhani, sans-serif`;
     ctx.textAlign = after ? "left" : "right";
-    ctx.fillText(clock(this.t), now + (after ? 8 : -8) * px, top + height - 10 * px);
+    // Over the lower team's name at the start of the game.
+    const y = now - left < 110 * px ? top + height * 0.72 : top + height - 10 * px;
+    ctx.fillText(clock(this.t), now + (after ? 8 : -8) * px, y);
     ctx.restore();
   }
 

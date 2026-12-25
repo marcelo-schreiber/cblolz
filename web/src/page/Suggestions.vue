@@ -1,5 +1,5 @@
 <!-- Examples, or the visitor's own questions once this browser has asked something. Under the box at
-     first; beside the answer once there is one. -->
+     first; under the answer once there is one. -->
 <script setup lang="ts">
 import { ref } from "vue";
 import Examples from "./Examples.vue";
@@ -29,7 +29,20 @@ const emit = defineEmits<{ ask: [question: string]; open: [question: string]; cl
     <Examples :disabled="busy || waiting" @ask="emit('ask', $event)" />
   </div>
   <div id="history" :hidden="asked.length === 0">
-    <h2 id="history-title" class="section-title examples-title">Suas perguntas</h2>
+    <div class="history-head">
+      <h2 id="history-title" class="section-title examples-title">Suas perguntas</h2>
+      <button
+        v-if="!all && asked.length > FIRST"
+        class="btn-link"
+        type="button"
+        @click="all = true"
+      >
+        Ver todas ({{ asked.length }})
+      </button>
+      <button id="history-clear" class="btn-link" type="button" @click="emit('clear')">
+        Apagar histórico
+      </button>
+    </div>
     <ul class="examples-list" aria-labelledby="history-title">
       <li v-for="question in all ? asked : asked.slice(0, FIRST)" :key="question">
         <button
@@ -44,20 +57,7 @@ const emit = defineEmits<{ ask: [question: string]; open: [question: string]; cl
         </button>
       </li>
     </ul>
-    <p class="history-foot">
-      <button
-        v-if="!all && asked.length > FIRST"
-        class="btn-link"
-        type="button"
-        @click="all = true"
-      >
-        Ver todas ({{ asked.length }})
-      </button>
-      <button id="history-clear" class="btn-link" type="button" @click="emit('clear')">
-        Apagar histórico
-      </button>
-    </p>
-    <!-- Beside an answer, the way on. -->
+    <!-- Under an answer, the way on. -->
     <template v-if="current !== null && !refused">
       <h2 class="section-title examples-title">Exemplos</h2>
       <Examples :disabled="busy || waiting" @ask="emit('ask', $event)" />

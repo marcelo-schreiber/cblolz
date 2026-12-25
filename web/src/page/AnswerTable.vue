@@ -33,6 +33,14 @@ function teamCells(row: unknown[], game: GameRef | undefined): number[] {
   const at = teams.map((team) => row.findIndex((cell) => cell === team));
   return teams.length === 2 && !at.includes(-1) ? at : [];
 }
+/** A cell that names one of the row's teams (the winner) has its side's mark too. */
+function sideOf(r: number, i: number, cell: unknown): string | undefined {
+  const [blue, red] = named.value[r]!;
+  if (blue === undefined || red === undefined) return undefined;
+  const row = rows.value[r]!;
+  if (i === blue || cell === row[blue]) return "of-blue";
+  return i === red || cell === row[red] ? "of-red" : undefined;
+}
 const named = computed(() => rows.value.map((row, r) => teamCells(row, games?.[r])));
 </script>
 
@@ -70,18 +78,13 @@ const named = computed(() => rows.value.map((row, r) => teamCells(row, games?.[r
           <td
             v-for="(column, i) in data.columns"
             :key="i"
-            :class="[
-              cls[i],
-              {
-                told: named[r]!.includes(i),
-                'of-blue': named[r]![0] === i,
-                'of-red': named[r]![1] === i,
-              },
-            ]"
+            :class="[cls[i], { told: named[r]!.includes(i) }]"
             role="cell"
             :data-label="columnLabel(column)"
           >
-            {{ formatValue(column, row[i], decimals[i]) }}
+            <span :class="sideOf(r, i, row[i])">{{
+              formatValue(column, row[i], decimals[i])
+            }}</span>
           </td>
         </tr>
       </tbody>

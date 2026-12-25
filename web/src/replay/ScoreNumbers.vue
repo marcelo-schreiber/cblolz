@@ -18,7 +18,11 @@ defineProps<{ timeline: Timeline; tally: TeamTally }>();
       <ScoreDragons :taken="tally.dragons"
     /></span>
     <span class="counts">
-      <span v-for="{ type, n, word } in counters(timeline, tally)" :key="type" :title="word"
+      <span
+        v-for="{ type, n, word } in counters(timeline, tally)"
+        :key="type"
+        :title="word"
+        :class="{ zero: n === 0 }"
         ><EventIcon :type :size="26" />
         <span class="count"
           ><b>{{ n }}</b
@@ -68,6 +72,13 @@ b {
   align-items: center;
   gap: 4px;
   min-width: 48px;
+}
+/* None yet: the ones that count stand out. */
+.zero img {
+  opacity: 0.45;
+}
+.zero b {
+  color: var(--color-ink-2);
 }
 /* The name under the number, where the bar has the width; elsewhere for screen readers. */
 .word {

@@ -57,26 +57,28 @@ function onKeydown(e: KeyboardEvent) {
       <button class="step" aria-label="Próximo evento" @click="emit('action', 'next')">
         <span class="word">Próximo&nbsp;</span><ControlIcon name="next" />
       </button>
-      <span class="track">
-        <!-- Where the plays are, for who drags the slider. -->
-        <i
-          v-for="(e, i) in timeline.markers"
-          :key="i"
-          :class="[timeline.sideOf(e.team_id), { kill: e.event_type === 'kill' }]"
-          :style="{ left: `${(e.t / timeline.duration) * 100}%` }"
-        ></i>
+      <span class="scrub">
+        <span class="track">
+          <!-- Where the plays are, for who drags the slider. -->
+          <i
+            v-for="(e, i) in timeline.markers"
+            :key="i"
+            :class="[timeline.sideOf(e.team_id), { kill: e.event_type === 'kill' }]"
+            :style="{ left: `${(e.t / timeline.duration) * 100}%` }"
+          ></i>
+        </span>
+        <input
+          type="range"
+          min="0"
+          :max="timeline.duration"
+          step="1"
+          :value="Math.round(t)"
+          aria-label="Tempo da partida"
+          :aria-valuetext="timeText(timeline, t)"
+          @input="emit('seek', ($event.currentTarget as HTMLInputElement).valueAsNumber)"
+          @keydown="onKeydown"
+        />
       </span>
-      <input
-        type="range"
-        min="0"
-        :max="timeline.duration"
-        step="1"
-        :value="Math.round(t)"
-        aria-label="Tempo da partida"
-        :aria-valuetext="timeText(timeline, t)"
-        @input="emit('seek', ($event.currentTarget as HTMLInputElement).valueAsNumber)"
-        @keydown="onKeydown"
-      />
       <button
         class="speed"
         :title="`Velocidade: ${playback.speed}× o tempo real (toque para mudar)`"
@@ -147,13 +149,36 @@ small {
 .vod {
   order: 2;
 }
-/* Over the slider: blue side's plays above its line, red side's below. */
+.scrub {
+  position: relative;
+  flex: 1;
+}
+/* Over the slider: blue side's plays above its line, red side's below. The thumb's center never
+   reaches the slider's ends. */
 .track {
-  display: none;
+  position: absolute;
+  inset: 0 7px;
+  pointer-events: none;
+}
+.track i {
+  position: absolute;
+  top: 0;
+  width: 2px;
+  height: 5px;
+  background: var(--color-blue);
+}
+.track .red {
+  top: auto;
+  bottom: 0;
+  background: var(--color-red);
+}
+.track i:not(.kill) {
+  width: 4px;
+  margin-left: -1px;
 }
 /* The gold chart under it is the slider. */
 @media (min-width: 1280px) {
-  input {
+  .scrub {
     display: none;
   }
 }
@@ -193,8 +218,10 @@ button:hover {
   visibility: hidden;
 }
 input {
-  flex: 1;
-  min-width: 0;
+  display: block;
+  width: 100%;
+  height: 22px;
+  margin: 0;
   accent-color: var(--color-hex);
 }
 /* Firefox's own track is white even on dark pages. */
@@ -240,7 +267,8 @@ input::-moz-range-thumb {
     inset: auto 0 0;
     z-index: 8;
     padding-block: 6px max(8px, env(safe-area-inset-bottom));
-    border-width: 1px 0 0;
+    border: 0;
+    border-top: 2px solid var(--color-gold-3);
   }
   .now {
     order: -1;
@@ -253,41 +281,25 @@ input::-moz-range-thumb {
     flex-wrap: wrap;
     row-gap: 6px;
   }
-  .track {
-    position: relative;
-    display: block;
+  .scrub {
     order: -1;
     flex-basis: 100%;
-    height: 16px;
-    /* The thumb's center never reaches the slider's ends. */
-    margin: 0 7px -28px;
-    pointer-events: none;
-  }
-  .track i {
-    position: absolute;
-    top: 0;
-    width: 2px;
-    height: 5px;
-    background: var(--color-blue);
-  }
-  .track .red {
-    top: 17px;
-    background: var(--color-red);
-  }
-  .track i:not(.kill) {
-    width: 4px;
-    margin-left: -1px;
-  }
-  input {
-    order: -1;
-    flex-basis: 100%;
-    height: 22px;
   }
 }
 /* One row of buttons on phones: the arrows keep their names for screen readers. */
 @media (max-width: 760px) {
   .word {
     display: none;
+  }
+  /* The clock beside the slider; the list over the bar says what happened. */
+  .now {
+    flex: 0 0 104px;
+  }
+  .event {
+    display: none;
+  }
+  .scrub {
+    flex: 1 0 calc(100% - 110px);
   }
   .bar {
     gap: 6px;

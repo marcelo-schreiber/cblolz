@@ -6,7 +6,7 @@ import ControlIcon from "../replay/ControlIcon.vue";
 import type { ResolvedChart } from "../chart/resolve";
 
 /** `title` names the downloaded image, as text on a canvas. */
-defineProps<{ chart: ResolvedChart; title: string; count: number }>();
+defineProps<{ chart: ResolvedChart; title: string; answer: string; count: number }>();
 const emit = defineEmits<{ failed: [] }>();
 
 const NAMES = { bar: "barras", line: "linha", pie: "pizza", scatter: "dispersão" };
@@ -73,7 +73,7 @@ async function onKeydown(event: KeyboardEvent) {
       </button>
     </div>
     <div id="panel-chart" role="tabpanel" aria-labelledby="tab-chart" :hidden="tab !== 'chart'">
-      <component :is="AnswerChart" v-if="AnswerChart" ref="plot" :chart />
+      <component :is="AnswerChart" v-if="AnswerChart" ref="plot" :chart :answer />
       <div v-else class="chart-wait"></div>
     </div>
     <div id="panel-data" role="tabpanel" aria-labelledby="tab-data" :hidden="tab !== 'data'">

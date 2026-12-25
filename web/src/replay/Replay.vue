@@ -25,6 +25,7 @@ const timeline = new Timeline(replay);
 /** A play opens a few seconds before it, so it is seen coming. */
 const playback = usePlayback(timeline, game.t === null ? 0 : game.t - 5);
 const wide = useMediaQuery(WIDE);
+const phone = useMediaQuery("(max-width: 760px)");
 
 /** The event a jump, the feed or the list went to. Opened a few seconds before a play, it is the
     play. */
@@ -83,16 +84,35 @@ function act(action: KeyAction) {
     <!-- The page's order follows the layout, so focus follows the screen. -->
     <Roster v-if="wide" :timeline :t="playback.t" side="blue" />
     <RiftMap ref="map" :timeline :t="playback.t" />
-    <Feed :timeline :t="playback.t" @show="show" />
+    <Feed v-if="phone" :timeline :t="playback.t" @show="show">
+      <template #gold>
+        <GoldTimeline :timeline :t="playback.t" @seek="seek" @action="act" />
+      </template>
+      <template #players>
+        <div class="rosters">
+          <Roster :timeline :t="playback.t" side="blue" />
+          <Roster :timeline :t="playback.t" side="red" />
+        </div>
+      </template>
+    </Feed>
+    <Feed v-else :timeline :t="playback.t" @show="show" />
     <Transport :timeline :playback :named :spoken @seek="seek" @action="act" />
-    <GoldTimeline :timeline :t="playback.t" @seek="seek" @hover="hovered = $event" @action="act" />
-    <Roster v-if="!wide" :timeline :t="playback.t" side="blue" />
-    <Roster :timeline :t="playback.t" side="red" />
+    <template v-if="!phone">
+      <GoldTimeline
+        :timeline
+        :t="playback.t"
+        @seek="seek"
+        @hover="hovered = $event"
+        @action="act"
+      />
+      <Roster v-if="!wide" :timeline :t="playback.t" side="blue" />
+      <Roster :timeline :t="playback.t" side="red" />
+    </template>
   </div>
 </template>
 
 <style scoped>
-/* In reading order by default: score, map, feed, gold chart, and both rosters side by side. On larger
+/* In reading order by default: score, map and what the tabs show. On larger
    screens the same parts go to named areas (each part says which is its own). */
 .replay {
   display: grid;
@@ -100,8 +120,13 @@ function act(action: KeyAction) {
   gap: 12px 8px;
 }
 @media (max-width: 760px) {
-  .replay > :not(.roster) {
+  .replay > * {
     grid-column: 1 / -1;
+  }
+  .rosters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
   }
 }
 /* Room for the controls, which are fixed to the bottom edge. */

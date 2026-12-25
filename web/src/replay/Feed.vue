@@ -1,4 +1,5 @@
-<!-- What happened, beside the map: the kills, or every event of the game, as two tabs. -->
+<!-- What happened, beside the map: the kills, or every event of the game, as tabs. On phones, under
+     the map, the gold chart and the players (slots) are two more: all of it one tap from the map. -->
 <script setup lang="ts">
 import { useElementSize } from "@vueuse/core";
 import { computed, ref, useTemplateRef } from "vue";
@@ -10,11 +11,13 @@ const { timeline, t } = defineProps<{ timeline: Timeline; t: number }>();
 const emit = defineEmits<{ show: [event: GameEvent] }>();
 
 const kills = timeline.markers.filter((e) => e.event_type === "kill");
+const slots = defineSlots<{ gold?(): unknown; players?(): unknown }>();
 const tabs = computed(() => ({
   kills: `Abates (${timeline.killsUntil(t).length})`,
   all: `Eventos (${timeline.markers.filter((e) => e.t <= t).length})`,
+  ...(slots.gold ? { gold: "Ouro", players: "Jogadores" } : {}),
 }));
-type Tab = "kills" | "all";
+type Tab = "kills" | "all" | "gold" | "players";
 const tab = ref<Tab>("kills");
 
 /** Beside the map, whole rows that fill its height: as many as fit at 34 px and a gap of 4 px. */
@@ -22,7 +25,7 @@ const lists = useTemplateRef("lists");
 const { height } = useElementSize(lists);
 const row = computed(() => {
   const room = height.value + 4;
-  return room < 38 ? 34 : room / Math.floor(room / 38) - 4;
+  return room < 60 ? 34 : room / Math.floor(room / 38) - 4;
 });
 </script>
 
@@ -60,6 +63,8 @@ const row = computed(() => {
         :events="timeline.markers"
         @show="emit('show', $event)"
       />
+      <slot v-if="tab === 'gold'" name="gold"></slot>
+      <slot v-if="tab === 'players'" name="players"></slot>
     </div>
   </div>
 </template>
@@ -75,7 +80,7 @@ const row = computed(() => {
   display: flex;
   flex: none;
   gap: 16px;
-  margin-bottom: 8px;
+  margin: 0 10px 8px 0;
   border-bottom: 1px solid var(--color-line-2);
 }
 button {
@@ -97,7 +102,9 @@ button[aria-pressed="true"] {
 }
 @media (max-width: 760px) {
   .feed-tabs {
-    margin-bottom: 0;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 0 0 6px;
   }
   button {
     min-height: 40px;

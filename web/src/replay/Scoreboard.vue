@@ -33,16 +33,14 @@ const lead = computed(() => goldLead(timeline, t));
     </div>
     <div class="center">
       <div class="kills">
-        <span class="b"><Digits :text="String(tally.blue.count('kill'))" /></span>
+        <span class="b">{{ tally.blue.count("kill") }}</span>
         <span
           ><EventIcon type="kill" :size="24" /><span class="visually-hidden"
             >&nbsp;a&nbsp;</span
           ></span
         >
         <span class="r"
-          ><Digits :text="String(tally.red.count('kill'))" /><span class="visually-hidden"
-            >&nbsp;em abates</span
-          ></span
+          >{{ tally.red.count("kill") }}<span class="visually-hidden">&nbsp;em abates</span></span
         >
       </div>
       <div class="clock"><Digits :text="clock(t)" /></div>

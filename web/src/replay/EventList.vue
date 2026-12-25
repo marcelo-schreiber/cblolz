@@ -24,11 +24,12 @@ const emit = defineEmits<{ show: [event: GameEvent] }>();
 const past = computed(() => events.filter((e) => e.t <= t).reverse());
 const coming = computed(() => events.filter((e) => e.t > t).reverse());
 const all = ref(false);
-/** Before the first event, the next one says what to expect. */
-const ahead = computed(() =>
-  all.value ? coming.value : past.value.length > 0 ? [] : coming.value.slice(-1),
-);
-const rows = computed(() => [...ahead.value, null, ...past.value]);
+/** Before the first event, the next ones say what to expect, in the game's order. */
+const early = computed(() => past.value.length === 0 && !all.value);
+const rows = computed(() => {
+  if (early.value) return [null, ...events.filter((e) => e.t > t).slice(0, 6)];
+  return [...(all.value ? coming.value : []), null, ...past.value];
+});
 
 const list = useTemplateRef("list");
 /** Opened, the list keeps the line for now in sight, with the next events over it. */
@@ -44,7 +45,7 @@ async function toggle() {
   <ol ref="list" class="list">
     <template v-for="e in rows" :key="e ? events.indexOf(e) : 'now'">
       <li v-if="e" :class="[timeline.sideOf(e.team_id), { next: e === coming.at(-1) }]">
-        <span v-if="e === coming.at(-1)" class="soon">A seguir</span>
+        <span v-if="early && e === coming.at(-1)" class="soon">{{ none }} A seguir:</span>
         <button
           class="row"
           :class="{ kills, later: e.t > t }"
@@ -80,7 +81,7 @@ async function toggle() {
         </button>
       </li>
     </template>
-    <li v-if="past.length === 0" class="none">{{ none }}</li>
+    <li v-if="past.length === 0 && coming.length === 0" class="none">{{ none }}</li>
   </ol>
 </template>
 
@@ -95,6 +96,7 @@ async function toggle() {
   padding: 0 10px 0 0;
   overflow: hidden auto;
   scrollbar-width: thin;
+  scrollbar-color: var(--color-gold-4) var(--color-panel);
   list-style: none;
 }
 /* Every row takes one line of the same height. The side shows in the color and in where the thick
@@ -110,8 +112,8 @@ async function toggle() {
   text-align: left;
   font: 600 15px/1.1 var(--font-ui);
   color: var(--color-ink);
-  background: var(--color-field);
-  border: 1px solid var(--color-line-2);
+  background: var(--color-panel);
+  border: 0;
   border-left: 4px solid var(--color-blue);
   cursor: pointer;
 }
@@ -120,8 +122,8 @@ async function toggle() {
   grid-template-columns: 36px minmax(0, 1fr) 14px minmax(0, 1fr);
 }
 .red .row {
-  padding: 0 5px 0 11px;
-  border-left: 1px solid var(--color-line-2);
+  padding: 0 8px 0 12px;
+  border-left: 0;
   border-right: 4px solid var(--color-red);
 }
 .row:hover,
@@ -138,8 +140,8 @@ async function toggle() {
 }
 .soon {
   display: block;
-  margin-bottom: 4px;
-  font: 700 14px/1.2 var(--font-ui);
+  margin: 4px 0 8px;
+  font: 600 14px/1.2 var(--font-ui);
   color: var(--color-ink-2);
 }
 .when {
@@ -182,10 +184,11 @@ async function toggle() {
 .more:hover {
   text-decoration: underline;
 }
-/* Under the map the list keeps room for its first rows from the start. */
+/* Under the map the page scrolls, not the list. */
 @media (max-width: 760px) {
   .list {
-    height: calc(4 * 34px + 3 * 4px);
+    max-height: none;
+    padding: 0;
   }
 }
 </style>

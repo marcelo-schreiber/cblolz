@@ -8,7 +8,7 @@ import { columnLabel } from "../format";
 import { COLORS, drawing } from "./options";
 import type { ResolvedChart } from "./resolve";
 
-const { chart } = defineProps<{ chart: ResolvedChart }>();
+const { chart, answer } = defineProps<{ chart: ResolvedChart; answer: string }>();
 
 const title = (column: number) => columnLabel(chart.columns[column]!);
 const summary = `${chart.y.map(title).join(", ")} por ${title(chart.x)}`;
@@ -23,7 +23,7 @@ const { width } = useElementSize(box);
 watch(width, (now) => {
   if (now > 0) narrow.value = now < (chart.type === "pie" ? 480 : 720);
 });
-const drawn = computed(() => drawing(chart, narrow.value ?? false));
+const drawn = computed(() => drawing(chart, narrow.value ?? false, answer));
 watch(
   drawn,
   ({ config }) => {
@@ -96,7 +96,7 @@ function titleLines(text: string): string[] {
  */
 async function download(question: string) {
   await document.fonts.ready;
-  const { config, height } = drawing(chart, false);
+  const { config, height } = drawing(chart, false, answer);
   const { options = {} } = config;
   const card = new Chart(
     Object.assign(document.createElement("canvas"), { width: 1200, height: height + 220 }),

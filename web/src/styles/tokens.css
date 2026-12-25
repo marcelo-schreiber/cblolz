@@ -30,7 +30,6 @@
   --color-hex: #0ac8b9;
   --color-hex-wash: #0ac8b91f;
   --color-hex-fill: #0ac8b955;
-  --color-hex-bar: #0ac8b988;
 
   /* Text: 4.8:1 or more on every panel */
   --color-ink: #f0e6d2;
@@ -79,7 +78,6 @@
   /* The replay needs three columns and a map: the page widens while it is open. */
   --replay-max: 1640px;
   --side-width: 360px;
-  --side-narrow: 300px;
   --target-min: 44px;
   --card-min: 220px;
 }

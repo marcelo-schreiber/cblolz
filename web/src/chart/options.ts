@@ -43,7 +43,7 @@ Chart.defaults.set({
   animation: false,
   maintainAspectRatio: false,
   color: COLORS.muted,
-  font: { family: "Rajdhani, sans-serif", size: 14, weight: 600 },
+  font: { family: "Rajdhani, sans-serif", size: 15, weight: 600 },
 });
 Chart.defaults.set("scale", { grid: { color: "#1e2328" }, border: { color: "#3c3c41" } });
 Chart.defaults.set("plugins.datalabels", { display: false, font: { size: 15, weight: 700 } });
@@ -118,13 +118,22 @@ function freeSides(chart: Chart): Side[] {
   });
 }
 
+/** Which of the names the sentence says first, or -1. */
+function firstNamed(names: string[], answer: string): number {
+  const at = names.map((n) => (n === "" ? -1 : answer.indexOf(n)));
+  const said = at.filter((k) => k >= 0);
+  return said.length > 0 ? at.indexOf(Math.min(...said)) : -1;
+}
+
 /**
  * @param narrow a phone's width: bars lie down and the pie's legend goes under it
+ * @param answer its sentence: the bar or the point it names first stands out
  * @returns the height of the whole chart in CSS pixels, and what Chart.js needs
  */
 export function drawing(
   { type, columns, rows, x, y, series }: ResolvedChart,
   narrow: boolean,
+  answer = "",
 ): { height: number; config: ChartConfiguration } {
   const title = (column: number) => columnLabel(columns[column]!);
   /** Seconds of game time read as m:ss ("14:24", not "864"). */
@@ -209,6 +218,10 @@ export function drawing(
     const long = names.some((n) => n.split("\n").some((line) => line.length > MAX_NAME));
     const lying = narrow || long || rows.length * y.length > MAX_UPRIGHT_BARS;
     const short = (n: string) => (n.length > MAX_NAME ? `${n.slice(0, MAX_NAME - 1)}…` : n);
+    const lead = firstNamed(names, answer);
+    /** Side colors stay as they are; otherwise the rest steps back from the one named. */
+    const fill = (n: string, k: number, i: number) =>
+      `${ownColor(n) ?? color(k)}${lead < 0 || ownColor(n) ? "88" : i === lead ? "" : "55"}`;
     const across = lying ? "y" : "x";
     return {
       height: lying ? rows.length * (y.length * 22 + 14) + (many ? 90 : 60) : 310,
@@ -219,10 +232,11 @@ export function drawing(
           datasets: y.map((column, k) => ({
             label: title(column),
             data: rows.map((row) => amount(row, column)),
-            backgroundColor: many ? color(k) : names.map((n) => `${ownColor(n) ?? color(k)}88`),
+            backgroundColor: many ? color(k) : names.map((n, i) => fill(n, k, i)),
             borderColor: many ? color(k) : names.map((n) => ownColor(n) ?? color(k)),
             borderWidth: 1,
-            maxBarThickness: 60,
+            maxBarThickness: 84,
+            categoryPercentage: 0.86,
           })),
         },
         options: {
