@@ -29,11 +29,13 @@
   /* Hextech teal: the one action color */
   --color-hex: #0ac8b9;
   --color-hex-wash: #0ac8b91f;
+  --color-hex-fill: #0ac8b955;
+  --color-hex-bar: #0ac8b988;
 
   /* Text: 4.8:1 or more on every panel */
   --color-ink: #f0e6d2;
-  --color-ink-2: #a09b8c;
-  --color-ink-3: #928d80;
+  --color-ink-2: #b9b3a3;
+  --color-ink-3: #a49e90;
 
   /* Sides and states */
   --color-blue: #3aa0ff;
@@ -52,8 +54,9 @@
   --text-md: 16px;
   --text-lg: 18px;
   --text-xl: 20px;
+  --text-wordmark: 26px;
   --text-2xl: clamp(22px, 2.6vw, 30px);
-  --text-display: clamp(34px, 4.6vw, 56px);
+  --text-display: clamp(34px, 4.2vw, 52px);
   --leading: 1.45;
   --tracking-caps: 0.16em;
 
@@ -76,7 +79,7 @@
   /* The replay needs three columns and a map: the page widens while it is open. */
   --replay-max: 1640px;
   --side-width: 360px;
+  --side-narrow: 300px;
   --target-min: 44px;
   --card-min: 220px;
-  --table-max: 460px;
 }

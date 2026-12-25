@@ -132,8 +132,9 @@ describe("games in an answer", () => {
     expect(open?.textContent?.trim()).toBe("Assistir ao lance (7:28)");
     expect(open?.getAttribute("aria-label")).toBe(`Assistir ao lance (7:28): Jogo ${GAME}`);
     expect(view.querySelector(".replay-game")?.textContent).toBe(`Jogo ${GAME}`);
-    expect([...view.querySelectorAll("th")].map(text)).toEqual(["Jogador", "Segundo do lance"]);
-    expect([...view.querySelectorAll("td")].map((td) => td.textContent)).not.toContain(GAME);
+    // Seconds of the game are shown as its clock.
+    expect([...view.querySelectorAll("th")].map(text)).toEqual(["Jogador", "Tempo do lance"]);
+    expect([...view.querySelectorAll("td")].map(text)).toEqual(["Tutsz", "7:28"]);
   });
 
   it("several games: a button on each row", () => {

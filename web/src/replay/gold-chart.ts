@@ -2,24 +2,33 @@
 // drag to move the time. Blue side's markers sit in a strip above the plot, red side's below it.
 import uPlot from "uplot";
 import "uplot/dist/uPlot.min.css";
-import { signedK } from "../format";
+import { clock, signedK } from "../format";
 import type { GameEvent } from "./parse";
 import { eventIcon } from "./event-icons";
 import type { Timeline } from "./timeline";
 
 /** Room for a labelled scale and two marker lanes per side, and the whole replay still fits a
     1440x900 screen. */
-const GOLD_HEIGHT = 166;
+const GOLD_HEIGHT = 246;
+/** Under a phone's map there is room for a taller one. */
+const goldHeight = (width: number) => (width < NARROW ? 270 : GOLD_HEIGHT);
 
 /** Height of each marker strip (two lanes: objectives outside, kills next to the plot). */
-const MARK_STRIP = 28;
+const MARK_STRIP = 46;
 
-/** Icon sizes in CSS pixels: a lane fits 14 px, the kills' one a little less. */
-const ICON = 15;
-const KILL_ICON = 10;
+/** Each objective is a badge edged in its side's color, sizes in CSS pixels; those of the same kind
+    this close are one badge with how many, and different ones move apart. */
+const BADGE = 26;
+const SAME_GAP = 28;
+/** A phone's plot has no room for every badge near its time: smaller ones, without the most common
+    kinds (GoldTimeline.vue leaves them out of its legend; the event list has them all). */
+const NARROW = 480;
+const SMALL_BADGE = 22;
+const MINOR = new Set(["tower", "inhibitor", "void_grub"]);
+/** A kill is a tick next to the plot. */
+const TICK = { width: 3, height: 10 };
 
-/** The swords take the killer's side color; every other icon has its own. */
-const KILL_COLOR = { blue: "#3aa0ff", red: "#ff4655" };
+const SIDE_COLOR = { blue: "#3aa0ff", red: "#ff4655" };
 
 export interface GoldChartHandlers {
   /** A press or a drag: go to this time (and to this event, if a marker was pressed). */
@@ -50,7 +59,7 @@ export class GoldChart {
     ];
     this.plot = new uPlot(this.options(), data, host);
     this.sizer = new ResizeObserver(() =>
-      this.plot.setSize({ width: host.clientWidth, height: GOLD_HEIGHT }),
+      this.plot.setSize({ width: host.clientWidth, height: goldHeight(host.clientWidth) }),
     );
     this.sizer.observe(host);
     this.listen();
@@ -74,32 +83,32 @@ export class GoldChart {
     const limit = max * 1.1;
     const splits = goldSplits(max, limit);
     const axis = {
-      stroke: "#a09b8c",
+      stroke: "#b9b3a3",
       grid: { stroke: "#1e2328" },
-      font: "13px Rajdhani, sans-serif",
+      font: "600 15px Rajdhani, sans-serif",
     };
     return {
       width: Math.max(200, this.host.clientWidth),
-      height: GOLD_HEIGHT,
+      height: goldHeight(this.host.clientWidth),
       legend: { show: false },
       cursor: { y: false, points: { show: false }, drag: { x: false, y: false, setScale: false } },
-      padding: [MARK_STRIP, 10, 0, 0],
+      padding: [MARK_STRIP, this.host.clientWidth < NARROW ? 6 : 16, 0, 0],
       scales: { x: { time: false, range: [0, duration / 60] }, y: { range: [-limit, limit] } },
       axes: [
         {
           ...axis,
           ticks: { show: false },
           gap: MARK_STRIP,
-          size: MARK_STRIP + 18,
+          size: MARK_STRIP + 20,
           values: (_u, s) => s.map((v) => `${v}'`),
-          incrs: [5],
+          incrs: [5, 10],
         },
         {
           ...axis,
           ticks: { stroke: "#3c3c41" },
           splits: () => splits,
           values: (_u, s) => s.map((v) => signedK(v)),
-          size: 52,
+          size: this.host.clientWidth < NARROW ? 48 : 56,
         },
       ],
       // Fills per side without strokes, and one line for the difference: no doubled zero line.
@@ -114,7 +123,6 @@ export class GoldChart {
   }
 
   private iconKey(e: GameEvent): string {
-    if (e.event_type === "kill") return KILL_COLOR[this.timeline.sideOf(e.team_id)];
     return eventIcon(e.event_type, e.subtype) ?? "";
   }
 
@@ -123,7 +131,7 @@ export class GoldChart {
     await Promise.all(
       [...wanted].map(async ([key, e]) => {
         const image = await loadImage(eventIcon(e.event_type, e.subtype));
-        if (image) this.icons.set(key, e.event_type === "kill" ? painted(image, key) : image);
+        if (image) this.icons.set(key, image);
       }),
     );
     if (this.alive) this.plot.redraw(false, false);
@@ -137,17 +145,46 @@ export class GoldChart {
     ctx.save();
     ctx.lineWidth = 2 * px;
     ctx.imageSmoothingQuality = "high";
-    for (const e of this.timeline.markers) {
-      const icon = this.icons.get(this.iconKey(e));
-      if (!icon) continue;
-      const kill = e.event_type === "kill";
-      const size = (kill ? KILL_ICON : ICON) * px;
-      const lane = (kill ? 7 : 20) * px;
-      const blue = this.timeline.sideOf(e.team_id) === "blue";
-      const x = u.valToPos(e.t / 60, "x", true);
-      const y = blue ? top - lane : top + height + lane;
-      ctx.drawImage(icon, Math.round(x - size / 2), Math.round(y - size / 2), size, size);
+    const at = (e: GameEvent) => u.valToPos(e.t / 60, "x", true);
+    const narrow = width / px < NARROW;
+    const size = (narrow ? SMALL_BADGE : BADGE) * px;
+    for (const side of ["blue", "red"] as const) {
+      const lane = (away: number) => (side === "blue" ? top - away * px : top + height + away * px);
+      const mine = this.timeline.markers.filter((e) => this.timeline.sideOf(e.team_id) === side);
+      ctx.fillStyle = ctx.strokeStyle = SIDE_COLOR[side];
+      for (const kill of mine.filter((e) => e.event_type === "kill")) {
+        const [w, h] = [TICK.width * px, TICK.height * px];
+        ctx.fillRect(at(kill) - w / 2, lane(8) - h / 2, w, h);
+      }
+      const marks = together(
+        mine.filter((e) => e.event_type !== "kill" && !(narrow && MINOR.has(e.event_type))),
+        (e) => this.iconKey(e),
+        at,
+        SAME_GAP * px,
+      );
+      const widths = marks.map(({ n }) => size + (n > 1 ? 7 : 2) * px);
+      const lefts = spread(
+        marks.map(({ x }) => x - size / 2),
+        widths,
+        left + width + (narrow ? 4 : 12) * px,
+      );
+      marks.forEach(({ event, n }, i) => {
+        const [x, y] = [lefts[i]! + size / 2, lane(30)];
+        ctx.beginPath();
+        ctx.arc(x, y, size / 2, 0, 2 * Math.PI);
+        ctx.fillStyle = "#010a13";
+        ctx.strokeStyle = SIDE_COLOR[side];
+        ctx.lineWidth = 1.5 * px;
+        ctx.fill();
+        ctx.stroke();
+        const icon = this.icons.get(this.iconKey(event));
+        const inside = size * 0.74;
+        if (icon) ctx.drawImage(icon, x - inside / 2, y - inside / 2, inside, inside);
+        if (n > 1) this.count(ctx, n, x + size / 2, y + size / 3, px);
+      });
     }
+    ctx.lineWidth = 2 * px;
+    ctx.textBaseline = "middle";
     const now = u.valToPos(this.t / 60, "x", true);
     // What has not happened yet is shaded, inside the plot only: markers keep full contrast.
     ctx.fillStyle = "#010a1399";
@@ -157,7 +194,29 @@ export class GoldChart {
     ctx.moveTo(now, top);
     ctx.lineTo(now, top + height);
     ctx.stroke();
+    // A handle on the line, with the time on the side with room.
+    ctx.fillStyle = "#0ac8b9";
+    ctx.beginPath();
+    ctx.arc(now, u.valToPos(this.timeline.goldDiffAt(this.t), "y", true), 7 * px, 0, 2 * Math.PI);
+    ctx.fill();
+    const after = now < left + width * 0.9;
+    ctx.font = `700 ${15 * px}px Rajdhani, sans-serif`;
+    ctx.textAlign = after ? "left" : "right";
+    ctx.fillText(clock(this.t), now + (after ? 8 : -8) * px, top + height - 10 * px);
     ctx.restore();
+  }
+
+  /** How many a badge stands for, on its corner. */
+  private count(ctx: CanvasRenderingContext2D, n: number, x: number, y: number, px: number): void {
+    ctx.beginPath();
+    ctx.arc(x, y, 7 * px, 0, 2 * Math.PI);
+    ctx.fillStyle = "#f0e6d2";
+    ctx.fill();
+    ctx.fillStyle = "#010a13";
+    ctx.font = `700 ${12 * px}px Rajdhani, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(String(n), x, y + px);
   }
 
   /** Mouse seeks on press. Touch waits: a tap seeks, a horizontal drag scrubs, and a vertical swipe
@@ -229,26 +288,53 @@ async function loadImage(url: string | undefined): Promise<HTMLImageElement | nu
   );
 }
 
-/** The picture's shape in one color. */
-function painted(image: HTMLImageElement, color: string): CanvasImageSource {
-  const canvas = document.createElement("canvas");
-  canvas.width = image.naturalWidth;
-  canvas.height = image.naturalHeight;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return image;
-  ctx.drawImage(image, 0, 0);
-  ctx.globalCompositeOperation = "source-in";
-  ctx.fillStyle = color;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  return canvas;
-}
-
 /** Labels every 500, 1k, 2k, 5k...: two or three lines per side. */
 function goldSplits(max: number, limit: number): number[] {
   const step = [500, 1000, 2000, 2500, 5000, 10000, 20000].find((s) => max / s <= 3) ?? 20000;
   const splits: number[] = [];
   for (let v = -Math.floor(limit / step) * step; v <= limit; v += step) splits.push(v);
   return splits;
+}
+
+/** Events of a lane, in order: those of the same kind within `gap` of the first are one mark with how many. */
+function together(
+  events: GameEvent[],
+  kind: (e: GameEvent) => string,
+  at: (e: GameEvent) => number,
+  gap: number,
+): { event: GameEvent; n: number; x: number }[] {
+  const marks: { event: GameEvent; n: number; first: number; last: number }[] = [];
+  for (const event of events) {
+    const x = at(event);
+    const before = marks.at(-1);
+    if (before && kind(before.event) === kind(event) && x - before.first < gap) {
+      before.n++;
+      before.last = x;
+    } else marks.push({ event, n: 1, first: x, last: x });
+  }
+  return marks.map(({ event, n, first, last }) => ({ event, n, x: (first + last) / 2 }));
+}
+
+/** Left edges in order, moved as little as possible so that nothing overlaps or passes `end`. */
+function spread(lefts: number[], widths: number[], end: number): number[] {
+  // Runs of touching marks, each where its marks would be on average.
+  const runs: { widths: number[]; size: number; start: number }[] = [];
+  lefts.forEach((left, i) => {
+    const size = widths[i]!;
+    let run = { widths: [size], size, start: Math.min(left, end - size) };
+    for (let last = runs.at(-1); last && last.start + last.size > run.start; last = runs.at(-1)) {
+      const [a, b] = [last.widths.length, run.widths.length];
+      const size = last.size + run.size;
+      const start = (last.start * a + (run.start - last.size) * b) / (a + b);
+      run = { widths: [...last.widths, ...run.widths], size, start: Math.min(start, end - size) };
+      runs.pop();
+    }
+    runs.push(run);
+  });
+  return runs.flatMap(({ widths, start }) => {
+    let x = start;
+    return widths.map((w) => (x += w) - w);
+  });
 }
 
 export function touchIntent(dx: number, dy: number): "wait" | "scroll" | "scrub" {

@@ -12,11 +12,17 @@ const CONTROL = {
   // With a bar: a bare triangle next to "Assistir" read as a second play button.
   next: { box: 16, d: "M2 2l8 6-8 6zM11 2h3v12h-3z" },
   previous: { box: 16, d: "M14 2L6 8l8 6zM2 2h3v12H2z" },
+  // More than one value: the button steps through them.
+  choose: { box: 16, d: "M8 1l4 5H4zM8 15l4-5H4z" },
   left: { box: 16, d: "M11 2 4 8l7 6z" },
   right: { box: 16, d: "M5 2l7 6-7 6z" },
   back: {
     box: 16,
     d: "M6.4 3.2l.8.8L4 7.2h9.6l.8.8-.8.8H4L7.2 12l-.8.8L1.6 8z",
+  },
+  download: {
+    box: 16,
+    d: "M7 1h2v7l2.500-2.500 1.400 1.400L8 11.800 3.100 6.900l1.400-1.400L7 8zM2 13h12v2H2z",
   },
   external: {
     box: 20,

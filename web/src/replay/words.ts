@@ -1,5 +1,5 @@
 // The replay in words (pt-BR): what the readouts, tooltips and screen readers say.
-import { dragonNames, signedK } from "../format";
+import { clock, dragonNames, num, signedK } from "../format";
 import type { GameEvent } from "./parse";
 import type { PlayerAt, Side, TeamTally, Timeline } from "./timeline";
 
@@ -32,21 +32,24 @@ export function plural(n: number, one: string, many: string): string {
   return n === 1 ? one : many;
 }
 
-/** One event, for the readouts and the event list. */
-export function describe(timeline: Timeline, e: GameEvent): string {
-  const team = timeline.teamName(timeline.sideOf(e.team_id));
-  if (e.event_type === "kill")
-    return `${team}: ${e.killer ?? "execução"} abateu ${e.victim ?? ""}`.trim();
-  return `${team}: ${objective(e)}`;
+/** What happened, where the side already shows. */
+export function deed(e: GameEvent): string {
+  if (e.event_type !== "kill") return objective(e);
+  return `${e.killer ?? "execução"} abateu ${e.victim ?? ""}`.trim();
 }
 
-/** The score's counters after gold, towers and dragons, the most important first (a very narrow
-    phone cuts the end of the line). */
+/** One event with its team, for the readouts. */
+export function describe(timeline: Timeline, e: GameEvent): string {
+  return `${timeline.teamName(timeline.sideOf(e.team_id))}: ${deed(e)}`;
+}
+
+/** The score's counters after gold and dragons, in the legend's order. */
 const COUNTERS = [
-  { type: "baron", one: "barão", many: "barões" },
-  { type: "atakhan", one: "atakhan", many: "atakhan" },
   { type: "void_grub", one: "larva", many: "larvas" },
   { type: "rift_herald", one: "arauto", many: "arautos" },
+  { type: "baron", one: "barão", many: "barões" },
+  { type: "atakhan", one: "atakhan", many: "atakhan" },
+  { type: "tower", one: "torre", many: "torres" },
 ];
 
 /** A team's objectives as numbers and words: only the kinds this game had. */
@@ -63,6 +66,15 @@ export function goldLead(timeline: Timeline, t: number) {
   if (diff === 0) return null;
   const side: Side = diff > 0 ? "blue" : "red";
   return { side, team: timeline.teamName(side), by: Math.abs(diff) };
+}
+
+/** The time and who leads, for screen readers. */
+export function timeText(timeline: Timeline, t: number): string {
+  const lead = goldLead(timeline, t);
+  const ahead = lead
+    ? `${lead.team} na frente por ${num(Math.round(lead.by))} de ouro`
+    : "ouro igual";
+  return `${clock(t)} de ${clock(timeline.duration)}; ${ahead}`;
 }
 
 /** The gold lead every five minutes (the chart's text alternative). */

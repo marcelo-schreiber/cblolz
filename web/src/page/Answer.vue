@@ -2,6 +2,7 @@
      An LLM wrote all of it, so it only ever reaches the page as text: never v-html here. -->
 <script setup lang="ts">
 import { computed, ref } from "vue";
+import { localName } from "../format";
 import type { AskResponse, GameRef } from "../answer";
 import { resolveChart } from "../chart/resolve";
 import AnswerList from "./AnswerList.vue";
@@ -11,12 +12,14 @@ import Feedback from "./Feedback.vue";
 import ReplayButton from "./ReplayButton.vue";
 import type { PageOptions } from "./use-asking";
 
-const { question, response, options } = defineProps<{
+const { question, response, options, refused } = defineProps<{
   question: string;
   response: AskResponse;
   /** From this browser's history, not from the API just now. */
   saved: boolean;
   options: PageOptions;
+  /** It only says that the data does not answer. */
+  refused?: boolean;
 }>();
 const emit = defineEmits<{ watchGame: [game: GameRef, button: HTMLElement] }>();
 
@@ -44,6 +47,11 @@ const single = computed(() => {
 });
 /** Several games: a button on each row of the table. */
 const rowGames = computed(() => (single.value ? null : (response.games?.rows ?? null)));
+/** The list, or the sentence for a single row, already says what the rows say: they wait closed,
+    unless their replays are there. */
+const said = computed(
+  () => rowGames.value === null && (response.items.length > 0 || data.value?.rows.length === 1),
+);
 const open = (game: GameRef, button: HTMLElement) => emit("watchGame", game, button);
 </script>
 
@@ -57,7 +65,7 @@ const open = (game: GameRef, button: HTMLElement) => emit("watchGame", game, but
     <p class="result-answer">{{ response.answer }}</p>
     <p v-if="single" class="replay-open">
       <ReplayButton :game="single" @open="open" />
-      <span class="replay-game">{{ single.label }}</span>
+      <span class="replay-game">{{ localName(single.label) }}</span>
     </p>
     <AnswerList v-if="response.items.length > 0 && !chart" :items="response.items" />
     <section v-if="response.assumptions.length > 0" class="result-block">
@@ -82,11 +90,22 @@ const open = (game: GameRef, button: HTMLElement) => emit("watchGame", game, but
       >
         <AnswerTable :data :games="rowGames" @open="open" />
       </ChartTabs>
+      <details v-else-if="said" class="result-block result-data">
+        <summary class="result-sub">Dados ({{ data.rows.length }})</summary>
+        <AnswerTable :data :games="rowGames" @open="open" />
+      </details>
       <section v-else class="result-block result-data">
         <h3 class="result-sub">Dados ({{ data.rows.length }})</h3>
         <AnswerTable :data :games="rowGames" @open="open" />
       </section>
     </template>
-    <Feedback v-if="!saved && options.feedbackUrl !== undefined" :question :response :options />
+    <slot></slot>
+    <Feedback
+      v-if="!saved && options.feedbackUrl !== undefined"
+      :question
+      :response
+      :options
+      :refused
+    />
   </article>
 </template>

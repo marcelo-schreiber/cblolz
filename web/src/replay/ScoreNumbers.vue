@@ -1,55 +1,118 @@
-<!-- A team's gold and objectives in the score bar. -->
+<!-- A team's gold and objectives in the score bar: League's icons with how many of each. -->
 <script setup lang="ts">
-import { computed } from "vue";
 import { num } from "../format";
 import type { TeamTally, Timeline } from "./timeline";
-import { counters, plural } from "./words";
+import { counters } from "./words";
+import EventIcon from "./EventIcon.vue";
+import ScoreDragons from "./ScoreDragons.vue";
 
-const { timeline, tally } = defineProps<{ timeline: Timeline; tally: TeamTally }>();
-
-const towers = computed(() => tally.count("tower"));
+defineProps<{ timeline: Timeline; tally: TeamTally }>();
 </script>
 
 <template>
   <span class="stat">
-    <span
-      ><b>{{ num(tally.gold) }}</b> ouro</span
-    >
-    <span
-      ><b>{{ towers }}</b> {{ plural(towers, "torre", "torres") }}</span
-    >
-    <span v-for="{ type, n, word } in counters(timeline, tally)" :key="type"
-      ><b>{{ n }}</b> {{ word }}</span
-    >
+    <span class="total"
+      ><span
+        ><b>{{ num(tally.gold) }}</b> ouro</span
+      >
+      <ScoreDragons :taken="tally.dragons"
+    /></span>
+    <span class="counts">
+      <span v-for="{ type, n, word } in counters(timeline, tally)" :key="type" :title="word"
+        ><EventIcon :type :size="26" />
+        <span class="count"
+          ><b>{{ n }}</b
+          ><span class="word">&nbsp;{{ word }}</span></span
+        ></span
+      >
+    </span>
   </span>
 </template>
 
 <style scoped>
-/* Each number is right-aligned in its own column: words and neighbors stay put. */
 .stat {
   display: grid;
   flex: none;
-  grid-template-columns: 6.2em 4.8em;
-  gap: 2px 10px;
-  font: 600 14px/1.3 var(--font-ui);
+  gap: 5px;
+  font: 600 17px/1.2 var(--font-ui);
   letter-spacing: 0;
-  text-align: left;
   color: var(--color-ink-2);
   white-space: nowrap;
 }
 b {
-  display: inline-block;
-  min-width: 1.2em;
   font-weight: 700;
-  text-align: right;
   color: var(--color-gold-1);
 }
-.stat > :nth-child(odd) b {
-  min-width: 3.7em;
+.total {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.total b {
+  font-size: 22px;
+}
+/* Mirrored: each side's numbers sit over its players. */
+.red .total {
+  flex-direction: row-reverse;
+}
+.red .counts {
+  justify-content: flex-end;
+}
+/* Each count has its own column: a new digit moves no neighbor. */
+.counts {
+  display: flex;
+  gap: 6px;
+}
+.counts > span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 48px;
+}
+/* The name under the number, where the bar has the width; elsewhere for screen readers. */
+.word {
+  position: absolute;
+  width: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+@media (min-width: 1440px) {
+  .counts {
+    gap: 4px;
+  }
+  .count {
+    display: grid;
+    min-width: 44px;
+    line-height: 1;
+  }
+  .word {
+    position: static;
+    width: auto;
+    clip-path: none;
+    margin-left: -0.25em;
+    font-size: 13px;
+  }
 }
 @media (max-width: 1279px) {
   .stat {
-    display: none;
+    gap: 4px;
+  }
+  .stat {
+    font-size: 15px;
+  }
+  .total b {
+    font-size: 16px;
+  }
+  .counts {
+    gap: 2px;
+  }
+  .counts > span {
+    gap: 2px;
+    min-width: 30px;
+  }
+  .counts img {
+    width: 18px;
+    height: 18px;
   }
 }
 </style>

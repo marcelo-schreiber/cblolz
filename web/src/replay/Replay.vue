@@ -2,7 +2,7 @@
      gold chart. This file owns the time and the layout; each part draws itself from them. -->
 <script setup lang="ts">
 import { useMediaQuery } from "@vueuse/core";
-import { onMounted, ref, shallowRef, useTemplateRef, watch } from "vue";
+import { computed, onMounted, ref, shallowRef, useTemplateRef, watch } from "vue";
 import { clock } from "../format";
 import type { GameRef } from "../answer";
 import type { GameEvent, Replay } from "./parse";
@@ -10,8 +10,8 @@ import type { KeyAction } from "./keys";
 import { fitMap, WIDE } from "./layout";
 import { Timeline } from "./timeline";
 import { describe } from "./words";
+import Feed from "./Feed.vue";
 import GoldTimeline from "./GoldTimeline.vue";
-import KillFeed from "./KillFeed.vue";
 import RiftMap from "./RiftMap.vue";
 import Roster from "./Roster.vue";
 import Scoreboard from "./Scoreboard.vue";
@@ -26,11 +26,19 @@ const timeline = new Timeline(replay);
 const playback = usePlayback(timeline, game.t === null ? 0 : game.t - 5);
 const wide = useMediaQuery(WIDE);
 
-/** The event in focus: a hovered marker, or the one a jump, the feed or the list went to. Opened a
-    few seconds before a play, it names the play. */
+/** The event a jump, the feed or the list went to. Opened a few seconds before a play, it is the
+    play. */
 const focused = shallowRef(
   timeline.markers.find((e) => e.t >= playback.t && e.t <= playback.t + 6) ?? null,
 );
+/** The marker of the chart under the mouse. */
+const hovered = shallowRef<GameEvent | null>(null);
+/** The event the chart names: once the game goes past the one in focus, the latest. */
+const named = computed(() => {
+  if (hovered.value) return hovered.value;
+  if (focused.value && playback.t <= focused.value.t) return focused.value;
+  return timeline.lastEvent(playback.t) ?? null;
+});
 /** Polite announcement for explicit jumps only (never during playback or dragging). */
 const spoken = ref("");
 const root = useTemplateRef("root");
@@ -71,44 +79,29 @@ function act(action: KeyAction) {
 
 <template>
   <div ref="root" class="replay">
-    <p class="game-line">{{ game.label }}</p>
     <Scoreboard :timeline :t="playback.t" />
     <!-- The page's order follows the layout, so focus follows the screen. -->
     <Roster v-if="wide" :timeline :t="playback.t" side="blue" />
     <RiftMap ref="map" :timeline :t="playback.t" />
-    <Transport :timeline :playback :spoken @action="act" />
-    <GoldTimeline
-      :timeline
-      :t="playback.t"
-      :focused
-      @seek="seek"
-      @hover="focused = $event"
-      @show="show"
-      @action="act"
-    />
-    <KillFeed :timeline :t="playback.t" :rows="wide ? 12 : 8" @show="show" />
+    <Feed :timeline :t="playback.t" @show="show" />
+    <Transport :timeline :playback :named :spoken @seek="seek" @action="act" />
+    <GoldTimeline :timeline :t="playback.t" @seek="seek" @hover="hovered = $event" @action="act" />
     <Roster v-if="!wide" :timeline :t="playback.t" side="blue" />
     <Roster :timeline :t="playback.t" side="red" />
   </div>
 </template>
 
 <style scoped>
-/* One column by default, in reading order: score, map, controls, gold chart, feed, rosters. On
-   larger screens the same parts go to named areas (each part says which is its own). */
+/* In reading order by default: score, map, feed, gold chart, and both rosters side by side. On larger
+   screens the same parts go to named areas (each part says which is its own). */
 .replay {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
-}
-.game-line {
-  display: none;
-  margin: 0;
-  font: 700 15px/1.2 var(--font-ui);
-  color: var(--color-gold-2);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 8px;
 }
 @media (max-width: 760px) {
-  .game-line {
-    display: block;
+  .replay > :not(.roster) {
+    grid-column: 1 / -1;
   }
 }
 /* Room for the controls, which are fixed to the bottom edge. */
@@ -151,11 +144,11 @@ function act(action: KeyAction) {
   }
 }
 /* Tall desktops: the replay fills the screen below the top bar, all of it visible at once. The
-   top bar, the way back and the screen's padding (main.css) take the rest. */
+   way back and the screen's padding (main.css) take the rest. */
 @media (min-width: 1280px) and (min-height: 860px) {
   .replay {
     grid-template-rows: auto minmax(0, 1fr) auto auto;
-    height: calc(100dvh - 106px);
+    height: calc(100dvh - 62px);
     row-gap: 10px;
   }
 }

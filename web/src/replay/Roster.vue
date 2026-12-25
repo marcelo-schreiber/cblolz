@@ -12,7 +12,7 @@ const players = computed(() => timeline.playersAt(t).filter((p) => p.player.side
 
 <template>
   <section class="roster" :class="side" :aria-labelledby="`roster-${side}`">
-    <h2 :id="`roster-${side}`" class="visually-hidden">{{ timeline.teamName(side) }}</h2>
+    <h2 :id="`roster-${side}`">{{ timeline.teamName(side) }}</h2>
     <PlayerCard
       v-for="now in players"
       :key="now.player.nickname"
@@ -36,9 +36,24 @@ const players = computed(() => timeline.playersAt(t).filter((p) => p.player.side
 .red {
   --side: var(--color-red);
 }
-@media (max-width: 760px) {
-  .roster {
-    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+h2 {
+  margin: 0;
+  padding: 2px 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 700 16px/1.3 var(--font-ui);
+  color: var(--color-void);
+  background: var(--side);
+}
+/* Beside the map the score bar says it. */
+@media (min-width: 1280px) {
+  h2 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    clip-path: inset(50%);
   }
 }
 @media (min-width: 761px) {
@@ -51,6 +66,7 @@ const players = computed(() => timeline.playersAt(t).filter((p) => p.player.side
 }
 @media (min-width: 1280px) and (min-height: 860px) {
   .roster {
+    align-content: stretch;
     min-height: 0;
   }
 }

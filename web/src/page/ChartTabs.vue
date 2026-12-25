@@ -2,6 +2,7 @@
      The chart draws the rows; the slot is the same rows as a table. -->
 <script setup lang="ts">
 import { nextTick, onMounted, ref, shallowRef, useTemplateRef } from "vue";
+import ControlIcon from "../replay/ControlIcon.vue";
 import type { ResolvedChart } from "../chart/resolve";
 
 /** `title` names the downloaded image, as text on a canvas. */
@@ -42,27 +43,36 @@ async function onKeydown(event: KeyboardEvent) {
 
 <template>
   <section class="result-block result-tabs">
-    <div ref="tabs" class="tabs" role="tablist" aria-label="Ver como" @keydown="onKeydown">
+    <div class="tabs-row">
+      <div ref="tabs" class="tabs" role="tablist" aria-label="Ver como" @keydown="onKeydown">
+        <button
+          v-for="which in ['chart', 'data'] as const"
+          :id="`tab-${which}`"
+          :key="which"
+          role="tab"
+          type="button"
+          :aria-controls="`panel-${which}`"
+          :aria-selected="tab === which"
+          :tabindex="tab === which ? 0 : -1"
+          @click="tab = which"
+        >
+          <template v-if="which === 'chart'"
+            >Gráfico <span class="chart-kind">de {{ NAMES[chart.type] }}</span></template
+          >
+          <template v-else>Dados ({{ count }})</template>
+        </button>
+      </div>
       <button
-        v-for="which in ['chart', 'data'] as const"
-        :id="`tab-${which}`"
-        :key="which"
-        role="tab"
+        class="btn-link"
         type="button"
-        :aria-controls="`panel-${which}`"
-        :aria-selected="tab === which"
-        :tabindex="tab === which ? 0 : -1"
-        @click="tab = which"
+        data-download
+        :hidden="tab !== 'chart'"
+        @click="plot?.download(title)"
       >
-        {{ which === "chart" ? `Gráfico de ${NAMES[chart.type]}` : `Dados (${count})` }}
+        <ControlIcon name="download" /> Baixar imagem
       </button>
     </div>
     <div id="panel-chart" role="tabpanel" aria-labelledby="tab-chart" :hidden="tab !== 'chart'">
-      <div class="chart-actions">
-        <button class="btn-ghost" type="button" data-download @click="plot?.download(title)">
-          Baixar imagem
-        </button>
-      </div>
       <component :is="AnswerChart" v-if="AnswerChart" ref="plot" :chart />
       <div v-else class="chart-wait"></div>
     </div>

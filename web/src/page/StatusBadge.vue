@@ -2,14 +2,19 @@
 <script setup lang="ts">
 import type { ShownStatus } from "../server";
 
-defineProps<{ status: ShownStatus }>();
+type Shown = ShownStatus | "asking" | "waiting";
 
-const LABELS: Record<ShownStatus, string> = {
+/** `asking`: a question runs; `waiting`: the API asked for a pause. */
+defineProps<{ status: Shown }>();
+
+const LABELS: Record<Shown, string> = {
   checking: "Conectando",
   ready: "Pronto",
   starting: "Acordando",
   offline: "Sem conexão",
   unavailable: "Indisponível",
+  asking: "Respondendo",
+  waiting: "Em pausa",
 };
 </script>
 

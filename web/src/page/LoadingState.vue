@@ -25,7 +25,10 @@ useIntervalFn(() => (elapsed.value = Math.round((Date.now() - start) / 1000)), 1
     <div class="ring" aria-hidden="true"></div>
     <h2 class="result-title">{{ WORDS[phase].title }}</h2>
     <p class="result-question">{{ question }}</p>
-    <p class="timer" aria-hidden="true">{{ formatWait(elapsed) }}</p>
-    <p class="result-hint">{{ WORDS[phase].hint }}</p>
+    <p class="result-hint">
+      <span class="timer" aria-hidden="true">{{ formatWait(elapsed) }}</span><br />{{
+        WORDS[phase].hint
+      }}
+    </p>
   </article>
 </template>

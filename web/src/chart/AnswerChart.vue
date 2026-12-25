@@ -21,7 +21,7 @@ let plot: Chart | undefined;
 const narrow = ref<boolean>();
 const { width } = useElementSize(box);
 watch(width, (now) => {
-  if (now > 0) narrow.value = now < 720;
+  if (now > 0) narrow.value = now < (chart.type === "pie" ? 480 : 720);
 });
 const drawn = computed(() => drawing(chart, narrow.value ?? false));
 watch(
@@ -154,6 +154,7 @@ defineExpose({ download });
   <div
     ref="box"
     class="chart-box"
+    :class="chart.type"
     :style="{ height: `${drawn.height}px` }"
     tabindex="0"
     role="group"

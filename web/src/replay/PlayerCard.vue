@@ -47,6 +47,7 @@ const player = computed(() => now.player);
 .card {
   display: grid;
   grid-template-columns: 48px 1fr;
+  align-content: center;
   gap: 4px 10px;
   padding: 6px 8px;
   background: var(--color-panel);
@@ -104,8 +105,9 @@ const player = computed(() => now.player);
   text-overflow: ellipsis;
 }
 small {
+  font-size: 14px;
   font-weight: 600;
-  color: var(--color-ink-3);
+  color: var(--color-ink-2);
 }
 .kda {
   flex: none;
@@ -118,12 +120,12 @@ small {
   display: flex;
   gap: 2px;
   align-items: center;
-  height: 22px;
+  height: 26px;
 }
 .its img {
   flex: none;
-  width: 22px;
-  height: 22px;
+  width: 26px;
+  height: 26px;
   /* The name (alt) stays out of sight while the icon loads. */
   color: transparent;
   background: var(--color-field);
@@ -131,14 +133,45 @@ small {
 }
 @media (min-width: 1280px) and (max-width: 1399px) {
   .its img {
-    width: 19px;
-    height: 19px;
+    width: 21px;
+    height: 21px;
+  }
+}
+/* Two rosters side by side on a phone: the numbers under the name, the items across the card. */
+@media (max-width: 760px) {
+  .card {
+    grid-template-columns: 40px minmax(0, 1fr);
+    gap: 6px 10px;
+    padding: 6px;
+  }
+  .face {
+    grid-row: auto;
+  }
+  .face img {
+    width: 40px;
+    height: 40px;
+  }
+  .nm {
+    flex-direction: column;
+    gap: 0;
+    font-size: 14px;
+  }
+  .kda {
+    text-align: left;
+  }
+  .its {
+    grid-column: 1 / -1;
+    height: 18px;
+  }
+  .its img {
+    width: 18px;
+    height: 18px;
   }
 }
 .cs {
   margin-left: auto;
-  font: 600 13px/1 var(--font-ui);
+  font: 600 14px/1 var(--font-ui);
   white-space: nowrap;
-  color: var(--color-ink-3);
+  color: var(--color-ink-2);
 }
 </style>

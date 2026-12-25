@@ -49,7 +49,10 @@ function onEnter(event: KeyboardEvent) {
       <span
         id="counter"
         class="ask-counter"
-        :class="{ over: question.length > MAX_QUESTION_LENGTH }"
+        :class="{
+          near: question.length > MAX_QUESTION_LENGTH * 0.8,
+          over: question.length > MAX_QUESTION_LENGTH,
+        }"
         data-allow-mismatch
         >{{ question.length }}/{{ MAX_QUESTION_LENGTH }}</span
       >
