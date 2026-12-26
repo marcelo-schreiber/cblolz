@@ -36,7 +36,7 @@ lives in `src/styles/tokens.css`; `src/styles/main.css` uses only tokens.
 | `--color-gold-3` | Field borders, hover edges |
 | `--color-gold-4` / `--color-gold-5` | Frame borders / hairlines next to titles |
 | `--color-hex` | Actions, links, focus rings, numbers in lists |
-| `--color-hex-wash` / `-fill` | Teal behind a highlighted row / faint edges and drawings |
+| `--color-hex-wash` / `-fill` | Teal behind a highlighted row / faint edges |
 | `--color-ink` / `-2` / `-3` | Body text / secondary / tertiary; all 4.8:1 or more on panels |
 | `--color-edge` | Edges of controls and cards (3:1 or more, WCAG 1.4.11) |
 | `--color-blue` / `--color-red` | Blue and red side (charts and replay) |
@@ -62,12 +62,13 @@ lives in `src/styles/tokens.css`; `src/styles/main.css` uses only tokens.
 - **Ghost button** (`.btn-ghost`): secondary actions ("Certa", "Errada", "Voltar à resposta"), an
   outlined rectangle with tracked capitals.
 - **Section title** (`.section-title`): gold, sentence case, a hairline to the right.
-- **Example** (`.example`): an outlined card that asks its question, with a small flat drawing of
-  the answer's shape (`ExampleArt.vue`; no champion art, user decision 2026-12-25). Once the browser has asked
+- **Example** (`.example`): a one-line outlined chip that asks its question (a full-width row on phones),
+  words only: no drawings and no champion art (user decisions, 2026-12-25 and 26). Once the browser has asked
   something, the visitor's own questions ("Suas perguntas", at most two lines each) take the
   examples' place (four, then "Ver todas"), with a quiet "Apagar histórico" (`.btn-link`) on their
-  title's line. Under an answer the questions asked are cards in a row and the examples one-line
-  chips, without drawings; a refusal shows the examples as cards inside the answer instead.
+  title's line. Under an answer the questions asked are cards in a row, over the
+  examples; a refusal shows the examples inside the answer instead.
+- **FAQ**: opening an item only moves the ones below it (never spread the items to fill the box).
 - **Answer list** (`.answer-list`): name on the left, number in teal on the right, never broken in
   two. Short names sit side by side; if any is long or has a detail ("TitaN — INTZ x RED Canids"),
   every item takes the whole width, with the detail in a smaller line under the name. Three or more

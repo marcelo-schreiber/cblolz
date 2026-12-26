@@ -211,12 +211,6 @@ a {
     flex-direction: column;
     min-height: 100%;
   }
-  .page:not(.answering) .faq-list {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    justify-content: space-between;
-  }
   .page.answering {
     gap: var(--space-4);
     padding-top: var(--space-4);
@@ -647,58 +641,6 @@ textarea:focus {
   padding: 0;
   list-style: none;
 }
-/* Five of a kind in a row, the picture over the words. */
-@media (min-width: 761px) {
-  .examples-five {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
-  .examples-five .example {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-  .examples-five .example-art {
-    width: 100%;
-    max-width: 112px;
-  }
-}
-.example-art {
-  flex: none;
-  width: 56px;
-  fill: none;
-  stroke-width: 3;
-}
-.example-art .fill {
-  fill: var(--color-hex-fill);
-}
-.example-art .river {
-  stroke: var(--color-hex-fill);
-  stroke-width: 6;
-}
-.example-art :is(.blue, .red) {
-  stroke: var(--color-blue);
-  stroke-width: 7;
-  stroke-linecap: round;
-}
-.example-art .red {
-  stroke: var(--color-red);
-}
-.example-art .play {
-  fill: var(--color-gold-2);
-}
-.example-art .slice {
-  fill: var(--color-gold-4);
-}
-.example-art .edge {
-  stroke: var(--color-hex);
-}
-.example-art .axis {
-  stroke: var(--color-line-2);
-}
-.example-art .dot {
-  stroke: var(--color-hex);
-  stroke-width: 7;
-  stroke-linecap: round;
-}
 .example {
   display: flex;
   align-items: center;
@@ -717,18 +659,12 @@ textarea:focus {
 .example:hover {
   border-color: var(--color-gold-3);
 }
-.example:disabled .example-art {
-  opacity: 0.5;
-}
 .example:disabled {
   color: var(--color-ink-3);
   cursor: not-allowed;
 }
 
-/* Under an answer: the visitor's questions, then the examples, a row of each; the words are enough. */
-.next .example-art {
-  display: none;
-}
+/* Under an answer: the visitor's questions, then the examples, a row of each. */
 .next .example {
   background: none;
   font-size: var(--text-sm);
@@ -748,19 +684,21 @@ textarea:focus {
   }
 }
 /* Examples are one-line chips, to tell them from the questions asked. */
-.next .examples-five {
+.examples-five {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
 }
-.next .examples-five .example {
-  flex-direction: row;
-  align-items: center;
-  min-height: 40px;
+.examples-five .example {
   padding: var(--space-1) var(--space-3);
+  font-size: var(--text-sm);
   font-weight: 600;
-  color: var(--color-ink);
   border-color: var(--color-line-2);
+}
+@media (max-width: 760px) {
+  .examples-five {
+    display: grid;
+  }
 }
 .next .example:disabled {
   opacity: 0.55;
