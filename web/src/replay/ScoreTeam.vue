@@ -16,21 +16,33 @@ defineProps<{ timeline: Timeline; side: Side }>();
 
 <style scoped>
 .side {
-  display: grid;
-  gap: 5px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
   min-width: 0;
-  justify-items: start;
 }
+/* The name next to the score, its tag outside. */
 .side.blue {
-  justify-items: end;
+  flex-direction: row-reverse;
+}
+/* No room beside the name: under it. */
+@media (max-width: 1279px) {
+  .side {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+  }
+  .side.blue {
+    flex-direction: column;
+    align-items: flex-end;
+  }
 }
 .name {
   min-width: 0;
-  padding: 4px 10px;
-  color: var(--color-void);
-  background: var(--side);
+  color: var(--side);
 }
-/* The winner's name has a gold tag under it from the start (the bar is tall enough). */
+/* The winner's name has a gold tag from the start. */
 .won {
   padding: 2px 8px;
   font: 700 13px/1.2 var(--font-ui);
@@ -41,7 +53,7 @@ defineProps<{ timeline: Timeline; side: Side }>();
 }
 @media (max-width: 480px) {
   .name {
-    padding: 3px 6px;
+    line-height: 1.1;
   }
 }
 </style>

@@ -28,6 +28,9 @@ describe("the game at a time", () => {
   it("interpolates gold and positions between the minutes", () => {
     const [from, to] = [timeline.goldDiffAt(20 * 60), timeline.goldDiffAt(21 * 60)];
     expect(timeline.goldDiffAt(20.5 * 60)).toBeCloseTo((from + to) / 2);
+    const between = 20.5 * 60;
+    const [blue, red] = [timeline.tallyAt("blue", between), timeline.tallyAt("red", between)];
+    expect(Math.abs(blue.gold - red.gold - timeline.goldDiffAt(between))).toBeLessThanOrEqual(1);
     expect(timeline.goldDiffAt(END + 999)).toBe(timeline.goldDiff.at(-1)!.diff);
 
     const x = (t: number) => timeline.playersAt(t)[0]!.x;

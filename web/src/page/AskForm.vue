@@ -3,9 +3,15 @@
 import { computed, useTemplateRef } from "vue";
 import { MAX_QUESTION_LENGTH } from "../config";
 import { formatWait } from "../format";
+import ControlIcon from "../replay/ControlIcon.vue";
 
 /** `cooldown`: seconds until another question may be asked. */
-const { busy, cooldown } = defineProps<{ busy: boolean; cooldown: number }>();
+const { busy, cooldown, answered } = defineProps<{
+  busy: boolean;
+  cooldown: number;
+  /** The question on screen already: asking it again is not the next step. */
+  answered: string | null;
+}>();
 const emit = defineEmits<{ submit: [] }>();
 const question = defineModel<string>({ required: true });
 
@@ -21,6 +27,11 @@ const label = computed(() => {
 // being typed is one, so the counter would lag behind.
 const onInput = (event: Event) =>
   (question.value = (event.currentTarget as HTMLTextAreaElement).value);
+
+function clear() {
+  question.value = "";
+  box.value?.focus();
+}
 
 function onEnter(event: KeyboardEvent) {
   if (event.shiftKey || event.isComposing) return;
@@ -38,24 +49,37 @@ function onEnter(event: KeyboardEvent) {
       name="question"
       rows="2"
       maxlength="2000"
-      placeholder="Quem mais morreu antes dos 10 minutos em 2024?"
+      placeholder="Ex.: Quem mais morreu antes dos 10 minutos em 2024?"
       autocomplete="off"
       :value="question"
       @input="onInput"
       @keydown.enter="onEnter"
     ></textarea>
+    <button
+      v-if="answered !== null && question !== '' && !busy"
+      class="ask-clear"
+      type="button"
+      aria-label="Limpar a pergunta"
+      @click="clear"
+    >
+      <ControlIcon name="close" />
+    </button>
     <div class="ask-row">
       <!-- What was typed before the page's code arrived is not in the HTML's count. -->
       <span
         id="counter"
         class="ask-counter"
-        :class="{ over: question.length > MAX_QUESTION_LENGTH }"
+        :class="{
+          near: question.length > MAX_QUESTION_LENGTH * 0.8,
+          over: question.length > MAX_QUESTION_LENGTH,
+        }"
         data-allow-mismatch
         >{{ question.length }}/{{ MAX_QUESTION_LENGTH }}</span
       >
       <button
         id="ask-button"
         class="btn-hex"
+        :class="{ quiet: answered !== null && question.trim() === answered }"
         type="submit"
         autocomplete="off"
         :disabled="busy || cooldown > 0"

@@ -53,9 +53,9 @@ function point(e: PointerEvent) {
         @pointerdown="point"
         @pointerleave="tip = ''"
       ></div>
+      <p v-if="tip" class="map-tip" aria-hidden="true">{{ tip }}</p>
     </div>
     <p id="where" class="visually-hidden">{{ whereText(timeline, t) }}</p>
-    <p class="map-tip" aria-hidden="true">{{ tip }}</p>
   </div>
 </template>
 
@@ -64,7 +64,6 @@ function point(e: PointerEvent) {
   display: grid;
   justify-items: center;
   align-content: start;
-  gap: 6px;
 }
 .map-box {
   position: relative;
@@ -80,7 +79,7 @@ function point(e: PointerEvent) {
   /* Or the canvas, still at its old size, would keep the box from shrinking. */
   min-height: 0;
   border: 1px solid var(--color-gold-4);
-  background: #000;
+  background: var(--color-panel);
   cursor: crosshair;
 }
 .map:focus {
@@ -103,16 +102,20 @@ function point(e: PointerEvent) {
   color: var(--color-void);
   background: var(--color-gold-2);
 }
+/* Over the map's edge, so naming a champion moves nothing. */
 .map-tip {
-  width: 100%;
-  height: 1.4em;
+  position: absolute;
+  bottom: 1px;
+  max-width: calc(100% - 2px);
   margin: 0;
+  padding: 4px 10px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  pointer-events: none;
   font: 600 14px/1.4 var(--font-ui);
-  color: var(--color-ink-2);
-  text-align: center;
+  color: var(--color-gold-1);
+  background: var(--color-void);
 }
 @media (min-width: 761px) {
   .map-cell {

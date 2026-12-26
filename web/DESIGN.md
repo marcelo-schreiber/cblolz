@@ -16,7 +16,7 @@ lives in `src/styles/tokens.css`; `src/styles/main.css` uses only tokens.
   changes while a game plays, loads or is typed has its room from the start: fixed columns and
   heights, one line with an ellipsis, one grid cell for texts that take turns, `Digits.vue` for changing
   numbers (Rajdhani has no tabular figures, so `tabular-nums` does nothing with it). Things that appear
-  late (the winner, "morto", the event list beside the map) go over what is there.
+  late (the winner, "morto") go over what is there.
 - **Dark only.** The look is the game client's; there is no light theme.
 - **Text from the API is text.** Views are Vue templates, which escape every value, and the chart is a
   canvas; never `v-html`, `innerHTML` or static inline styles (CSP).
@@ -29,13 +29,14 @@ lives in `src/styles/tokens.css`; `src/styles/main.css` uses only tokens.
 |---|---|
 | `--color-void` | Page background |
 | `--color-panel` | Panels (frames), table headers |
-| `--color-panel-raised` / `--color-panel-hover` | The hex button at rest / on hover |
+| `--color-panel-raised` / `--color-panel-hover` | The quiet hex button and hovered rows / buttons on hover |
 | `--color-field` | Text fields, list tiles |
 | `--color-gold-1` | Main text on panels, the answer |
 | `--color-gold-2` | Titles, frame corners, labels |
 | `--color-gold-3` | Field borders, hover edges |
 | `--color-gold-4` / `--color-gold-5` | Frame borders / hairlines next to titles |
 | `--color-hex` | Actions, links, focus rings, numbers in lists |
+| `--color-hex-wash` / `-fill` | Teal behind a highlighted row / faint edges |
 | `--color-ink` / `-2` / `-3` | Body text / secondary / tertiary; all 4.8:1 or more on panels |
 | `--color-edge` | Edges of controls and cards (3:1 or more, WCAG 1.4.11) |
 | `--color-blue` / `--color-red` | Blue and red side (charts and replay) |
@@ -43,9 +44,9 @@ lives in `src/styles/tokens.css`; `src/styles/main.css` uses only tokens.
 
 ## Type
 
-- **Cinzel** (`--font-display`): the wordmark and state titles ("Procurando a resposta"). It is
-  all caps by design, so never for long sentences.
-- **Rajdhani** (`--font-ui`): everything else, 500/600/700.
+- **Cinzel** (`--font-display`): the wordmark only. It is all caps by design, so never for
+  sentences.
+- **Rajdhani** (`--font-ui`): everything else, titles too, 500/600/700.
 - Scale: `--text-xs` 13 px (the minimum) to `--text-display`. Section titles are sentence case at
   `--text-lg`, never tracked capitals. Tracked capitals (`--tracking-caps`) only on buttons, the
   status pill and table headers, as in the client.
@@ -53,20 +54,29 @@ lives in `src/styles/tokens.css`; `src/styles/main.css` uses only tokens.
 ## Components
 
 - **Frame** (`.frame`): a panel with a 1 px gold border and two gold corner brackets (top-left and
-  bottom-right). One per area: hero, result, FAQ. Frames are not nested.
-- **Hex button** (`.btn-hex`): the one primary action, a teal-edged hexagon. Focus draws inside the
-  shape (clip-path cuts outlines).
+  bottom-right) around the question or, once there is one, its answer. The FAQ and the visitor's
+  questions are plain boxes (no background, no brackets), so the framed one stands out. Not nested.
+- **Hex button** (`.btn-hex`): the one primary action, a solid teal hexagon with dark text; only its edge
+  while the field holds the question already on screen, or while disabled (grey). Focus draws inside
+  the shape (clip-path cuts outlines).
 - **Ghost button** (`.btn-ghost`): secondary actions ("Certa", "Errada", "Voltar à resposta"), an
   outlined rectangle with tracked capitals.
-- **Section title** (`.section-title`, `.result-label`): gold, sentence case, a hairline to the right.
-- **Example** (`.example`): an outlined card that asks its question. Once the browser has asked
+- **Section title** (`.section-title`): gold, sentence case, a hairline to the right.
+- **Example** (`.example`): a one-line outlined chip that asks its question (a full-width row on phones),
+  words only: no drawings and no champion art (user decisions, 2026-12-25 and 26). Once the browser has asked
   something, the visitor's own questions ("Suas perguntas", at most two lines each) take the
-  examples' place, with a quiet "Apagar" (`.btn-link`) under them.
+  examples' place (four, then "Ver todas"), with a quiet "Apagar histórico" (`.btn-link`) on their
+  title's line. Under an answer the questions asked are cards in a row, over the
+  examples; a refusal shows the examples inside the answer instead.
+- **FAQ**: opening an item only moves the ones below it (never spread the items to fill the box).
 - **Answer list** (`.answer-list`): name on the left, number in teal on the right, never broken in
   two. Short names sit side by side; if any is long or has a detail ("TitaN — INTZ x RED Canids"),
-  every item takes the whole width, with the detail in a smaller line under the name.
-- **Data table** (`.data-table`): sticky gold headers, numbers right-aligned and tabular, scrolls
-  inside its box (never widens the page).
+  every item takes the whole width, with the detail in a smaller line under the name. Three or more
+  amounts that match the rows are a bar chart instead (`chart/from-list.ts`).
+- **Data table** (`.data-table`): gold headers, numbers right-aligned with the same decimals,
+  scrolls inside its box (never widens the page), ten rows before "Mostrar todas". When a row is a
+  game, small squares tell the blue and the red team. On phones a wide row is a card (`.cards`): the
+  two teams, the replay button at the right, then each value with its name.
 - **Chart / data tabs** (`.tabs`): when the answer has a chart, "Gráfico de …" and "Dados (N)" are
   tabs (arrows, Home, End); the selected one is underlined in teal. The chart replaces the answer
   list (same rows); the table is always one tab away.
@@ -78,28 +88,39 @@ lives in `src/styles/tokens.css`; `src/styles/main.css` uses only tokens.
   YouTube link) and the gold lead with objective markers. It has its own screen
   (`#replay-screen`, up to `--replay-max` wide) in place of the page, so it never scrolls
   sideways; it opens on the click, with the wait inside it, and "Voltar à resposta" brings the
-  page back where it was, focus on the button that opened it. Each kill in the feed is one line, its
-  thick edge on the left for the blue side and on the right for the red.
-  The score bar marks the winner from the start (a gold "Vitória" tag under the name) and counts
+  page back where it was, focus on the button that opened it. Beside the map, "Abates" and
+  "Eventos" are two tabs of the same list (`EventList.vue`): newest first under "Agora · m:ss", what
+  is to come behind "Ver próximos". Each event is one line, its thick edge on the left for the blue
+  side and on the right for the red.
+  On the gold chart objectives are badges ringed in the side's color, neighbors of a kind one badge
+  with a count, and kills are ticks; the handle sits on the line. It is the slider on desktops; the
+  controls have their own below 1280 px, with a tick for each play. Each team's name is in the
+  corner where it leads. On phones the gold chart ("Ouro") and the players ("Jogadores") are two
+  more tabs under the map, and the chart keeps only the big objectives and says where the others are.
+  Player cards and event rows have no border, only the side's stripe.
+  The score bar marks the winner from the start (a gold "Vitória" tag by the name) and counts
   only the objectives the game had: grubs, Atakhan and the herald come and go with the years.
 - **Event icons** (`replay/event-icons.ts`, `replay/icons/`): League's minimap icons, in their own
   colors, the same in the score bar, on the gold chart, in its legend, in the feed and in the event
-  list; the plain dragon when the element is unknown. Kills are the client's crossed swords: gold on
-  the page, the killer's side color on the chart.
+  list; the plain dragon when the element is unknown. Kills are the client's crossed swords, and ticks on the
+  chart.
 - **Chart** (`AnswerChart.vue`, Chart.js): flat teal bars and lines with a faint wash under a single line,
-  every value printed on bars, scatter series told apart by shape as well as color, the pie
-  with a legend that lists every value. Bars lie down on phones, with long names or above 12 of
+  the bar the answer names first in full teal and the others muted, every value printed on bars, scatter points named beside them where there is room, series told apart by shape as well as color,
+  the pie with its slices named (a legend when they are many or small). An axis shows as many
+  decimals on every label. Bars lie down on phones, with long names or above 10 of
   them. Tooltips on hover, tap and the arrow keys; never drag-to-zoom.
   "Baixar imagem" saves a PNG card: the question as the title, what is plotted, the chart drawn
   again at 1200 px (the same on any screen), its legend and the source credit.
 - **States** (`.result-state`): centered; a spinning ring while waiting (stops with reduced motion),
-  a Cinzel title, the timer in teal (amber when it is a wait the API asked for).
+  a title, the timer in teal (amber when it is a wait the API asked for).
 - **Status pill** (`.status-badge`): a tracked label and, at the edge, a dot (so it never moves); the dot pulses while connecting.
 
 ## Layout
 
-- Content up to `--content-max`, side column `--side-width` from 1100 px: hero and result on the
-  left, the FAQ sticky on the right.
+- Content up to `--content-max`. From 1100 px, the home is the question beside the FAQ
+  (`--side-width`). With a result there is one column: the question on one line (with a way to
+  clear it), the answer, the visitor's questions, the examples, and the FAQ behind a link.
+- The replay has no top bar: the way back, the game's name and the wordmark share one line.
 - One column below 1100 px; 44 px targets (`--target-min`) below 760 px.
 - Spacing from `--space-1` (4 px) to `--space-8` (64 px); related things closer than unrelated.
 

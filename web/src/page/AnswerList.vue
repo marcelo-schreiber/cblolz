@@ -1,5 +1,5 @@
-<!-- A list answer: the name on the left and its number on the right. Short names sit side by side;
-     when any is long or has a detail (a game, a tournament), each item takes the whole width. -->
+<!-- A list answer: the name on the left and its number on the right. Short names sit side by side; when any is long or has a detail (a game, a
+     tournament), each item takes the whole width. -->
 <script setup lang="ts">
 import { computed } from "vue";
 import type { AnswerItem } from "../answer";

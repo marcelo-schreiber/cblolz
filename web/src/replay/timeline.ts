@@ -115,6 +115,15 @@ export class Timeline {
     return from + (to - from) * (m - a);
   }
 
+  /** A team's gold, interpolated like the lead: the two totals always differ by it. */
+  private goldAt(teamId: number, t: number): number {
+    const m = Math.min(t / 60, this.lastMinute);
+    const a = Math.floor(m);
+    const from = this.teamGold.get(`${teamId}:${a}`) ?? 0;
+    const to = this.teamGold.get(`${teamId}:${Math.min(a + 1, this.lastMinute)}`) ?? from;
+    return Math.round(from + (to - from) * (m - a));
+  }
+
   /** Positions interpolated between the minute frames, for a smooth playback. */
   playersAt(t: number): PlayerAt[] {
     const m = Math.min(t / 60, this.lastMinute);
@@ -162,9 +171,8 @@ export class Timeline {
     const teamId = side === "blue" ? this.game.blue_team_id : this.game.red_team_id;
     // A death to monsters only is nobody's (team_id null): no side scores it.
     const events = this.markers.filter((e) => e.t <= t && e.team_id === teamId);
-    const minute = Math.min(Math.round(t / 60), this.lastMinute);
     return {
-      gold: this.teamGold.get(`${teamId}:${minute}`) ?? 0,
+      gold: this.goldAt(teamId, t),
       dragons: events.filter((e) => e.event_type === "dragon").map((e) => e.subtype),
       count: (type) => events.filter((e) => e.event_type === type).length,
     };

@@ -3,6 +3,7 @@
 import { computed } from "vue";
 import type { GameRef } from "../answer";
 import { clock } from "../format";
+import ControlIcon from "../replay/ControlIcon.vue";
 
 /** `short`: in a table's row. */
 const { game, short } = defineProps<{ game: GameRef; short?: boolean }>();
@@ -22,9 +23,11 @@ const text = computed(() => {
     class="btn-replay"
     type="button"
     data-replay
+    :title="short ? label : undefined"
     :aria-label="`${label}: ${game.label}`"
     @click="emit('open', game, $event.currentTarget as HTMLElement)"
   >
-    {{ text }}
+    <ControlIcon name="play" :size="11" />
+    <span :class="{ 'btn-word': short && game.t === null }">{{ text }}</span>
   </button>
 </template>

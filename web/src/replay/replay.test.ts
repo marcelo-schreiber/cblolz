@@ -72,9 +72,9 @@ describe("the replay", () => {
     expect(screen.querySelector(".team.red .won")).toBeNull();
     expect(screen.querySelectorAll(".card")).toHaveLength(10);
     expect(screen.querySelectorAll(".team.red .drakes img")).toHaveLength(2);
-    expect(words(".feed li")).toContain("Route");
+    expect(words(".feed")).toContain("Route");
     // Opened a few seconds before a play, it names the play.
-    expect(words(".ev-readout")).toBe("25:06 · LOUD: Torre externa (meio)");
+    expect(words(".event")).toBe("A seguir 25:06 · LOUD: Torre externa (meio)");
   });
 
   it("moves with the slider's and the chart's keys, within the game", async () => {
@@ -91,7 +91,7 @@ describe("the replay", () => {
     expect(time()).toBe(2193);
     await press(".gold", "Home");
     expect(time()).toBe(0);
-    expect(words(".feed")).toBe("Nenhum abate ainda.");
+    expect(words(".feed")).toContain("Nenhum abate ainda.");
   });
 
   it("jumps between events and says so once", async () => {
@@ -104,17 +104,28 @@ describe("the replay", () => {
     expect(time()).toBe(278);
 
     await press("input[type=range]", "Home");
-    expect(words(".ev-readout")).toBe("");
+    expect(screen.querySelector(".event")).toBeNull();
   });
 
   it("goes to a kill of the feed and to an event of the list", async () => {
     await open(1500);
 
-    await click(".feed button");
+    await click(".feed li:nth-child(2) button");
     expect(words(".clock")).toContain("24:01");
-    await click(".ev-list li:first-child button");
+    await click(".ev-list li:last-child button");
     expect(time()).toBe(278);
-    expect($(".ev-list li:first-child button").getAttribute("aria-current")).toBe("true");
+    expect($(".ev-list li:last-child button").getAttribute("aria-current")).toBe("true");
+  });
+
+  it("keeps what is still to come behind a button", async () => {
+    await open(1500);
+    const rows = () => screen.querySelectorAll(".feed .row").length;
+
+    const happened = rows();
+    await click(".feed .more");
+    expect(rows()).toBeGreaterThan(happened);
+    await click(".feed .more");
+    expect(rows()).toBe(happened);
   });
 
   it("plays at the chosen speed until paused, and stops when it leaves the page", async () => {
@@ -199,9 +210,12 @@ describe("League's icons", () => {
       kinds.map((kind) => event(kind, RED)),
     );
 
-    expect(src(".legend img")).toEqual(kinds.map((kind) => eventIcon(kind)));
-    expect(src(".ev-list img")).toEqual(src(".legend img"));
-    expect(new Set(src(".legend img")).size).toBe(kinds.length);
+    const icons = kinds.map((kind) => eventIcon(kind));
+    expect(new Set(icons).size).toBe(kinds.length);
+    await click(".ev-list .more");
+    expect(src(".ev-list img")).toEqual([...icons].reverse());
+    // A kill is a tick on the chart, and so in its legend.
+    expect(src(".legend img")).toEqual(icons.filter((icon) => icon !== eventIcon("kill")));
   });
 
   it("shows each dragon's element, and the plain dragon when it is missing or unknown", async () => {

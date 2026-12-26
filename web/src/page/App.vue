@@ -2,7 +2,7 @@
      written into index.html when the site is built (vite.config.ts), so what it shows first must not
      depend on the browser. -->
 <script setup lang="ts">
-import { nextTick, shallowRef, useTemplateRef, watch } from "vue";
+import { computed, nextTick, shallowRef, useTemplateRef, watch } from "vue";
 import type { GameRef } from "../answer";
 import Answer from "./Answer.vue";
 import AskForm from "./AskForm.vue";
@@ -11,6 +11,7 @@ import Faq from "./Faq.vue";
 import LoadingState from "./LoadingState.vue";
 import ReplayScreen from "./ReplayScreen.vue";
 import StatusBadge from "./StatusBadge.vue";
+import WhatWorks from "./WhatWorks.vue";
 import Suggestions from "./Suggestions.vue";
 import { useAsking, type PageOptions } from "./use-asking";
 
@@ -21,9 +22,33 @@ const form = useTemplateRef("form");
 const band = useTemplateRef("band");
 const result = useTemplateRef("result");
 
+/** What the corner says: a question under way, or a pause, over a server that is up. */
+const shown = computed(() => {
+  if (status.value !== "ready") return status.value;
+  if (busy.value) return "asking";
+  return cooldown.value > 0 ? "waiting" : "ready";
+});
+/** The question on screen. */
+const current = computed(() =>
+  view.value && "question" in view.value ? view.value.question : null,
+);
+/** Nothing in the data answers it: what does work is the way on. */
+const refused = computed(() => {
+  if (view.value?.is === "error") return view.value.error.code === "NO_VALID_SQL";
+  if (view.value?.is !== "answer") return false;
+  const { data, items } = view.value.response;
+  return data === null && items.length === 0;
+});
+
 async function ask(text = question.value) {
   question.value = text;
   if (!(await submit())) form.value?.focus();
+}
+
+/** Empties the box and goes to it. */
+function askAnother() {
+  question.value = "";
+  form.value?.focus();
 }
 
 watch(view, async (now) => {
@@ -33,7 +58,9 @@ watch(view, async (now) => {
   box.style.minHeight = `${box.offsetHeight}px`;
   await nextTick();
   if (now?.is === "loading" || (now?.is === "answer" && now.saved)) {
-    band.value?.scrollIntoView({ behavior: "smooth", block: "start" });
+    // Side by side with the rest, the result fits under the question; stacked, it goes first.
+    if (window.matchMedia("(min-width: 1100px)").matches) window.scrollTo({ top: 0 });
+    else band.value?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
   requestAnimationFrame(() => (box.style.minHeight = ""));
 });
@@ -60,18 +87,38 @@ async function backToAnswer() {
 </script>
 
 <template>
-  <header class="topbar">
+  <!-- A replay needs the height: its own head takes the bar's place. -->
+  <header v-if="replay === null" class="topbar">
     <nav class="nav" aria-label="Principal">
       <a class="wordmark" href="/">cblolz</a>
-      <StatusBadge :status />
+      <button v-if="view !== null" class="btn-link new-question" type="button" @click="askAnother">
+        Nova pergunta
+      </button>
+      <StatusBadge :status="shown" />
     </nav>
   </header>
-  <main class="page" :hidden="replay !== null">
+  <main class="page" :class="{ answering: view !== null }" :hidden="replay !== null">
     <section class="frame hero" aria-labelledby="hero-title">
       <h1 id="hero-title" class="hero-title">Pergunte sobre o CBLOL</h1>
-      <p class="hero-lead">Splits e playoffs de 2018 a 2026 e promoções.</p>
-      <AskForm ref="form" v-model="question" :busy :cooldown @submit="ask()" />
-      <Suggestions :asked :busy :waiting="cooldown > 0" @ask="ask" @open="open" @clear="forget" />
+      <p class="hero-lead">Splits, playoffs e séries de promoção de 2018 a 2026.</p>
+      <AskForm
+        ref="form"
+        v-model="question"
+        :busy
+        :cooldown
+        :answered="view?.is === 'loading' ? null : current"
+        @submit="ask()"
+      />
+      <Suggestions
+        v-if="view === null"
+        :asked
+        :current
+        :busy
+        :waiting="cooldown > 0"
+        @ask="ask"
+        @open="open"
+        @clear="forget"
+      />
     </section>
     <section
       id="result-band"
@@ -87,7 +134,7 @@ async function backToAnswer() {
           :question="view.question"
           :phase="view.phase"
         />
-        <ErrorState v-else-if="view?.is === 'error'" :error="view.error" />
+        <ErrorState v-else-if="view?.is === 'error'" :error="view.error" :cooldown />
         <!-- A new answer is a new element: its tab and its feedback start over. -->
         <Answer
           v-else-if="view?.is === 'answer'"
@@ -95,10 +142,31 @@ async function backToAnswer() {
           v-bind="view"
           :options
           @watch-game="watchGame"
+          :refused
+        >
+          <WhatWorks v-if="refused" :disabled="busy || cooldown > 0" @ask="ask" />
+        </Answer>
+        <WhatWorks
+          v-if="refused && view?.is === 'error'"
+          :disabled="busy || cooldown > 0"
+          @ask="ask"
         />
       </div>
     </section>
-    <Faq />
+    <!-- With a result on screen, the ways on are under it. -->
+    <section v-if="view !== null" class="next" aria-label="Perguntas">
+      <Suggestions
+        :asked
+        :current
+        :busy
+        :waiting="cooldown > 0"
+        :refused
+        @ask="ask"
+        @open="open"
+        @clear="forget"
+      />
+    </section>
+    <Faq :folded="view !== null" />
   </main>
   <!-- A replay takes the screen on its own (three columns and a map need the whole width). -->
   <main v-if="replay" id="replay-screen" class="replay-screen" tabindex="-1">

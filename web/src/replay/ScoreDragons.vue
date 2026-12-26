@@ -9,7 +9,7 @@ defineProps<{ taken: (string | null)[] }>();
 <template>
   <span class="drakes">
     <span v-for="(subtype, i) in taken" :key="i" :title="dragonName(subtype)"
-      ><EventIcon type="dragon" :subtype :size="18"
+      ><EventIcon type="dragon" :subtype :size="22"
     /></span>
     <span class="visually-hidden">{{
       taken.length ? `, dragões: ${taken.map(dragonName).join(", ")}` : ""
@@ -23,20 +23,14 @@ defineProps<{ taken: (string | null)[] }>();
   display: flex;
   flex: none;
   gap: 3px;
-  width: calc(var(--drakes, 0) * 21px);
-  height: 18px;
+  width: calc(var(--drakes, 0) * 25px);
+  height: 22px;
 }
 /* Closer together: the names need the width. */
 @media (max-width: 1279px) {
   .drakes {
     gap: 1px;
     width: calc(var(--drakes, 0) * 19px);
-  }
-}
-/* Phones: names only; the lines under them count the dragons. */
-@media (max-width: 600px) {
-  .drakes {
-    display: none;
   }
 }
 </style>

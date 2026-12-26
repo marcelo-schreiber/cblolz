@@ -6,10 +6,12 @@ import { nextTick, ref, useTemplateRef } from "vue";
 import type { AskResponse } from "../answer";
 import type { PageOptions } from "./use-asking";
 
-const { question, response, options } = defineProps<{
+const { question, response, options, refused } = defineProps<{
   question: string;
   response: AskResponse;
   options: PageOptions;
+  /** No answer to judge: was there one to give? "Não" says the refusal is right. */
+  refused?: boolean;
 }>();
 
 /** The Worker refuses longer comments, and bodies over 32 KB: past this, the rows are left out. */
@@ -60,8 +62,10 @@ async function send(verdict: "right" | "wrong") {
 <template>
   <div class="feedback">
     <div class="feedback-row">
-      <span class="feedback-question">A resposta está certa?</span>
-      <div class="feedback-choices" :hidden="state === 'sent'">
+      <span class="feedback-question">{{
+        refused ? "Deveria ter resposta?" : "A resposta está certa?"
+      }}</span>
+      <div class="feedback-choices" :class="{ refused }" :hidden="state === 'sent'">
         <button
           class="btn-ghost"
           type="button"
@@ -69,7 +73,7 @@ async function send(verdict: "right" | "wrong") {
           :disabled="state === 'sending'"
           @click="send('right')"
         >
-          Certa
+          {{ refused ? "Não" : "Certa" }}
         </button>
         <button
           class="btn-ghost"
@@ -79,7 +83,7 @@ async function send(verdict: "right" | "wrong") {
           :disabled="state === 'sending'"
           @click="openComment"
         >
-          Errada
+          {{ refused ? "Sim" : "Errada" }}
         </button>
       </div>
       <p class="feedback-status" role="status">{{ STATUS[state] }}</p>
@@ -94,7 +98,7 @@ async function send(verdict: "right" | "wrong") {
         v-model="comment"
         rows="2"
         :maxlength="MAX_COMMENT_LENGTH"
-        placeholder="O que está errado? (opcional)"
+        :placeholder="refused ? 'O que faltou? (opcional)' : 'O que está errado? (opcional)'"
         aria-label="O que está errado"
         :disabled="state === 'sending'"
       ></textarea>

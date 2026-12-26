@@ -2,18 +2,64 @@
 
 const NUMBER = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2, useGrouping: false });
 
+/** How many decimals a column needs (at most 2): all its numbers show as many, so they line up. */
+export function decimalsOf(values: unknown[]): number {
+  const places = values.map((v) =>
+    typeof v === "number" ? (NUMBER.format(v).split(",")[1]?.length ?? 0) : 0,
+  );
+  return Math.max(0, ...places);
+}
+
+/** Leaguepedia's names of tournaments and stages, as Brazil says them. */
+const LOCAL: Record<string, string> = {
+  "LTA South": "LTA Sul",
+  "CBLOL Cup": "Copa CBLOL",
+  Round: "Rodada",
+};
+export function localName(name: string): string {
+  return name.replace(/LTA South|CBLOL Cup|\bRound(?= \d)/g, (found) => LOCAL[found]!);
+}
+
 /** A cell of the result table. Years and ids stay without thousands separators. */
 export function formatCell(value: unknown): string {
   if (value === null || value === undefined) return "—";
   if (typeof value === "number") return NUMBER.format(value);
   if (typeof value === "boolean") return value ? "sim" : "não";
-  if (typeof value === "string") return value;
+  if (typeof value === "string") return localName(value);
   return Array.isArray(value) ? value.map(formatCell).join(", ") : JSON.stringify(value);
 }
 
-/** A column name as a header: the model is asked for Portuguese names, this covers snake_case. */
+/** A column of game time in seconds ("Segundo do lance", "Segundos"), not a rate or a second place. */
+export function isTimeColumn(name: string): boolean {
+  const words = name.replace(/_+/g, " ");
+  return (
+    /\b(segundos|seconds?)\b|\bsegundo d[aeo]s?\b/i.test(words) &&
+    !/\b(por|per) (segundo|second)/i.test(words)
+  );
+}
+
+/** A cell of a named column: seconds of game time read as m:ss ("14:24", not "864"). */
+export function formatValue(column: string, value: unknown, decimals = 0): string {
+  if (typeof value !== "number") return formatCell(value);
+  if (!isTimeColumn(column)) {
+    const minimumFractionDigits = decimals;
+    return value.toLocaleString("pt-BR", {
+      minimumFractionDigits,
+      maximumFractionDigits: 2,
+      useGrouping: false,
+    });
+  }
+  return `${value < 0 ? "−" : ""}${clock(Math.abs(value))}`;
+}
+
+/** A column name as a header: the model is asked for Portuguese names, this covers snake_case. A
+    column of seconds is shown as m:ss, so its header does not say seconds. */
 export function columnLabel(name: string): string {
-  return name.replace(/_+/g, " ").trim() || name;
+  const label = name.replace(/_+/g, " ").trim() || name;
+  if (!isTimeColumn(name)) return label;
+  return label
+    .replace(/\s*\((em )?segundos\)|\s+em segundos/i, "")
+    .replace(/^segundos?(?= d[aeo]s?\b|$)/i, "Tempo");
 }
 
 /** A column whose every value is a number (nulls aside) is aligned to the right. */
@@ -30,13 +76,12 @@ export function formatWait(seconds: number): string {
   return seconds < 3600 ? two(seconds, "min", "s") : two(Math.floor(seconds / 60), "h", "min");
 }
 
-const GROUPED = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 });
-
-export const num = (v: number): string => GROUPED.format(v);
+export const num = (v: number, decimals = 0): string =>
+  v.toLocaleString("pt-BR", { minimumFractionDigits: decimals, maximumFractionDigits: 2 });
 
 /** 12500 → "12,5 mil". */
-export function compact(v: number): string {
-  if (Math.abs(v) < 1000) return num(v);
+export function compact(v: number, decimals?: number): string {
+  if (Math.abs(v) < 1000) return num(v, decimals);
   return `${(v / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} mil`;
 }
 

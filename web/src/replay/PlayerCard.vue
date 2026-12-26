@@ -45,13 +45,14 @@ const player = computed(() => now.player);
 
 <style scoped>
 .card {
+  position: relative;
   display: grid;
   grid-template-columns: 48px 1fr;
+  align-content: center;
   gap: 4px 10px;
   padding: 6px 8px;
   background: var(--color-panel);
-  border: 1px solid var(--color-edge);
-  border-left: 3px solid var(--side);
+  border-left: 4px solid var(--side);
 }
 .face {
   position: relative;
@@ -104,8 +105,9 @@ const player = computed(() => now.player);
   text-overflow: ellipsis;
 }
 small {
+  font-size: 15px;
   font-weight: 600;
-  color: var(--color-ink-3);
+  color: var(--color-ink-2);
 }
 .kda {
   flex: none;
@@ -118,12 +120,12 @@ small {
   display: flex;
   gap: 2px;
   align-items: center;
-  height: 22px;
+  height: 28px;
 }
 .its img {
   flex: none;
-  width: 22px;
-  height: 22px;
+  width: 28px;
+  height: 28px;
   /* The name (alt) stays out of sight while the icon loads. */
   color: transparent;
   background: var(--color-field);
@@ -131,14 +133,49 @@ small {
 }
 @media (min-width: 1280px) and (max-width: 1399px) {
   .its img {
-    width: 19px;
-    height: 19px;
+    width: 21px;
+    height: 21px;
+  }
+}
+/* Two rosters side by side on a phone, three short lines beside a smaller face. */
+@media (max-width: 760px) {
+  .card {
+    grid-template-columns: 38px minmax(0, 1fr);
+    gap: 3px 8px;
+    padding: 5px;
+  }
+  .face img {
+    width: 38px;
+    height: 38px;
+  }
+  .nm {
+    flex-direction: column;
+    gap: 0;
+    font-size: 14px;
+    line-height: 17px;
+  }
+  .kda {
+    text-align: left;
+  }
+  .its {
+    gap: 1px;
+    height: 20px;
+  }
+  .its img {
+    width: 20px;
+    height: 20px;
+  }
+  .its .cs {
+    position: absolute;
+    right: 6px;
+    top: 23px;
+    font-size: 14px;
   }
 }
 .cs {
   margin-left: auto;
-  font: 600 13px/1 var(--font-ui);
+  font: 600 15px/1 var(--font-ui);
   white-space: nowrap;
-  color: var(--color-ink-3);
+  color: var(--color-ink);
 }
 </style>

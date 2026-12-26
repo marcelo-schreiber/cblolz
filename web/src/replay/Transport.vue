@@ -2,10 +2,11 @@
      Fixed to the bottom edge on stacked layouts, with the clock and the lead. -->
 <script setup lang="ts">
 import { computed } from "vue";
-import { clock, num, signedK } from "../format";
+import { clock } from "../format";
+import type { GameEvent } from "./parse";
 import { keyAction, type KeyAction } from "./keys";
 import type { Timeline } from "./timeline";
-import { describe, goldLead, video } from "./words";
+import { describe, timeText, video } from "./words";
 import ControlIcon from "./ControlIcon.vue";
 import Digits from "./Digits.vue";
 import type { Playback } from "./use-playback";
@@ -13,21 +14,14 @@ import type { Playback } from "./use-playback";
 const { timeline, playback } = defineProps<{
   timeline: Timeline;
   playback: Playback;
+  /** The event to name: under the mouse, just jumped to, or the latest. */
+  named: GameEvent | null;
   spoken: string;
 }>();
-const emit = defineEmits<{ action: [action: KeyAction] }>();
+const emit = defineEmits<{ seek: [t: number]; action: [action: KeyAction] }>();
 
 const t = computed(() => playback.t);
-const lead = computed(() => goldLead(timeline, t.value));
-const last = computed(() => timeline.lastEvent(t.value));
 const vod = computed(() => video(timeline, t.value));
-const valueText = computed(() => {
-  const ahead = lead.value
-    ? `${lead.value.team} na frente por ${num(Math.round(lead.value.by))} de ouro`
-    : "ouro igual";
-  return `${clock(t.value)} de ${clock(timeline.duration)}; ${ahead}`;
-});
-
 function onKeydown(e: KeyboardEvent) {
   const action = keyAction("slider", e);
   if (!action) return;
@@ -38,13 +32,17 @@ function onKeydown(e: KeyboardEvent) {
 
 <template>
   <div class="transport" role="group" aria-label="Controles do replay">
-    <p class="now" aria-hidden="true">
-      <b><Digits :text="clock(t)" /></b>
-      <span v-if="lead">{{ lead.team }} <Digits :text="signedK(lead.by)" /></span>
-      <span v-else>ouro igual</span>
-      <span v-if="last" class="last">{{ clock(last.t) }} {{ describe(timeline, last) }}</span>
-    </p>
     <div class="bar">
+      <!-- One line: the clock and the event have their room from the start. -->
+      <p class="now" aria-hidden="true">
+        <span
+          ><b><Digits :text="clock(t)" /></b> / {{ clock(timeline.duration) }}</span
+        >
+        <span v-if="named" class="event"
+          ><small>{{ named.t > t ? "A seguir" : "Lance" }}</small> {{ clock(named.t) }} ·
+          {{ describe(timeline, named) }}</span
+        >
+      </p>
       <button class="play" @click="playback.toggle()">
         <span :class="{ off: playback.playing }"
           ><ControlIcon name="play" :size="12" /> Assistir</span
@@ -54,28 +52,40 @@ function onKeydown(e: KeyboardEvent) {
         >
       </button>
       <button class="step" aria-label="Evento anterior" @click="emit('action', 'previous')">
-        <ControlIcon name="previous" /><span class="word">&nbsp;Evento</span>
+        <ControlIcon name="previous" /><span class="word">&nbsp;Anterior</span>
       </button>
       <button class="step" aria-label="Próximo evento" @click="emit('action', 'next')">
-        <span class="word">Evento&nbsp;</span><ControlIcon name="next" />
+        <span class="word">Próximo&nbsp;</span><ControlIcon name="next" />
       </button>
-      <input
-        type="range"
-        min="0"
-        :max="timeline.duration"
-        step="1"
-        :value="Math.round(t)"
-        aria-label="Tempo da partida"
-        :aria-valuetext="valueText"
-        @input="playback.seek(($event.currentTarget as HTMLInputElement).valueAsNumber)"
-        @keydown="onKeydown"
-      />
+      <span class="scrub">
+        <span class="track">
+          <!-- Where the plays are, for who drags the slider. -->
+          <i
+            v-for="(e, i) in timeline.markers"
+            :key="i"
+            :class="[timeline.sideOf(e.team_id), { kill: e.event_type === 'kill' }]"
+            :style="{ left: `${(e.t / timeline.duration) * 100}%` }"
+          ></i>
+        </span>
+        <input
+          type="range"
+          min="0"
+          :max="timeline.duration"
+          step="1"
+          :value="Math.round(t)"
+          aria-label="Tempo da partida"
+          :aria-valuetext="timeText(timeline, t)"
+          @input="emit('seek', ($event.currentTarget as HTMLInputElement).valueAsNumber)"
+          @keydown="onKeydown"
+        />
+      </span>
       <button
         class="speed"
         :title="`Velocidade: ${playback.speed}× o tempo real (toque para mudar)`"
         @click="playback.cycleSpeed()"
       >
         <span class="word">Velocidade&nbsp;</span>{{ playback.speed }}×
+        <ControlIcon name="choose" :size="12" />
       </button>
       <a
         v-if="vod"
@@ -105,19 +115,26 @@ function onKeydown(e: KeyboardEvent) {
   background: var(--color-panel);
   border: 1px solid var(--color-gold-4);
 }
-/* One line of fixed parts; only the last event, at its end, gives way. */
+/* The latest event gives way at its end; the buttons never move. */
 .now {
-  display: none;
-  gap: 10px;
-  margin: 0 0 6px;
-  font: 600 14px/1.3 var(--font-ui);
+  order: 1;
+  flex: 1;
+  display: flex;
+  gap: 20px;
+  min-width: 0;
+  margin: 0 10px;
+  font: 600 16px/1.3 var(--font-ui);
   color: var(--color-ink-2);
   white-space: nowrap;
 }
 .now b {
   color: var(--color-hex);
 }
-.last {
+small {
+  font-size: 14px;
+  color: var(--color-ink-2);
+}
+.event {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -127,6 +144,43 @@ function onKeydown(e: KeyboardEvent) {
   display: flex;
   align-items: center;
   gap: 10px;
+}
+.speed,
+.vod {
+  order: 2;
+}
+.scrub {
+  position: relative;
+  flex: 1;
+}
+/* Over the slider: blue side's plays above its line, red side's below. The thumb's center never
+   reaches the slider's ends. */
+.track {
+  position: absolute;
+  inset: 0 7px;
+  pointer-events: none;
+}
+.track i {
+  position: absolute;
+  top: 0;
+  width: 2px;
+  height: 5px;
+  background: var(--color-blue);
+}
+.track .red {
+  top: auto;
+  bottom: 0;
+  background: var(--color-red);
+}
+.track i:not(.kill) {
+  width: 4px;
+  margin-left: -1px;
+}
+/* The gold chart under it is the slider. */
+@media (min-width: 1280px) {
+  .scrub {
+    display: none;
+  }
 }
 button {
   padding: 8px 14px;
@@ -148,7 +202,13 @@ button:hover {
   align-content: center;
   justify-content: center;
   white-space: nowrap;
+  color: var(--color-void);
+  background: var(--color-hex);
   border-color: var(--color-hex);
+}
+.play:hover {
+  background: var(--color-ink);
+  border-color: var(--color-ink);
 }
 .play > span {
   grid-area: 1 / 1;
@@ -158,11 +218,35 @@ button:hover {
   visibility: hidden;
 }
 input {
-  flex: 1;
-  min-width: 0;
+  display: block;
+  width: 100%;
+  height: 22px;
+  margin: 0;
   accent-color: var(--color-hex);
 }
-/* The way to the real broadcast: filled in the action color, the one solid control. */
+/* Firefox's own track is white even on dark pages. */
+@supports selector(::-moz-range-track) {
+  input {
+    appearance: none;
+    background: none;
+  }
+}
+input::-moz-range-track,
+input::-moz-range-progress {
+  height: 6px;
+  background: var(--color-line-2);
+}
+input::-moz-range-progress {
+  background: var(--color-hex);
+}
+input::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  background: var(--color-gold-1);
+  border: 2px solid var(--color-hex);
+  border-radius: 50%;
+}
+/* The way to the real broadcast: the action color, outlined (playing here is the solid one). */
 .vod {
   padding: 9px 16px;
   font: 700 14px/1 var(--font-ui);
@@ -170,13 +254,11 @@ input {
   text-transform: uppercase;
   text-decoration: none;
   white-space: nowrap;
-  color: var(--color-void);
-  background: var(--color-hex);
+  color: var(--color-hex);
   border: 1px solid var(--color-hex);
 }
 .vod:hover {
-  background: var(--color-ink);
-  border-color: var(--color-ink);
+  background: var(--color-hex-wash);
 }
 
 @media (max-width: 1279px) {
@@ -184,25 +266,40 @@ input {
     position: fixed;
     inset: auto 0 0;
     z-index: 8;
-    padding-bottom: max(8px, env(safe-area-inset-bottom));
-    border-width: 1px 0 0;
+    padding-block: 6px max(8px, env(safe-area-inset-bottom));
+    border: 0;
+    border-top: 2px solid var(--color-gold-3);
   }
   .now {
-    display: flex;
+    order: -1;
+    flex-basis: 100%;
+    gap: 14px;
+    margin: 0;
+    font-size: 14px;
   }
   .bar {
     flex-wrap: wrap;
+    row-gap: 6px;
   }
-  input {
-    order: 1;
+  .scrub {
+    order: -1;
     flex-basis: 100%;
-    height: 28px;
   }
 }
 /* One row of buttons on phones: the arrows keep their names for screen readers. */
 @media (max-width: 760px) {
   .word {
     display: none;
+  }
+  /* The clock beside the slider; the list over the bar says what happened. */
+  .now {
+    flex: 0 0 104px;
+  }
+  .event {
+    display: none;
+  }
+  .scrub {
+    flex: 1 0 calc(100% - 110px);
   }
   .bar {
     gap: 6px;

@@ -1,9 +1,28 @@
 <!-- The only explanatory section: one or two short plain sentences per answer. It names the covered
      tournaments: change them with the data. -->
+<script setup lang="ts">
+import { ref } from "vue";
+
+/** Under an answer: one quiet line that opens. */
+defineProps<{ folded: boolean }>();
+const open = ref(false);
+</script>
+
 <template>
-  <aside class="frame faq" aria-labelledby="faq-title">
-    <h2 class="section-title" id="faq-title">Perguntas frequentes</h2>
-    <div class="faq-list">
+  <aside class="faq" :class="{ frame: !folded }" aria-labelledby="faq-title">
+    <h2 id="faq-title" :class="{ 'section-title': !folded, 'faq-fold': folded }">
+      <button
+        v-if="folded"
+        class="btn-link"
+        type="button"
+        :aria-expanded="open"
+        @click="open = !open"
+      >
+        Perguntas frequentes
+      </button>
+      <template v-else>Perguntas frequentes</template>
+    </h2>
+    <div v-show="!folded || open" class="faq-list">
       <details class="disclosure">
         <summary>O que dá para perguntar?</summary>
         <div class="disclosure-body">

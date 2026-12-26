@@ -23,7 +23,7 @@ export function fitMap(root: HTMLElement, wide: boolean): () => void {
 function fitWide(root: HTMLElement): void {
   const cell = root.querySelector<HTMLElement>(".map-cell")!;
   const fixed = window.matchMedia("(min-height: 860px)").matches;
-  const byHeight = fixed ? cell.clientHeight - 30 : window.innerHeight * 0.62;
+  const byHeight = fixed ? cell.clientHeight : window.innerHeight * 0.62;
   const byWidth = root.clientWidth - 3 * 250 - 3 * 20;
   const size = Math.round(Math.max(260, Math.min(byHeight, byWidth, 680)));
   root.style.setProperty("--map-size", `${size}px`);
@@ -36,12 +36,14 @@ function fitStacked(root: HTMLElement): void {
   const controls = root.querySelector<HTMLElement>(".transport")!;
   // The map's top on the page (it sits below the score bar, so its own size doesn't move it).
   const above = map.getBoundingClientRect().top + window.scrollY;
-  // Fixed controls cover the bottom; the tip line sits under the map.
+  // Fixed controls cover the bottom.
   const below =
     getComputedStyle(controls).position === "fixed"
-      ? window.innerHeight - controls.getBoundingClientRect().top + 30
+      ? window.innerHeight - controls.getBoundingClientRect().top + 12
       : 0;
-  const free = Math.max(200, Math.round(window.innerHeight - above - below));
+  // On phones, what the tabs show is in sight under it too.
+  const feed = window.matchMedia("(max-width: 760px)").matches ? 258 : 0;
+  const free = Math.max(200, Math.round(window.innerHeight - above - below - feed));
   root.style.setProperty("--free", `${free}px`);
 }
 

@@ -1,101 +1,194 @@
-<!-- Every marker of the chart as a list: the way in for keyboards and screen readers. -->
+<!-- Events newest first under a line for now, each one a way to its moment (for keyboards and screen
+     readers too). What is still to come waits behind a button on that line. -->
 <script setup lang="ts">
-import { useTemplateRef } from "vue";
+import { computed, nextTick, ref, useTemplateRef } from "vue";
 import { clock } from "../format";
 import type { GameEvent } from "./parse";
 import type { Timeline } from "./timeline";
-import { describe } from "./words";
+import { deed, describe } from "./words";
 import EventIcon from "./EventIcon.vue";
+import KillFeedName from "./KillFeedName.vue";
 
-defineProps<{ timeline: Timeline; t: number }>();
+const { timeline, t, events } = defineProps<{
+  timeline: Timeline;
+  t: number;
+  /** In the game's order. */
+  events: GameEvent[];
+  /** Said when nothing happened yet. */
+  none: string;
+  /** Only kills: both champions instead of a sentence. */
+  kills?: boolean;
+}>();
 const emit = defineEmits<{ show: [event: GameEvent] }>();
 
-const list = useTemplateRef("list");
-const summary = useTemplateRef("summary");
+const past = computed(() => events.filter((e) => e.t <= t).reverse());
+const coming = computed(() => events.filter((e) => e.t > t).reverse());
+const all = ref(false);
+/** Before the first event, the next ones say what to expect, in the game's order. */
+const early = computed(() => past.value.length === 0 && !all.value);
+const rows = computed(() => {
+  if (early.value) return [null, ...events.filter((e) => e.t > t).slice(0, 6)];
+  return [...(all.value ? coming.value : []), null, ...past.value];
+});
 
-/** Escape closes the list (on wide screens it covers the chart). */
-function close() {
-  if (!list.value?.open) return;
-  list.value.open = false;
-  summary.value?.focus();
+const list = useTemplateRef("list");
+/** Opened, the list keeps the line for now in sight, with the next events over it. */
+async function toggle() {
+  all.value = !all.value;
+  await nextTick();
+  const now = list.value!.querySelector<HTMLElement>(".now")!;
+  list.value!.scrollTop = all.value ? now.offsetTop - 4 * now.offsetHeight : 0;
 }
 </script>
 
 <template>
-  <details ref="list" class="events" @keydown.escape="close">
-    <summary ref="summary">Lista de eventos ({{ timeline.markers.length }})</summary>
-    <ol class="ev-list">
-      <li v-for="(e, i) in timeline.markers" :key="i">
-        <button :aria-current="Math.abs(e.t - t) < 1" @click="emit('show', e)">
+  <ol ref="list" class="list">
+    <template v-for="e in rows" :key="e ? events.indexOf(e) : 'now'">
+      <li v-if="e" :class="[timeline.sideOf(e.team_id), { next: e === coming.at(-1) }]">
+        <span v-if="early && e === coming.at(-1)" class="soon">{{ none }} A seguir:</span>
+        <button
+          class="row"
+          :class="{ kills, later: e.t > t }"
+          :title="describe(timeline, e)"
+          :aria-current="Math.abs(e.t - t) < 1"
+          @click="emit('show', e)"
+        >
           <span class="when">{{ clock(e.t) }}</span>
-          <EventIcon :type="e.event_type" :subtype="e.subtype" />
-          {{ describe(timeline, e) }}
+          <span v-if="kills || e.event_type === 'kill'" class="visually-hidden"
+            >{{ timeline.teamName(timeline.sideOf(e.team_id)) }}:&nbsp;</span
+          >
+          <template v-if="kills">
+            <KillFeedName :timeline :nickname="e.killer" otherwise="execução" />
+            <span class="x"
+              ><EventIcon type="kill" :size="12" /><span class="visually-hidden"
+                >&nbsp;abateu&nbsp;</span
+              ></span
+            >
+            <KillFeedName :timeline :nickname="e.victim" otherwise="" />
+          </template>
+          <template v-else>
+            <EventIcon :type="e.event_type" :subtype="e.subtype" />
+            <span class="what">{{
+              e.event_type === "kill" ? deed(e) : describe(timeline, e)
+            }}</span>
+          </template>
         </button>
       </li>
-    </ol>
-  </details>
+      <li v-else class="now">
+        <span>Agora · {{ clock(t) }}</span>
+        <button v-if="coming.length > 0" class="more" :aria-expanded="all" @click="toggle">
+          {{ all ? "Esconder" : "Ver" }} próximos ({{ coming.length }})
+        </button>
+      </li>
+    </template>
+    <li v-if="past.length === 0 && coming.length === 0" class="none">{{ none }}</li>
+  </ol>
 </template>
 
 <style scoped>
-.events {
-  flex-basis: 100%;
-  padding: 0;
-  border: 0;
-}
-summary {
-  min-height: 0;
-  padding: 4px 0;
-  font: 700 15px var(--font-ui);
-  color: var(--color-gold-2);
-  cursor: pointer;
-}
-.ev-list {
+.list {
+  position: relative;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 3px;
-  max-height: 220px;
-  margin: 4px 0 0;
-  padding: 0;
-  overflow: auto;
+  gap: 4px;
+  align-content: start;
+  max-height: var(--rows, 338px);
+  margin: 0;
+  padding: 0 10px 0 0;
+  overflow: hidden auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-gold-4) var(--color-panel);
   list-style: none;
 }
-button {
+/* Every row takes one line of the same height. The side shows in the color and in where the thick
+   edge is (blue left, red right). */
+.row {
+  display: grid;
+  grid-template-columns: 36px 16px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
   width: 100%;
-  padding: 5px 8px;
+  height: var(--row, 34px);
+  padding: 0 8px;
+  text-align: left;
+  font: 600 15px/1.1 var(--font-ui);
+  color: var(--color-ink);
+  background: var(--color-panel);
+  border: 0;
+  border-left: 4px solid var(--color-blue);
+  cursor: pointer;
+}
+/* In columns: time, killer, victim. */
+.row.kills {
+  grid-template-columns: 36px minmax(0, 1fr) 14px minmax(0, 1fr);
+}
+.red .row {
+  padding: 0 8px 0 12px;
+  border-left: 0;
+  border-right: 4px solid var(--color-red);
+}
+.row:hover,
+.row[aria-current="true"] {
+  background: var(--color-panel-raised);
+}
+/* Not yet at this point of the game: faded, but the next one stands out. */
+.later {
+  opacity: 0.7;
+}
+.next .later {
+  opacity: 1;
+  background: var(--color-hex-wash);
+}
+.soon {
+  display: block;
+  margin: 4px 0 8px;
+  font: 600 14px/1.2 var(--font-ui);
+  color: var(--color-ink-2);
+}
+.when {
+  color: var(--color-ink-2);
+}
+.x {
+  text-align: center;
+  color: var(--color-gold-2);
+}
+.what {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  text-align: left;
-  font: 600 13px var(--font-ui);
-  color: var(--color-ink);
-  background: var(--color-field);
-  border: 1px solid var(--color-edge);
-  cursor: pointer;
 }
-button:hover {
-  background: var(--color-panel-raised);
+.now,
+.none {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--row, 34px);
+  font: 700 15px/1 var(--font-ui);
 }
-button[aria-current="true"] {
-  border-color: var(--color-hex);
+.now {
+  color: var(--color-hex);
+  border-bottom: 2px solid var(--color-hex);
 }
-.when {
-  margin-right: 6px;
-  font-variant-numeric: tabular-nums;
+.none {
+  font-weight: 600;
   color: var(--color-ink-2);
 }
-/* Beside the map everything is on screen, so the list opens over the chart, not under it. */
-@media (min-width: 1280px) {
-  .events {
-    flex: none;
-  }
-  .ev-list {
-    position: absolute;
-    inset: auto -1px 40px;
-    z-index: 2;
-    max-height: 252px;
-    padding: 10px;
-    background: var(--color-panel);
-    border: 1px solid var(--color-gold-3);
+.more {
+  align-self: stretch;
+  padding: 0;
+  font: 600 14px/1 var(--font-ui);
+  color: var(--color-hex);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.more:hover {
+  text-decoration: underline;
+}
+/* Under the map the page scrolls, not the list. */
+@media (max-width: 760px) {
+  .list {
+    max-height: none;
+    padding: 0;
   }
 }
 </style>
