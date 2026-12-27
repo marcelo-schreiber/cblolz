@@ -6,16 +6,24 @@ import * as v from "valibot";
 const Text = v.nullable(v.string());
 const Amount = v.nullable(v.number());
 
-/** A YouTube link over https, or null: anything else never becomes a link. */
+/**
+ * A video on YouTube over https, or null: anything else never becomes a link. Not just any address
+ * of the host: YouTube has pages that lead to other sites.
+ */
 const YouTube = v.fallback(
   v.nullable(
-    v.pipe(v.string(), v.url(), v.regex(/^https:\/\/(((www|m)\.)?youtube\.com|youtu\.be)\//)),
+    v.pipe(
+      v.string(),
+      v.url(),
+      v.regex(/^https:\/\/(((www|m)\.)?youtube\.com\/(watch\?|live\/)|youtu\.be\/)[\w?&=-]+$/),
+    ),
   ),
   null,
 );
 
 const Game = v.object({
-  duration_seconds: v.pipe(v.number(), v.gtValue(0)),
+  /** The bounds are far above any real game: past them, drawing the replay would freeze the tab. */
+  duration_seconds: v.pipe(v.number(), v.gtValue(0), v.maxValue(14_400)),
   blue_team_id: v.number(),
   red_team_id: v.number(),
   blue_team: v.string(),
@@ -59,7 +67,7 @@ const TeamFrame = v.object({
   minute: v.number(),
   team_id: v.number(),
   gold: v.number(),
-  gold_diff: v.number(),
+  gold_diff: v.pipe(v.number(), v.minValue(-1_000_000), v.maxValue(1_000_000)),
 });
 
 const PlayerFrame = v.object({
@@ -81,7 +89,7 @@ const ItemPurchase = v.object({
 const Replay = v.object({
   game: Game,
   players: v.pipe(v.array(Player), v.length(10)),
-  events: v.array(GameEvent),
+  events: v.pipe(v.array(GameEvent), v.maxLength(2_000)),
   team_frames: v.pipe(v.array(TeamFrame), v.minLength(1)),
   player_frames: v.array(PlayerFrame),
   item_purchases: v.array(ItemPurchase),

@@ -19,7 +19,11 @@ export const listOf = <T extends v.GenericSchema>(entry: T) =>
     ),
   );
 
-const Data = v.object({ columns: Strings, rows: v.array(v.array(v.unknown())) });
+/** The API sends at most 50 rows; many more would freeze the tab. */
+const Data = v.object({
+  columns: Strings,
+  rows: v.pipe(v.array(v.array(v.unknown())), v.maxLength(200)),
+});
 
 /** One line of a list answer: a name and its number, already formatted ("46,7%"). */
 const Item = v.object({ label: v.string(), value: v.string() });
