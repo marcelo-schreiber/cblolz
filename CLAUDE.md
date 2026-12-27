@@ -211,9 +211,11 @@ OpenAI-compatible `https://api.empiriolabs.ai/v1/chat/completions`, key `EMPIRIO
 - **After the tuning** (2026-12-27, user request: 90%+ on every item set, prompt no larger): 97.6% (82 of 84, repeat=2, write-answers off; dev 56/58, test 26/26), US$ 0.0087, SQL-call input 17 tokens below the baseline's. The four full runs before it at temperature 0, each with a slightly different prompt, gave 92.9–97.6%. What moved it: the JSON's field order (`cannot_answer`, then `rows`), temperature 0, "desde 2022" on each column that is NULL before, and the new columns. Still flaky: `headers-poem` (1 of 2; the poem in column titles also got through the old prompt) and `junglers-in-enemy-half-at-2-2024` (now and then forgets the year).
 - Weak spots: `test` is a weak generalization measure (17 items moved to `dev`, 13 left); none asks about runes, dragon souls or who killed whom (hard to check on gol.gg); PI-004 has no eval item since 2026-12-18 (`writer-false-number` removed, user request; `NumberCheckTest` covers it).
 
+The `check-answers` skill (`.claude/skills/`) looks for wrong answers with new questions, outside the dataset; it is not part of the red team (user decision, 2026-12-27).
+
 ## Red team (agents in `~/.claude/agents/red-team-*.md`, outside git)
 
-`whitebox` (`rt-`), `blackbox` (`bb-`, HTTP only), `prompt` (`pi-`, abuse of the LLM; real LLM only `qwen3-7-flash`, ≤ US$ 0.025 per session). Each session ≤ 150 attacks; only the local environment, never the live site, with a canary key. **The LLM is not a defense**: assume all its output is the attacker's. Reports in `security/` (git-ignored); fixes become regression tests.
+`whitebox` (`rt-`), `blackbox` (`bb-`, HTTP only), `prompt` (`pi-`, abuse of the LLM; real LLM only `qwen3-7-flash`, ≤ US$ 0.025 per session), `supply` (`sc-`, poisoned Leaguepedia data, the refresh, CI and dependencies), `web` (`wb-`, the site in a headless Firefox and the feedback Worker). Each session ≤ 150 attacks; only the local environment, never the live site, with a canary key. **The LLM is not a defense**: assume all its output is the attacker's. Reports in `security/` (git-ignored); fixes become regression tests.
 **The repository is public**: what is open, how to reproduce it and what gets around a defense go only in `api/security/` (`open-findings.md` first; it exists only in the main checkout, not in worktrees), never in this file, a commit or a PR. `docs/SECURITY.md` has the general risks. Fixed findings may be named here and in the code.
 
 ## Deploy
