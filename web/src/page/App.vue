@@ -95,10 +95,10 @@ watch(place, async (now, before) => {
   <!-- A replay needs the height: its own head takes the bar's place. -->
   <header v-if="!place.game" class="topbar">
     <nav class="nav" aria-label="Principal">
-      <a class="wordmark" href="/" @click.exact.prevent="places.home()">cblolz</a>
       <button v-if="view !== null" class="back-link" type="button" data-home @click="places.home()">
         <ControlIcon name="back" :size="20" /> Voltar<span class="word">&nbsp;ao início</span>
       </button>
+      <a class="wordmark" href="/" @click.exact.prevent="places.home()">cblolz</a>
       <button v-if="view !== null" class="btn-link new-question" type="button" @click="askAnother">
         Nova pergunta
       </button>

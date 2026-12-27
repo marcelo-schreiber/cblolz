@@ -106,6 +106,22 @@ a {
   .new-question {
     display: none;
   }
+  /* The way back has the corner, as in the replay, and the wordmark the middle. */
+  .nav:has(.back-link) {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+  }
+  .nav .back-link {
+    justify-self: start;
+  }
+  .nav .status-badge {
+    justify-self: end;
+  }
+}
+@media (max-width: 1099px) {
+  .back-link + .wordmark {
+    display: none;
+  }
 }
 .btn-link.new-question {
   min-height: 36px;
@@ -245,9 +261,7 @@ a {
   }
   .replay-name .teams,
   .back-link .word,
-  .replay-head .wordmark,
-  /* The way back takes its place. */
-  .wordmark:has(+ .back-link) {
+  .replay-head .wordmark {
     display: none;
   }
 }
