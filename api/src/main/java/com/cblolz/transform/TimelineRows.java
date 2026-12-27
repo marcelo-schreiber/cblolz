@@ -396,7 +396,7 @@ final class TimelineRows {
         row.set(PlayerFrames.POSITION_X, x);
         row.set(PlayerFrames.POSITION_Y, y);
         // The river is x + y = 15000, the blue base below it.
-        row.set(PlayerFrames.ENEMY_HALF, "blue".equals(p.side()) == (x + y > 15_000));
+        row.set(PlayerFrames.ENEMY_HALF, "blue".equals(p.side()) ? x + y > 15_000 : x + y < 15_000);
         frames.add(row);
       }
     }

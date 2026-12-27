@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.MatchResult;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
@@ -18,10 +19,10 @@ import org.slf4j.LoggerFactory;
 /**
  * Fixes a misspelled player, team or champion in the generated SQL. The model copies the name as
  * the question wrote it ("tinows"), the filter matches nobody, and the user reads that there is no
- * data for a player the database has. Every quoted text of the SQL is looked up, however it is
- * compared (=, IN, LIKE). DuckDB finds the most similar name ({@link FixedQuery#CLOSEST_NAMES});
- * the answer then says which one it used, as somebody who never played here may look like somebody
- * who did. No LLM call and no prompt text.
+ * data for a player the database has. Every text the SQL compares is looked up, however it does it
+ * (=, IN, LIKE). DuckDB finds the most similar name ({@link FixedQuery#CLOSEST_NAMES}); the answer
+ * then says which one it used, as somebody who never played here may look like somebody who did. No
+ * LLM call and no prompt text.
  *
  * <p>The question itself is not corrected: "mortes" is as close to Morttheus, and "para" to Parang,
  * as "tinows" is to tinowns.
@@ -30,8 +31,18 @@ final class NameCorrector {
 
   private static final Logger log = LoggerFactory.getLogger(NameCorrector.class);
 
-  /** A quoted name (a column or its title, skipped) or a quoted text, as SQL writes them. */
-  private static final Pattern QUOTED = Pattern.compile("\"[^\"]*\"|'((?:[^']|'')*)'");
+  private static final String TEXT = "'(?:[^']++|'')*+'";
+
+  private static final Pattern QUOTED = Pattern.compile(TEXT);
+
+  /**
+   * A text the SQL compares with something, or anything else in quotes, which is skipped: the title
+   * of a column, or a text to show ({@code ELSE 'Não'} is no player called Nano).
+   */
+  private static final Pattern COMPARED =
+      Pattern.compile(
+          "(?i)\"[^\"]*\"|(?<compared>(?:=|<>|\\bi?like)\\s*TEXT|\\bin\\s*\\(\\s*TEXT(?:\\s*,\\s*TEXT)*+)|TEXT"
+              .replace("TEXT", TEXT));
 
   /** A text without its wildcards: whole for =, the parts between them for LIKE. */
   private static final Pattern PART = Pattern.compile("[^%]+");
@@ -50,17 +61,18 @@ final class NameCorrector {
   }
 
   /**
-   * The SQL's quoted texts are fixed. The words of the question are looked up too, only for the
+   * The texts the SQL compares are fixed. The words of the question are looked up too, only for the
    * note: the model often fixes the name by itself, and whoever asked must see that as well.
    */
   Corrected correct(String question, String sql) {
     Corrected unchanged = new Corrected(sql, List.of());
     Set<String> texts = new LinkedHashSet<>();
-    QUOTED
+    COMPARED
         .matcher(sql)
         .results()
-        .filter(quoted -> quoted.group(1) != null)
-        .flatMap(quoted -> PART.matcher(quoted.group(1)).results())
+        .filter(found -> found.group("compared") != null)
+        .flatMap(found -> QUOTED.matcher(found.group()).results())
+        .flatMap(quoted -> PART.matcher(unquoted(quoted)).results())
         .forEach(part -> texts.add(part.group()));
     if (texts.isEmpty()) {
       return unchanged;
@@ -100,12 +112,21 @@ final class NameCorrector {
       }
     }
     return new Corrected(
-        QUOTED
+        COMPARED
             .matcher(sql)
-            .replaceAll(quoted ->
+            .replaceAll(found ->
                 Matcher.quoteReplacement(
-                    quoted.group(1) == null ? quoted.group() : fixed(quoted.group(1), closest))),
+                    found.group("compared") == null
+                        ? found.group()
+                        : QUOTED
+                            .matcher(found.group())
+                            .replaceAll(quoted ->
+                                Matcher.quoteReplacement(fixed(unquoted(quoted), closest))))),
         List.copyOf(notes));
+  }
+
+  private static String unquoted(MatchResult quoted) {
+    return quoted.group().substring(1, quoted.group().length() - 1);
   }
 
   /**

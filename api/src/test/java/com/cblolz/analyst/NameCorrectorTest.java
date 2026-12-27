@@ -132,6 +132,15 @@ class NameCorrectorTest {
   }
 
   @Test
+  void leavesTheTextsTheSqlOnlyShowsAsTheyAre() {
+    String shown =
+        "SELECT 'cariock' AS \"tinows\", CASE WHEN s.win THEN 'cariock' ELSE 'tinows' END FROM x"
+            + " WHERE p.nickname = ";
+
+    assertThat(corrector.correct("", shown + "'robbo'").sql()).isEqualTo(shown + "'Robo'");
+  }
+
+  @Test
   void saysHowTheNameWasReadWhenTheModelFixedItItself() {
     String sql = "SELECT 1 FROM x WHERE " + like("p.nickname", "tinowns");
 
