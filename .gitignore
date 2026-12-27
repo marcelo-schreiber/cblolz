@@ -18,6 +18,8 @@ api/evals/report*
 .env
 .env.*
 !.env.example
+*.pem
+*.key
 
 # IDEs / OS
 .idea/
@@ -38,3 +40,12 @@ node_modules/
 
 # unslop-anything review notes (local)
 .unslop-anything/
+
+# Local notes and Claude Code's own files
+TODO.md
+CLAUDE.local.md
+.claude/settings.local.json
+.claude/worktrees/
+
+# Visitors' questions and comments (pnpm run export, in feedback/)
+feedback/export*
