@@ -181,6 +181,13 @@ final class IngestQueries {
   }
 
   static String in(String column, Collection<String> values) {
+    // MySQL reads a backslash as an escape: before the closing quote, it would open the text again.
+    values.stream()
+        .filter(value -> value.contains("\\"))
+        .findFirst()
+        .ifPresent(value -> {
+          throw new IllegalStateException("A name with a backslash: " + value);
+        });
     return column
         + " IN ("
         + values.stream().map(v -> "'" + v.replace("'", "''") + "'").collect(joining(", "))

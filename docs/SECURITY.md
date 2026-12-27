@@ -36,8 +36,8 @@ On the page, everything that comes from the API goes in as text (`textContent`),
 the site is served with a CSP that only allows the site's own files, the API, the feedback Worker,
 Riot's Data Dragon (champion and item icons and the map of the replay) and Cloudflare Web Analytics
 (counts visits without cookies; the question in the address is not sent). Its script is the only
-one from another host. Video links are only https YouTube links, checked when the data is built and
-again in the browser.
+one from another host. Video links are only https links to a YouTube video, checked when the data is
+built and again in the browser.
 
 ## API limits
 
@@ -55,6 +55,7 @@ again in the browser.
 | Headers | 8 KB |
 | Connections | 100 open, 20 queued, closed after 10 s of silence |
 | CORS | only the site's origin (`API_CORS_ORIGINS`), `GET` and `POST`, no credentials |
+| Requests another site makes the browser send (images, forms) | `403`, and they do not count against the visitor's limits |
 
 The client IP is the last value of `X-Forwarded-For`, the one Render's proxy appends. The earlier
 ones come from the client and are ignored.
@@ -107,19 +108,33 @@ API response and shown as text only.
 When a visitor marks an answer right or wrong, the site sends it to a separate Cloudflare Worker
 (`feedback/`), never to the API, and the Worker stores it in a Cloudflare D1 database: the verdict,
 the optional comment (up to 500 characters), the question, and the answer as the page showed it
-(text, list, assumptions, notes and rows). No IP, user agent or other client data is stored; the
-generated SQL is not there either (the site never had it). Rows are kept until the maintainer
-deletes them after review.
+(text, list, assumptions, notes and rows). The generated SQL is not there (the site never had it).
+Rows are kept until the maintainer deletes them after review.
+
+No IP or user agent is stored. For the limit per day, the Worker keeps a code instead of the IP
+(HMAC-SHA256 with a secret key, different every day) and how many rows it sent, apart from the
+feedback itself. The codes of a day are deleted when the day ends (UTC).
 
 | Limit | Value |
 | --- | --- |
 | Per client (IPv4 address or IPv6 /64) | 5 per minute, per Cloudflare location (approximate) |
+| Per client (IPv4 address or IPv6 /48) | 20 per UTC day, then `429 DAILY_LIMIT` until midnight UTC |
 | Across everyone | 500 per UTC day, then `429 DAILY_LIMIT` until midnight UTC |
-| Body | 32 KB of UTF-8 JSON, with a fixed shape; anything else is refused, never coerced |
-| Characters | control characters (other than tab and line breaks) and bidirectional overrides are refused, since the rows are read in a terminal |
+| Body | 32 KB of UTF-8 JSON, with a fixed shape, and the rows also up to 32 KB once stored; anything else is refused, never coerced |
+| Characters | control characters (other than tab and line breaks) and characters that show nothing or reorder the text are refused, since the rows are read in a terminal |
 | CORS | only the site's origin (`ALLOWED_ORIGINS`), `POST` only, no credentials |
 
 The Worker logs only the kind of a failure, never the payload.
+
+## The data
+
+The data comes from Leaguepedia, a wiki anyone can edit. Before a new version of it reaches the site:
+
+- every game is cross-checked between the wiki, Riot's match file and its timeline, and any
+  disagreement stops the build; Riot's files only come from the pages the wiki reserves for them;
+- names over 80 characters stop the build, and invisible characters are removed;
+- the pull request lists what changed in the data that was already there, and only a person merges it;
+- the image only takes the data file whose SHA-256 is in the `Dockerfile`.
 
 ## Image and dependencies
 
@@ -128,10 +143,13 @@ The Worker logs only the kind of a failure, never the payload.
 - In CI: gitleaks over the whole history, Trivy on the image and on the front-end lockfile (fails
   on a `HIGH` or `CRITICAL` vulnerability that has a fix) and weekly Dependabot for Maven, Docker,
   pnpm and GitHub Actions.
+- GitHub Actions pinned by commit. The jobs that hold a secret use no shared build cache.
 - The LLM key only through an environment variable (on Render) or the local `.env`, outside git.
 
 ## Known risks
 
+- A false fact on Leaguepedia that agrees with itself (a placing, an award, a stint at a team) passes
+  the checks. The list of changes in the pull request is what shows it, to who reviews it.
 - A flood of requests from one machine to `/api/status` or `/actuator/health` gets a cheap `429`,
   but answering even that takes CPU: on Render's free plan (0.1 CPU) a big enough flood still
   slows the site down. Only a proxy in front of the app could absorb it. The same goes for a flood

@@ -18,6 +18,7 @@ import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 import org.duckdb.DuckDBAppender;
 import org.duckdb.DuckDBConnection;
 
@@ -28,6 +29,15 @@ import org.duckdb.DuckDBConnection;
  * is too slow for the ~130k timeline rows.
  */
 final class DuckDbWriter implements AutoCloseable {
+
+  /**
+   * The longest text a cell takes. Most names come from a wiki anyone edits, and they end up in the
+   * game catalog, the prompts and the page (the longest in 2026-12 has 68).
+   */
+  private static final int MAX_TEXT = 80;
+
+  /** Line breaks, control characters and what shows nothing or turns the text around. */
+  private static final Pattern INVISIBLE = Pattern.compile("[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]");
 
   private final Connection connection;
 
@@ -82,7 +92,12 @@ final class DuckDbWriter implements AutoCloseable {
         Object[] values = row.values();
         appender.beginRow();
         for (int i = 0; i < values.length; i++) {
-          append(appender, values[i], columns.get(i));
+          Object value = values[i];
+          // Items are Riot's own names, some with markup.
+          if (value instanceof String text && table != Tables.Items.TABLE) {
+            value = text(text, table, columns.get(i));
+          }
+          append(appender, value, columns.get(i));
         }
         appender.endRow();
       }
@@ -91,6 +106,21 @@ final class DuckDbWriter implements AutoCloseable {
       throw new IllegalStateException(
           "Insert into " + table.name() + " failed: " + e.getMessage(), e);
     }
+  }
+
+  private static String text(String text, Table table, Column<?> column) {
+    String visible = INVISIBLE.matcher(text).replaceAll("");
+    if (visible.length() > MAX_TEXT) {
+      throw new IllegalStateException(
+          "%s.%s has a text of %d characters, the most is %d: '%s...'"
+              .formatted(
+                  table.name(),
+                  column.name(),
+                  visible.length(),
+                  MAX_TEXT,
+                  visible.substring(0, MAX_TEXT)));
+    }
+    return visible;
   }
 
   /** The table's columns must be the schema's: names, order and types. */

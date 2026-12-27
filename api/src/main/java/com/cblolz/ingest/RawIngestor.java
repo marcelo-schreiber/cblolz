@@ -178,6 +178,9 @@ public final class RawIngestor {
       String timeline = row.get("TimelinePage");
       if (timeline == null || timeline.isBlank()) {
         missing.add("TimelinePage for " + row.get("GameId"));
+      } else if (!timeline.equals(stats + "/Timeline")) {
+        throw new IllegalStateException(
+            "The timeline of '%s' is on another page: '%s'".formatted(stats, timeline));
       } else {
         timelinePages.put(timeline, id);
       }

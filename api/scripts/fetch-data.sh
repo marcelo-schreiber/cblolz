@@ -12,7 +12,9 @@
 # CI's case).
 set -euo pipefail
 
-TAG=${1:-$(sed -n 's/^ARG DATA_TAG=//p' "$(dirname "$0")/../Dockerfile")}
+DOCKERFILE=$(dirname "$0")/../Dockerfile
+PINNED=$(sed -n 's/^ARG DATA_TAG=//p' "$DOCKERFILE")
+TAG=${1:-$PINNED}
 DEST=${DEST:-.}
 USE_GH=false
 if [[ -z ${BASE_URL:-} ]]; then
@@ -42,6 +44,10 @@ else
   done < "$work/SHA256SUMS"
 fi
 (cd "$work" && sha256sum --quiet -c SHA256SUMS)
+# The Release's own list says nothing if somebody replaced both: the Dockerfile's hash does.
+if [[ $TAG == "$PINNED" ]]; then
+  echo "$(sed -n 's/^ARG DATA_SHA256=//p' "$DOCKERFILE")  $work/raw-cblol.tar.zst" | sha256sum --quiet -c -
+fi
 
 mkdir -p "$DEST/raw" "$DEST/data"
 while read -r _ name; do

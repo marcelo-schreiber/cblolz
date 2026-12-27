@@ -227,7 +227,15 @@ public final class Transformer {
       db.insert(
           Tables.PlayerTeams.TABLE,
           HistoryRows.playerTeams(raw.cargo("tenures"), names, playersByName, clubs));
-      db.appendTableComment(Tables.Awards.TABLE, TournamentPages.awardsCoverage(awards));
+      Set<String> awarded =
+          awards.stream().map(row -> row.get(Tables.Awards.TOURNAMENT)).collect(Collectors.toSet());
+      db.appendTableComment(
+          Tables.Awards.TABLE,
+          TournamentPages.awardsCoverage(
+              playedTournaments.entrySet().stream()
+                  .filter(played -> awarded.contains(played.getValue().name()))
+                  .map(Map.Entry::getKey)
+                  .toList()));
     }
 
     private void loadDataDragon() {
@@ -430,6 +438,11 @@ public final class Transformer {
             postgameOf(game, required(postgame, gameId, "postgame metadata"));
         String id = RawFiles.gameId(metadata.get("StatsPage"));
         try {
+          if (!id.equals(game.get("RiotPlatformGameId"))) {
+            throw new IllegalStateException(
+                "Its Riot data is another game's: the scoreboard says "
+                    + game.get("RiotPlatformGameId"));
+          }
           RawSnapshot.RiotGame riot = raw.game(id);
           addGame(
               id,
@@ -518,7 +531,7 @@ public final class Transformer {
       row.set(Games.BEST_OF, serie == null ? null : parseIntOrNull(serie.get("BestOf")));
       row.set(Games.LEAGUE, TournamentPages.league(tournament.get("OverviewPage")));
       row.set(Games.TOURNAMENT, tournament.get("Name"));
-      row.set(Games.YEAR, Integer.parseInt(tournament.get("Year")));
+      row.set(Games.YEAR, TournamentPages.year(tournament.get("OverviewPage")));
       row.set(Games.COMPETITION, TournamentPages.competition(tournament.get("OverviewPage")));
       row.set(Games.SPLIT, TournamentPages.split(tournament.get("OverviewPage")));
       String tab = serie == null ? null : blankToNull(serie.get("Tab"));
@@ -546,7 +559,7 @@ public final class Transformer {
       coverage.add(
           new TournamentPages.Game(
               tournament.get("OverviewPage"),
-              Integer.parseInt(tournament.get("Year")),
+              row.get(Games.YEAR),
               utcTime(game.get("DateTimeUTC"))));
 
       Dragons dragons = Dragons.from(timeline, row.get(Games.GAME_VERSION));
@@ -970,6 +983,9 @@ public final class Transformer {
     JsonNode value = node.path(field);
     if (!value.isNumber()) {
       throw new IllegalStateException("Missing numeric field " + field);
+    }
+    if (!value.canConvertToInt()) {
+      throw new IllegalStateException("Number out of range in " + field + ": " + value);
     }
     return value.asInt();
   }

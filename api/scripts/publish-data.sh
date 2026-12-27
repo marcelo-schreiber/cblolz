@@ -21,14 +21,19 @@ tag=$(cat "$OUT/tag")
 sha=$(sha256sum "$OUT/$RAW" | cut -d' ' -f1)
 REPO=${REPO:-$(gh repo view --json nameWithOwner --jq .nameWithOwner)}
 
-open=$(gh pr list --repo "$REPO" --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
+# --head also finds branches of that name in forks: a stranger's pull request is never ours.
+open=$(gh pr list --repo "$REPO" --head "$BRANCH" --state open --limit 1000 \
+  --json number,isCrossRepository --jq 'map(select(.isCrossRepository | not))[0].number // empty')
+# GitHub refuses a text above 65,536 characters.
+body=$(mktemp)
+shorten() { jq -Rrs 'if length > 60000 then .[:60000] + "\n```\n\nCut here: too long for GitHub." else . end'; }
 
 # An open data PR may hold commits of its own (the site copy for a new tournament): add to it.
 base=main
 [[ -n $open ]] && base=$BRANCH
 git fetch --quiet origin "$base"
 tree=$(mktemp -d)
-trap 'git worktree remove --force "$tree" 2>/dev/null || true' EXIT
+trap 'rm -f "$body"; git worktree remove --force "$tree" 2>/dev/null || true' EXIT
 git worktree add --quiet --detach "$tree" FETCH_HEAD
 
 sed -i -E "s/^ARG DATA_TAG=.*/ARG DATA_TAG=$tag/; s/^ARG DATA_SHA256=.*/ARG DATA_SHA256=$sha/" \
@@ -44,13 +49,14 @@ commit=$(git -C "$tree" rev-parse HEAD)
 if [[ -n $open ]]; then
   git push --quiet origin "$commit:refs/heads/$BRANCH"
   { cat "$OUT/summary.md"; printf '\n---\nEarlier in this pull request:\n\n'
-    gh pr view "$open" --repo "$REPO" --json body --jq .body; } > "$tree/body.md"
-  gh pr edit "$open" --repo "$REPO" --title "feat(data): use $tag" --body-file "$tree/body.md"
+    gh pr view "$open" --repo "$REPO" --json body --jq .body; } | shorten > "$body"
+  gh pr edit "$open" --repo "$REPO" --title "feat(data): use $tag" --body-file "$body"
 else
+  shorten < "$OUT/summary.md" > "$body"
   # Without a pull request, the branch is a leftover of a merged or closed one.
   git push --quiet --force origin "$commit:refs/heads/$BRANCH"
   gh pr create --repo "$REPO" --base main --head "$BRANCH" --title "feat(data): use $tag" \
-    --body-file "$OUT/summary.md"
+    --body-file "$body"
 fi
 
 # The tag points at the commit that uses it. That commit only changes the Dockerfile: GitHub refuses

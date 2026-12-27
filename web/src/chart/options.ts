@@ -144,7 +144,9 @@ export function drawing(
   // Years and splits along x are names more than amounts: no thousands separator.
   const place = (v: number, places = 0) =>
     isTime(x) ? clock(v) : places > 0 ? num(v, places) : formatCell(v);
-  const name = (v: Cell | undefined) => roleNames[asText(v)] ?? asText(v);
+  // hasOwn: a cell may say "constructor", which every object has.
+  const name = (v: Cell | undefined) =>
+    Object.hasOwn(roleNames, asText(v)) ? roleNames[asText(v)]! : asText(v);
   const names = rows.map((row) => name(row[x]));
   const amount = (row: Cell[] | undefined, column: number) =>
     row?.[column] == null ? null : asNumber(row[column]);

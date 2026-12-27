@@ -39,9 +39,10 @@ public enum FixedQuery {
   /**
    * For each text of the argument (separated by %) that is in no name of the database, the most
    * similar player, team or champion (or one word of it): the text, the text and the name in
-   * lower-case letters and digits, the name as it is and what it names. The other names only tell
-   * that a text is not a typo. The threshold was measured on the names of 2026-12: it fixes 52 of
-   * 54 typos and changes 2 of 247 other texts (players of other leagues, runes, rounds).
+   * lower-case letters and digits, the name as it is and what it names. The other names and the
+   * categories (role, side, event) only tell that a text is not a typo: a player called Suport must
+   * not take the place of 'support'. The threshold was measured on the names of 2026-12: it fixes
+   * 52 of 54 typos and changes 2 of 247 other texts (players of other leagues, runes, rounds).
    */
   CLOSEST_NAMES(
       1000,
@@ -61,6 +62,19 @@ public enum FixedQuery {
         UNION SELECT unnest([name_pt, name_en]) FROM items
         UNION SELECT name FROM awards
         UNION SELECT keystone FROM player_game_stats
+        UNION SELECT primary_rune_tree FROM player_game_stats
+        UNION SELECT league FROM games
+        UNION SELECT competition FROM games
+        UNION SELECT round_name FROM games
+        UNION SELECT side FROM picks_bans
+        UNION SELECT role FROM picks_bans
+        UNION SELECT action FROM picks_bans
+        UNION SELECT event_type FROM game_events
+        UNION SELECT subtype FROM game_events
+        UNION SELECT lane FROM game_events
+        UNION SELECT involvement FROM kill_participants
+        UNION SELECT phase FROM tournament_results
+        UNION SELECT spell FROM spell_casts
       ), plain AS (
         SELECT source, kind, name,
           regexp_replace(strip_accents(lower(name)), '[^a-z0-9]', '', 'g') AS plain

@@ -163,4 +163,9 @@ describe("fetchStatus", () => {
     const { fetch } = fakeFetch(new Response("Service Unavailable", { status: 503 }));
     expect(await fetchStatus({ baseUrl: "", fetch })).toBe("starting");
   });
+
+  it("is ready when only the status checks are limited (another site may use them up)", async () => {
+    const { fetch } = fakeFetch(json(429, { error: "RATE_LIMITED", message: "x" }));
+    expect(await fetchStatus({ baseUrl: "", fetch })).toBe("ready");
+  });
 });

@@ -24,6 +24,7 @@ describe("parseReplay", () => {
     expect(video("https://www.youtube.com/watch?v=x")).toBe("https://www.youtube.com/watch?v=x");
     expect(video("https://youtu.be/x?t=1")).toBe("https://youtu.be/x?t=1");
     expect(video("http://youtu.be/x")).toBeNull();
+    expect(video("https://www.youtube.com/redirect?q=https%3A%2F%2Fevil.example")).toBeNull();
     expect(video("https://user@youtu.be/x")).toBeNull();
     expect(video("https://youtu.be.evil.example/x")).toBeNull();
     expect(video("javascript:alert(1)")).toBeNull();

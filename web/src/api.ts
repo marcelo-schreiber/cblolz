@@ -117,6 +117,9 @@ export async function fetchStatus(options: CallOptions): Promise<ServerStatus> {
   try {
     const { response, body } = await send("/api/status", options, { cache: "no-store" });
     if (response.ok && v.is(Status, body)) return body.status;
+    // Too many checks from this address, maybe not ours: it is awake, and questions have their own
+    // limit.
+    if (response.status === 429) return "ready";
     // Render's proxy answers 502/503 pages while a sleeping instance boots.
     return response.status >= 500 ? "starting" : "offline";
   } catch {

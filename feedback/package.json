@@ -7,9 +7,9 @@
     "node": ">=26"
   },
   "scripts": {
-    "dev": "wrangler d1 migrations apply cblolz-feedback --local && wrangler dev",
+    "dev": "wrangler d1 migrations apply cblolz-feedback --local && wrangler dev --var CLIENT_KEY:local",
     "deploy": "wrangler d1 migrations apply cblolz-feedback --remote && wrangler deploy",
-    "export": "wrangler d1 execute cblolz-feedback --remote --json --command \"SELECT created_at, verdict, question, answer, comment FROM feedback ORDER BY created_at DESC LIMIT 200\"",
+    "export": "wrangler d1 execute cblolz-feedback --remote --json --command \"SELECT created_at, verdict, question, answer, comment FROM feedback ORDER BY created_at DESC LIMIT 1000\"",
     "test": "vitest run",
     "format": "prettier --write .",
     "verify": "prettier --check . && tsc --noEmit && vitest run && wrangler deploy --dry-run --outdir dist"
