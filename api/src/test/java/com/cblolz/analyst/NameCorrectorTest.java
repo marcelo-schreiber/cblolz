@@ -14,11 +14,17 @@ import com.cblolz.query.QueryResult;
 import com.cblolz.query.ReadOnlyDatabase;
 import com.cblolz.query.SqlExecutor;
 import com.cblolz.query.SqlValidator;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.Statement;
 import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -32,7 +38,7 @@ class NameCorrectorTest {
 
   @BeforeAll
   static void open() throws Exception {
-    QueryProperties limits = limits();
+    QueryProperties limits = limits(TestDatabase.fixture());
     database = new ReadOnlyDatabase(limits);
     corrector = new NameCorrector(new QueryEngine(database, new SqlValidator(10_000, 64), limits));
   }
@@ -42,9 +48,30 @@ class NameCorrectorTest {
     database.close();
   }
 
-  private static QueryProperties limits() {
+  /** SC-003: a player whose nickname is nearly a category must not take its place. */
+  @Test
+  void leavesTheCategoriesAloneWhateverThePlayersAreCalled(@TempDir Path dir) throws Exception {
+    Path copy = Files.copy(TestDatabase.fixture(), dir.resolve("copy.duckdb"));
+    try (Connection connection = DriverManager.getConnection("jdbc:duckdb:" + copy);
+        Statement statement = connection.createStatement()) {
+      statement.execute("UPDATE players SET nickname = 'Suport' WHERE nickname = 'tinowns'");
+      statement.execute("UPDATE players SET nickname = 'Dragoon' WHERE nickname = 'Robo'");
+    }
+    QueryProperties limits = limits(copy);
+    String sql =
+        "SELECT 1 FROM x WHERE role = 'support' AND event_type = 'dragon' AND n = 'suportt'";
+    try (ReadOnlyDatabase poisoned = new ReadOnlyDatabase(limits)) {
+      assertThat(
+              new NameCorrector(new QueryEngine(poisoned, new SqlValidator(10_000, 64), limits))
+                  .correct("", sql)
+                  .sql())
+          .isEqualTo(sql.replace("suportt", "Suport"));
+    }
+  }
+
+  private static QueryProperties limits(Path database) {
     return new QueryProperties(
-        TestDatabase.fixture(),
+        database,
         50,
         200,
         20,
