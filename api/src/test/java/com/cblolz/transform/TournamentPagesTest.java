@@ -9,6 +9,21 @@ import org.junit.jupiter.api.Test;
 
 class TournamentPagesTest {
 
+  /** From the page names, not from Tournaments.Name, which anyone writes (SC-004). */
+  @Test
+  void theAwardsSentenceComesFromThePageNames() {
+    assertThat(
+            TournamentPages.awardsCoverage(
+                List.of(
+                    "CBLOL/2026 Season/Cup",
+                    "CBLOL/2026 Season/Split 1 Playoffs",
+                    "LTA South/2025 Season/Split 2")))
+        .isEqualTo(
+            "Há prêmios só de: LTA South 2025 Split 2, CBLOL Cup 2026, CBLOL 2026 Split 1 Playoffs.");
+    assertThat(TournamentPages.awardsCoverage(List.of()))
+        .isEqualTo("Há prêmios de: nenhum torneio.");
+  }
+
   @Test
   void leagueIsWhatComesBeforeTheSeason() {
     assertThat(TournamentPages.league("LTA South/2025 Season/Split 2 Playoffs"))

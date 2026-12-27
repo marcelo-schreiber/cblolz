@@ -95,7 +95,9 @@ class ReleaseScriptsTest {
   /** A local repository stands in for GitHub's and a script that logs its arguments for gh. */
   @Test
   void publishBumpsOnlyTheDockerfileOnItsOwnBranch() throws Exception {
-    assumeTrue(available("bash") && available("git") && available("realpath"), "needs bash, git");
+    assumeTrue(
+        available("bash") && available("git") && available("jq") && available("realpath"),
+        "needs bash, git, jq");
     Path repo = dir.resolve("repo");
     Files.createDirectories(repo.resolve("api/scripts"));
     Files.copy(Path.of("Dockerfile"), repo.resolve("api/Dockerfile"));
@@ -107,15 +109,19 @@ class ReleaseScriptsTest {
         gh,
         "#!/usr/bin/env bash\necho \"$*\" >> '"
             + log
-            + "'\nif [[ \"$1 $2\" == 'pr list' ]]; then cat '"
+            + "'\nif [[ \"$1 $2\" == 'pr list' ]]; then jq -r \"${@: -1}\" '"
             + dir
-            + "/open-pr' 2>/dev/null || true; fi\n");
+            + "/open-prs'; fi\n");
     assertThat(gh.toFile().setExecutable(true)).isTrue();
     Path out = Files.createDirectories(dir.resolve("out"));
     Files.writeString(out.resolve("raw-cblol.tar.zst"), "raw");
     Files.writeString(out.resolve("cblolz.duckdb.zst"), "db");
     Files.writeString(out.resolve("status"), "ready\n");
     Files.writeString(out.resolve("tag"), "data-cblol-v99\n");
+    Files.writeString(out.resolve("summary.md"), "summary");
+    // A fork's branch of the same name: a stranger's, never the one to add to (SC-005).
+    String fork = "{\"number\": 6, \"isCrossRepository\": true}";
+    Files.writeString(dir.resolve("open-prs"), "[" + fork + "]");
     Map<String, String> env =
         Map.of(
             "PATH", gh.getParent() + ":" + System.getenv("PATH"),
@@ -150,9 +156,9 @@ class ReleaseScriptsTest {
         .doesNotContain("pr edit");
 
     // While that pull request is open, the next Release adds to it and keeps what was pushed there.
-    Files.writeString(dir.resolve("open-pr"), "7\n");
+    Files.writeString(
+        dir.resolve("open-prs"), "[" + fork + ", {\"number\": 7, \"isCrossRepository\": false}]");
     Files.writeString(out.resolve("tag"), "data-cblol-v100\n");
-    Files.writeString(out.resolve("summary.md"), "summary");
     run(
         env,
         "-c",
@@ -170,6 +176,41 @@ class ReleaseScriptsTest {
             + " && git show data/refresh:api/Dockerfile | grep -qx 'ARG DATA_TAG=data-cblol-v100'");
     assertThat(Files.readString(log))
         .containsSubsequence("pr edit 7", "release create data-cblol-v100");
+  }
+
+  /**
+   * SC-001: what the wiki changed in old data is in the pull request; a new game's rows are not.
+   */
+  @Test
+  void theChangesInOldDataAreListed() throws Exception {
+    assumeTrue(available("bash") && available("jq"), "needs bash and jq");
+    String games =
+        "\"scoreboard_games\": [{\"GameId\": \"g1\", \"MatchId\": \"m1\", \"Winner\": \"%s\"}%s]";
+    String results =
+        "\"tournament_results\": [{\"OverviewPage\": \"p\", \"Team\": \"%s\", \"PlaceNumber\": \"1\"}]";
+    Files.writeString(
+        dir.resolve("before.json"),
+        "{" + games.formatted("1", "") + "," + results.formatted("LOUD") + "}");
+    Files.writeString(
+        dir.resolve("after.json"),
+        "{"
+            + games.formatted("2", ", {\"GameId\": \"g2\", \"MatchId\": \"m2\", \"Winner\": \"1\"}")
+            + ","
+            + results.formatted("INTZ")
+            + "}");
+
+    Process process =
+        start(
+            Map.of(),
+            "-c",
+            "jq -rn --slurpfile before '%s/before.json' --slurpfile after '%s/after.json' -f scripts/data-changes.jq"
+                .formatted(dir, dir));
+
+    assertThat(new String(process.getInputStream().readAllBytes()).lines())
+        .containsExactly(
+            "tournament_results: p | INTZ: added PlaceNumber 1",
+            "tournament_results: p | LOUD: removed",
+            "scoreboard_games: g1: Winner 1 -> 2");
   }
 
   private static void run(Map<String, String> env, String... command) throws Exception {

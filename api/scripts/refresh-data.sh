@@ -9,7 +9,8 @@
 #                                                                    # placings and awards come later)
 #
 # Leaves in OUT (default: build/refresh/out): status (ready | unchanged | waiting) and, when ready,
-# tag, SHA256SUMS, the two archives, summary.md (the PR's text) and release-notes.md. Exits with 0
+# tag, SHA256SUMS, the two archives, summary.md (the PR's text), changes.txt (what Leaguepedia
+# changed in the data that was already there) and release-notes.md. Exits with 0
 # for ready and unchanged, 3 for waiting (games played that Leaguepedia does not have yet).
 #
 # Optional variables: WORK, OUT, REPO (owner/name), JAR, ALLOW_REMOVED=true (go on when games of the
@@ -47,6 +48,9 @@ raw=$WORK/raw/cblol
 games=$raw/cargo/scoreboard_games.json
 cp "$games" "$WORK/games-before.json"
 cp "$raw/manifest.json" "$WORK/manifest-before.json"
+# Every table in one object: {"scoreboard_games": [rows], ...}.
+tables() { jq -n 'reduce inputs as $rows ({}; .[input_filename | split("/")[-1] | rtrimstr(".json")] = $rows)' "$raw"/cargo/*.json; }
+tables > "$WORK/tables-before.json"
 
 only_new=true
 $FORCE && only_new=false
@@ -87,6 +91,12 @@ java -jar "$JAR" --spring.profiles.active=transform --transform.raw-dir="$raw" \
   --transform.output="$WORK/data/cblolz.duckdb"
 RAW_DIR=$raw DB=$WORK/data/cblolz.duckdb OUT=$OUT scripts/package-data.sh
 
+# What Leaguepedia changed in the data the last Release already had.
+tables > "$WORK/tables-after.json"
+jq -rn --slurpfile before "$WORK/tables-before.json" --slurpfile after "$WORK/tables-after.json" \
+  -f scripts/data-changes.jq > "$OUT/changes.txt"
+number_changed=$(wc -l < "$OUT/changes.txt")
+
 count=$(jq length "$games")
 size=$(du -m --apparent-size "$WORK/data/cblolz.duckdb" | cut -f1)
 number_added=$(grep -c . <<<"$added" || true)
@@ -98,6 +108,12 @@ block() { printf '```\n%s\n```\n' "$(tr -d '`' <<<"$1")"; }
   if [[ -n $new_pages ]]; then
     echo "**First games of a tournament** (listed below). Before merging, update the site copy (title and description in \`web/index.html\`, the line under the title and the FAQ in \`web/src/page/\`), \`README.md\` and \`CLAUDE.md\`. After merging, run the Evals workflow by hand."
     block "$new_pages"
+    echo
+  fi
+  if ((number_changed > 0)); then
+    echo "**$number_changed changes to data that was already there.** Anyone can edit Leaguepedia: check that they are corrections and not vandalism before merging. Per table, then the first 15 of each (all of them in \`changes.txt\`, in the \`data\` artifact of the workflow run):"
+    block "$(cut -d: -f1 "$OUT/changes.txt" | uniq -c)"
+    block "$(awk -F: '++seen[$1] <= 15' "$OUT/changes.txt" | cut -c1-240)"
     echo
   fi
   if [[ -n $added ]]; then echo "Games added:"; block "$added"; echo; fi

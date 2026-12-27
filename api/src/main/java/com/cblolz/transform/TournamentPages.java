@@ -2,12 +2,14 @@ package com.cblolz.transform;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * What a Leaguepedia tournament page name says. Pages look like "LTA South/2025 Season/Split 2
@@ -18,7 +20,7 @@ import java.util.regex.Pattern;
  */
 final class TournamentPages {
 
-  private static final Pattern PAGE = Pattern.compile("([^/]+)/\\d{4} Season/(.+)");
+  private static final Pattern PAGE = Pattern.compile("([^/]+)/(\\d{4}) Season/(.+)");
   private static final Pattern SPLIT = Pattern.compile("Split (\\d+)( Playoffs)?");
   // One per season ("Promotion") or, until 2020, one per split ("Split 2 Promotion", "Split 2
   // Promotion and Access").
@@ -38,9 +40,14 @@ final class TournamentPages {
     return parts(page).group(1).strip();
   }
 
+  /** The season's year: for a promotion, the season it is for. */
+  static int year(String page) {
+    return Integer.parseInt(parts(page).group(2));
+  }
+
   /** The stage after the season: "Split 2 Playoffs", "Cup", "Promotion". */
   static String stage(String page) {
-    return parts(page).group(2).strip();
+    return parts(page).group(3).strip();
   }
 
   /**
@@ -116,7 +123,7 @@ final class TournamentPages {
       return "Torneios no banco: nenhum.";
     }
     List<Game> sorted = new ArrayList<>(games);
-    sorted.sort(java.util.Comparator.comparing(Game::start).thenComparing(Game::page));
+    sorted.sort(Comparator.comparing(Game::start).thenComparing(Game::page));
     Map<String, List<String>> stagesByEdition = new LinkedHashMap<>();
     for (Game game : sorted) {
       boolean promotion = PROMOTION.equals(competition(game.page()));
@@ -143,23 +150,24 @@ final class TournamentPages {
 
   /**
    * The sentence, in Portuguese, that says which tournaments have awards: Leaguepedia has them for
-   * some only, so "no row" must not read as "nobody won".
+   * some only, so "no row" must not read as "nobody won". Built from the page names, which the
+   * configuration lists: Tournaments.Name is free text of a wiki, and this goes into the prompt.
    */
-  static String awardsCoverage(List<Row> awards) {
-    Map<Integer, List<String>> byYear = new TreeMap<>();
-    for (Row award : awards) {
-      String tournament = award.get(Tables.Awards.TOURNAMENT);
-      List<String> names =
-          byYear.computeIfAbsent(award.get(Tables.Awards.YEAR), y -> new ArrayList<>());
-      if (!names.contains(tournament)) {
-        names.add(tournament);
-      }
-    }
-    if (byYear.isEmpty()) {
+  static String awardsCoverage(Collection<String> pages) {
+    if (pages.isEmpty()) {
       return "Há prêmios de: nenhum torneio.";
     }
-    List<String> names = byYear.values().stream().flatMap(List::stream).toList();
-    return "Há prêmios só de: " + String.join(", ", names) + ".";
+    return "Há prêmios só de: "
+        + pages.stream()
+            .sorted(
+                Comparator.comparing(TournamentPages::year)
+                    .thenComparing(Comparator.naturalOrder()))
+            .map(page ->
+                CUP.equals(competition(page))
+                    ? "%s Cup %d".formatted(league(page), year(page))
+                    : "%s %d %s".formatted(league(page), year(page), stage(page)))
+            .collect(Collectors.joining(", "))
+        + ".";
   }
 
   /** "a", "a e b", "a, b e c". */

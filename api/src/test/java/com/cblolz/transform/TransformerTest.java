@@ -176,9 +176,9 @@ class TransformerTest {
             List.of(
                 "LOLTMNT01_191597",
                 "null",
-                "https://youtu.be/e5-stfxhmFY?t=21340",
+                "https://www.youtube.com/watch?v=e5-stfxhmFY&t=21340",
                 "null",
-                "https://youtu.be/e5-stfxhmFY?t=23447"));
+                "https://www.youtube.com/watch?v=e5-stfxhmFY&t=23447"));
     // The LLM's schema (main) has no link anywhere.
     assertThat(
             query(
@@ -459,6 +459,40 @@ class TransformerTest {
     assertThat(query(db, "SELECT id FROM games")).containsExactly(List.of("LOLTMNT01_191597"));
   }
 
+  /** SC-002: anyone can write a page and name it as a game's statistics. */
+  @Test
+  void refusesRiotDataFromAnotherPageOrOfAnotherGame() throws Exception {
+    Path page =
+        fixtureWith(
+            "cargo/postgame_metadata.json", "V5 data:LOLTMNT01 191597", "User:Someone/LOLTMNT01");
+    assertThatThrownBy(() -> transform(page, dir.resolve("cblolz.duckdb")))
+        .hasMessageContaining("Not a page for Riot's data");
+
+    Path game = page.resolve("cargo/scoreboard_games.json");
+    Files.writeString(
+        page.resolve("cargo/postgame_metadata.json"),
+        Files.readString(FIXTURE.resolve("cargo/postgame_metadata.json")));
+    Files.writeString(game, Files.readString(game).replace("LOLTMNT01_191597", "LOLTMNT01_1"));
+    assertThatThrownBy(() -> transform(page, dir.resolve("cblolz.duckdb")))
+        .hasMessageContaining("the scoreboard says LOLTMNT01_1");
+  }
+
+  /** SC-008: names come from a wiki anyone edits. */
+  @Test
+  void namesLoseInvisibleCharactersAndHaveALimit() throws Exception {
+    Path raw =
+        fixtureWith("cargo/tournaments.json", "\"LTA South 2025 Split 1\"", "\"LTA\\u202e\\n 1\"");
+    Path db = dir.resolve("cblolz.duckdb");
+    transform(raw, db);
+    assertThat(query(db, "SELECT tournament FROM games")).containsExactly(List.of("LTA 1"));
+
+    Path tournaments = raw.resolve("cargo/tournaments.json");
+    Files.writeString(
+        tournaments, Files.readString(tournaments).replace("LTA\\u202e", "x".repeat(81)));
+    assertThatThrownBy(() -> transform(raw, db))
+        .hasMessageContaining("games.tournament has a text");
+  }
+
   @Test
   void stagesMayNamePagesTheSnapshotDoesNotHold() throws Exception {
     // The configuration covers every season; an older Release holds fewer pages.
@@ -493,7 +527,7 @@ class TransformerTest {
         .containsExactly(List.of("CBLOL", "cup", "null", "true"));
     assertThat(query(db, "SELECT comment FROM duckdb_tables() WHERE table_name = 'games'"))
         .singleElement()
-        .satisfies(row -> assertThat(row.getFirst()).endsWith("CBLOL 2025 (Cup), 1 jogos."));
+        .satisfies(row -> assertThat(row.getFirst()).endsWith("CBLOL 2026 (Cup), 1 jogos."));
   }
 
   @Test
