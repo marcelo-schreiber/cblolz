@@ -76,8 +76,8 @@ const open = ref(false);
         <div class="disclosure-body">
           <p>
             Suas perguntas e respostas ficam só neste navegador. O servidor registra a pergunta, que
-            vai ao serviço de IA, e o IP cifrado; avaliações ficam sem IP. Não escreva dados
-            pessoais.
+            vai ao serviço de IA, e o IP cifrado; avaliações ficam sem IP. As visitas são contadas
+            pela Cloudflare, sem cookies. Não escreva dados pessoais.
           </p>
         </div>
       </details>

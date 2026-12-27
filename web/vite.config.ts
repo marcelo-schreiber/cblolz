@@ -28,6 +28,23 @@ function prerender(): Plugin {
   };
 }
 
+/**
+ * Counts visits with Cloudflare Web Analytics (no cookies; it leaves out the ?q= of the address).
+ * Only in the build, so `pnpm dev` is not counted. `spa: false`: moving between answers and replays
+ * is not a new page view. The token is public. Its two addresses are in the CSP (netlify.toml).
+ */
+function visitCounter(): Plugin {
+  return {
+    name: "visit-counter",
+    apply: "build",
+    transformIndexHtml: (html) =>
+      html.replace(
+        "</body>",
+        `  <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "2ef8a5f3bd6f4431bc4194edf4ac118c", "spa": false}'></script>\n  </body>`,
+      ),
+  };
+}
+
 // Locally the API runs on :8080 (cd api && ./mvnw spring-boot:run): the dev server forwards /api
 // to it, so the browser sees one origin. The proxy drops the browser's Origin header
 // (http://localhost:5173), which the API would refuse: to the API the call is same-origin, like
@@ -35,7 +52,7 @@ function prerender(): Plugin {
 // API's api.cors.allowed-origins. /feedback goes the same way to `wrangler dev` (cd feedback && pnpm
 // dev), which lets a request without Origin through like the API does.
 export default defineConfig({
-  plugins: [vue(), prerender()],
+  plugins: [vue(), prerender(), visitCounter()],
   server: {
     port: 5173,
     proxy: {
