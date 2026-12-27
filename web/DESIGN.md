@@ -121,6 +121,9 @@ lives in `src/styles/tokens.css`; `src/styles/main.css` uses only tokens.
 - Content up to `--content-max`. From 1100 px, the home is the question beside the FAQ
   (`--side-width`). With a result there is one column: the question on one line (with a way to
   clear it), the answer, the visitor's questions, the examples, and the FAQ behind a link.
+- With a result, the top bar has the way back in its left corner, where the replay has its own
+  ("Voltar ao início"; "Voltar" on phones). The wordmark moves to the middle, or leaves below
+  1100 px, and goes to the start too.
 - The replay has no top bar: the way back, the game's name and the wordmark share one line.
 - One column below 1100 px; 44 px targets (`--target-min`) below 760 px.
 - Spacing from `--space-1` (4 px) to `--space-8` (64 px); related things closer than unrelated.

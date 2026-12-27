@@ -42,8 +42,8 @@ onMounted(async () => {
   <section aria-labelledby="replay-title">
     <h1 id="replay-title" class="visually-hidden">Replay: {{ label }}</h1>
     <div class="replay-head">
-      <button ref="back" class="replay-back-link" type="button" data-back @click="emit('back')">
-        <ControlIcon name="back" :size="16" /> Voltar<span class="word">&nbsp;à resposta</span>
+      <button ref="back" class="back-link" type="button" data-back @click="emit('back')">
+        <ControlIcon name="back" :size="20" /> Voltar<span class="word">&nbsp;à resposta</span>
       </button>
       <p class="replay-name" aria-hidden="true">
         <!-- Phones leave the teams to the score. -->

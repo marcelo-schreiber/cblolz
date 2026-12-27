@@ -36,7 +36,7 @@ const Chart = v.object({
 export const GameId = v.pipe(v.string(), v.regex(/^[A-Za-z0-9_]{1,64}$/));
 
 /** A game an answer row is about: its name from the data and, for a play, its second. */
-const Game = v.object({
+export const Game = v.object({
   id: GameId,
   label: v.pipe(v.string(), v.maxLength(200)),
   t: v.nullish(v.pipe(v.number(), v.integer(), v.minValue(0)), null),

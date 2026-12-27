@@ -2,8 +2,9 @@
      written into index.html when the site is built (vite.config.ts), so what it shows first must not
      depend on the browser. -->
 <script setup lang="ts">
-import { computed, nextTick, shallowRef, useTemplateRef, watch } from "vue";
+import { computed, nextTick, useTemplateRef, watch } from "vue";
 import type { GameRef } from "../answer";
+import ControlIcon from "../replay/ControlIcon.vue";
 import Answer from "./Answer.vue";
 import AskForm from "./AskForm.vue";
 import ErrorState from "./ErrorState.vue";
@@ -17,7 +18,10 @@ import { useAsking, type PageOptions } from "./use-asking";
 
 const { options } = defineProps<{ options: PageOptions }>();
 
-const { question, view, status, busy, cooldown, asked, submit, open, forget } = useAsking(options);
+const { question, view, places, status, busy, cooldown, asked, submit, open, forget } =
+  useAsking(options);
+const { place } = places;
+const title = useTemplateRef("title");
 const form = useTemplateRef("form");
 const band = useTemplateRef("band");
 const result = useTemplateRef("result");
@@ -51,55 +55,59 @@ function askAnother() {
   form.value?.focus();
 }
 
-watch(view, async (now) => {
+watch(view, async () => {
   // A chart draws itself a moment after it enters the page: the old height holds until then, or the
   // page would be shorter for an instant and the browser would scroll it up.
   const box = result.value!;
   box.style.minHeight = `${box.offsetHeight}px`;
   await nextTick();
-  if (now?.is === "loading" || (now?.is === "answer" && now.saved)) {
-    // Side by side with the rest, the result fits under the question; stacked, it goes first.
-    if (window.matchMedia("(min-width: 1100px)").matches) window.scrollTo({ top: 0 });
-    else band.value?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }
   requestAnimationFrame(() => (box.style.minHeight = ""));
 });
 
-/* ---------- the replay of a game of the answer ---------- */
+/* ---------- from one place to another ---------- */
 
-/** The game on screen, and where the page was: the answer waits behind it, as it was. */
-const replay = shallowRef<{ game: GameRef; button: HTMLElement; scroll: number } | null>(null);
+/** The button that opened the replay: the answer waits behind it, as it was. */
+let opener: HTMLElement | null = null;
 
-async function watchGame(game: GameRef, button: HTMLElement) {
-  replay.value = { game, button, scroll: window.scrollY };
-  await nextTick();
-  window.scrollTo(0, 0);
+function watchGame(game: GameRef, button: HTMLElement) {
+  opener = button;
+  places.go(place.value.question!, game);
 }
 
-async function backToAnswer() {
-  if (!replay.value) return;
-  const { button, scroll } = replay.value;
-  replay.value = null;
+watch(place, async (now, before) => {
   await nextTick();
-  window.scrollTo(0, scroll);
-  button.focus({ preventScroll: true });
-}
+  if (now.scroll !== null) {
+    // Seen before: the page is where it was left.
+    window.scrollTo(0, now.scroll);
+    if (before.game && now.question === before.question) opener?.focus({ preventScroll: true });
+    // The button that led here is gone.
+    else if (before.question !== null && now.question === null) {
+      title.value?.focus({ preventScroll: true });
+    }
+  } else if (now.game) window.scrollTo(0, 0);
+  // Side by side with the rest, the result fits under the question; stacked, it goes first.
+  else if (window.matchMedia("(min-width: 1100px)").matches) window.scrollTo({ top: 0 });
+  else band.value?.scrollIntoView({ behavior: "smooth", block: "start" });
+});
 </script>
 
 <template>
   <!-- A replay needs the height: its own head takes the bar's place. -->
-  <header v-if="replay === null" class="topbar">
+  <header v-if="!place.game" class="topbar">
     <nav class="nav" aria-label="Principal">
-      <a class="wordmark" href="/">cblolz</a>
+      <button v-if="view !== null" class="back-link" type="button" data-home @click="places.home()">
+        <ControlIcon name="back" :size="20" /> Voltar<span class="word">&nbsp;ao início</span>
+      </button>
+      <a class="wordmark" href="/" @click.exact.prevent="places.home()">cblolz</a>
       <button v-if="view !== null" class="btn-link new-question" type="button" @click="askAnother">
         Nova pergunta
       </button>
       <StatusBadge :status="shown" />
     </nav>
   </header>
-  <main class="page" :class="{ answering: view !== null }" :hidden="replay !== null">
+  <main class="page" :class="{ answering: view !== null }" :hidden="place.game !== null">
     <section class="frame hero" aria-labelledby="hero-title">
-      <h1 id="hero-title" class="hero-title">Pergunte sobre o CBLOL</h1>
+      <h1 id="hero-title" ref="title" class="hero-title" tabindex="-1">Pergunte sobre o CBLOL</h1>
       <p class="hero-lead">
         Splits, playoffs e séries de promoção de 2018 a 2026, com gráficos e replays.
       </p>
@@ -171,7 +179,7 @@ async function backToAnswer() {
     <Faq :folded="view !== null" />
   </main>
   <!-- A replay takes the screen on its own (three columns and a map need the whole width). -->
-  <main v-if="replay" id="replay-screen" class="replay-screen" tabindex="-1">
-    <ReplayScreen :game="replay.game" :options @back="backToAnswer" />
+  <main v-if="place.game" id="replay-screen" class="replay-screen" tabindex="-1">
+    <ReplayScreen :key="place.depth" :game="place.game" :options @back="places.back()" />
   </main>
 </template>
