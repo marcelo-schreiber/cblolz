@@ -146,7 +146,7 @@ llm:
   # question reserves against its client's daily share (PI-001).
   sql-max-tokens: 768
   answer-max-tokens: 2048
-  temperature: 0.2
+  temperature: 0
   seed: 7
   call-timeout: 20s
   question-timeout: 60s

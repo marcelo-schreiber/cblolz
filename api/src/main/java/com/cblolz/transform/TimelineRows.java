@@ -22,7 +22,7 @@ import java.util.Objects;
 final class TimelineRows {
 
   /** A Riot participant (1 to 10) resolved to the database ids. */
-  record Participant(int playerId, int teamId, String role) {}
+  record Participant(int playerId, int teamId, String side, String role) {}
 
   private static final Map<String, String> MONSTERS =
       Map.of(
@@ -391,8 +391,12 @@ final class TimelineRows {
         row.set(
             PlayerFrames.DAMAGE_TO_CHAMPIONS,
             Transformer.intOrNull(state.path("damageStats"), "totalDamageDoneToChampions"));
-        row.set(PlayerFrames.POSITION_X, Transformer.requiredInt(state.path("position"), "x"));
-        row.set(PlayerFrames.POSITION_Y, Transformer.requiredInt(state.path("position"), "y"));
+        int x = Transformer.requiredInt(state.path("position"), "x");
+        int y = Transformer.requiredInt(state.path("position"), "y");
+        row.set(PlayerFrames.POSITION_X, x);
+        row.set(PlayerFrames.POSITION_Y, y);
+        // The river is x + y = 15000, the blue base below it.
+        row.set(PlayerFrames.ENEMY_HALF, "blue".equals(p.side()) ? x + y > 15_000 : x + y < 15_000);
         frames.add(row);
       }
     }

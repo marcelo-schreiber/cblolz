@@ -53,8 +53,9 @@ class TransformerTest {
             query(
                 db,
                 "SELECT g.league, g.tournament, g.competition, g.split, g.playoffs, g.best_of, g.duration_seconds,"
-                    + " b.name, r.name, w.name FROM games g JOIN teams b ON b.id = g.blue_team_id"
-                    + " JOIN teams r ON r.id = g.red_team_id JOIN teams w ON w.id = g.winner_team_id"))
+                    + " b.name, r.name, w.name, sw.name FROM games g JOIN teams b ON b.id = g.blue_team_id"
+                    + " JOIN teams r ON r.id = g.red_team_id JOIN teams w ON w.id = g.winner_team_id"
+                    + " JOIN teams sw ON sw.id = g.series_winner_team_id"))
         .containsExactly(
             List.of(
                 "LTA South",
@@ -66,7 +67,9 @@ class TransformerTest {
                 "2193",
                 "LOUD",
                 "paiN Gaming",
-                "LOUD"));
+                "LOUD",
+                // The series went to the team that lost this game.
+                "paiN Gaming"));
   }
 
   @Test
