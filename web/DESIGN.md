@@ -63,7 +63,8 @@ lives in `src/styles/tokens.css`; `src/styles/main.css` uses only tokens.
   outlined rectangle with tracked capitals.
 - **Section title** (`.section-title`): gold, sentence case, a hairline to the right.
 - **Example** (`.example`): a one-line outlined chip that asks its question (a full-width row on phones),
-  words only: no drawings and no champion art (user decisions, 2026-12-25 and 26). Once the browser has asked
+  words only: no drawings and no champion art (user decisions, 2026-12-25 and 26). A small gold word
+  after it says what the answer opens, "Gráfico" or "Replay" (at the right on phones). Once the browser has asked
   something, the visitor's own questions ("Suas perguntas", at most two lines each) take the
   examples' place (four, then "Ver todas"), with a quiet "Apagar histórico" (`.btn-link`) on their
   title's line. Under an answer the questions asked are cards in a row, over the
