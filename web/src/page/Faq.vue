@@ -36,8 +36,8 @@ const open = ref(false);
         <summary>Tem gráficos e replays?</summary>
         <div class="disclosure-body">
           <p>
-            Sim. Comparações entre times ou anos costumam vir com gráfico. Respostas sobre um jogo
-            ou um lance têm um botão para assistir ao replay, com mapa, abates e ouro.
+            Comparações entre times ou anos costumam vir com gráfico. Respostas sobre um jogo ou um
+            lance têm um botão para assistir ao replay, com mapa, abates e ouro.
           </p>
         </div>
       </details>
