@@ -33,9 +33,11 @@ production container), never against the live site.
 | Chart and game of an answer | a chart names columns of the result, never values, and is dropped unless they exist and fit its type; which game a row is about is found in the rows (ids of real games), never in the model's text, and the game's name comes from the data |
 
 On the page, everything that comes from the API goes in as text (`textContent`), never as HTML, and
-the site is served with a CSP that only allows the site's own files, the API, the feedback Worker
-and Riot's Data Dragon (champion and item icons and the map of the replay). Video links are only
-https YouTube links, checked when the data is built and again in the browser.
+the site is served with a CSP that only allows the site's own files, the API, the feedback Worker,
+Riot's Data Dragon (champion and item icons and the map of the replay) and Cloudflare Web Analytics
+(counts visits without cookies; the question in the address is not sent). Its script is the only
+one from another host. Video links are only https YouTube links, checked when the data is built and
+again in the browser.
 
 ## API limits
 
