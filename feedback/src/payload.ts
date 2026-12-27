@@ -24,13 +24,19 @@ const MAX = {
   rows: 50,
 } as const;
 
+/** What the rows of an answer may take once written as JSON (1e20 comes back as 21 digits). */
+const MAX_DATA_CHARS = MAX_BODY_BYTES;
+
+/** Far deeper than any list or struct of the database. */
+const MAX_DEPTH = 10;
+
 /**
- * C0 controls other than tab, line feed and carriage return; DEL and C1 controls (terminal escape
- * sequences); the bidirectional marks, overrides and isolates that reorder what a terminal shows;
- * and the Unicode line and paragraph separators.
+ * Control characters other than tab, line feed and carriage return (terminal escape sequences);
+ * what shows nothing or reorders the text, which would hide from a person what a program reads
+ * (zero-width characters, bidirectional marks, tags, variation selectors); and the Unicode line and
+ * paragraph separators. Allowed: the joiner (U+200D) and the selector (U+FE0F) of ordinary emoji.
  */
-const FORBIDDEN =
-  /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069]/;
+const FORBIDDEN = /(?![\t\n\r\u200d])[\p{Cc}\p{Cf}\u2028\u2029\ufe00-\ufe0e\u{e0000}-\u{e0fff}]/u;
 
 const text = (max: number) =>
   v.pipe(
@@ -44,19 +50,32 @@ const texts = (count: number, max: number) => v.pipe(v.array(text(max)), v.maxLe
  * A cell is any JSON value (DuckDB lists and structs arrive as arrays and objects). Not a schema of
  * its own: a recursive union would try each level of a nested array twice, 2^depth times in all.
  */
-function clean(value: unknown): boolean {
+function clean(value: unknown, depth = 0): boolean {
   if (typeof value === "string") return !FORBIDDEN.test(value);
-  if (Array.isArray(value)) return value.every(clean);
   if (typeof value !== "object" || value === null) return true;
-  return Object.entries(value).every(([key, child]) => !FORBIDDEN.test(key) && clean(child));
+  if (depth === MAX_DEPTH) return false;
+  return Object.entries(value).every(
+    ([key, child]) => !FORBIDDEN.test(key) && clean(child, depth + 1),
+  );
 }
 
 const Data = v.pipe(
   v.object({
     columns: texts(MAX.columns, MAX.column),
-    rows: v.pipe(v.array(v.array(v.pipe(v.unknown(), v.check(clean)))), v.maxLength(MAX.rows)),
+    rows: v.pipe(
+      v.array(
+        v.array(
+          v.pipe(
+            v.unknown(),
+            v.check((cell) => clean(cell)),
+          ),
+        ),
+      ),
+      v.maxLength(MAX.rows),
+    ),
   }),
   v.check(({ columns, rows }) => rows.every((row) => row.length === columns.length)),
+  v.check((data) => JSON.stringify(data).length <= MAX_DATA_CHARS),
 );
 
 const Feedback = v.object({

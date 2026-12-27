@@ -44,9 +44,11 @@ describe("POST /feedback", () => {
   it("stores no client data", async () => {
     const env = fakeEnv();
     await handle(post(VALID, { "CF-Connecting-IP": "203.0.113.9", "User-Agent": "x" }), env, NOW);
-    const row = JSON.stringify(env.DB.sqlite.prepare("SELECT * FROM feedback").get());
-    expect(row).not.toContain("203.0.113.9");
-    expect(row).not.toContain(SITE);
+    const stored = ["feedback", "feedback_days", "feedback_clients"].map((table) =>
+      env.DB.sqlite.prepare(`SELECT * FROM ${table}`).all(),
+    );
+    expect(JSON.stringify(stored)).not.toContain("203.0.113.9");
+    expect(JSON.stringify(stored)).not.toContain(SITE);
   });
 
   it("accepts a request without Origin (curl, the dev proxy) without CORS headers", async () => {
@@ -112,6 +114,33 @@ describe("POST /feedback", () => {
     const tomorrow = new Date("2026-12-13T00:00:01Z");
     expect((await handle(post(VALID), env, tomorrow)).status).toBe(204);
     expect(env.DB.sqlite.prepare("SELECT count(*) AS n FROM feedback").get()).toEqual({ n: 3 });
+  });
+
+  it("stops one client at its own daily cap, by IPv6 /48, and forgets it the next day", async () => {
+    const env = fakeEnv({ CLIENT_DAILY_LIMIT: "2", LIMITER: fakeLimiter(100) });
+    const send = async (ip: string, now = NOW) =>
+      (await handle(post(VALID, { "CF-Connecting-IP": ip }), env, now)).status;
+
+    expect(await send("2001:db8:1:1::1")).toBe(204);
+    expect(await send("2001:db8:1:2::1")).toBe(204);
+    expect(await send("2001:db8:1:3::1")).toBe(429);
+    expect(await send("203.0.113.9")).toBe(204);
+    // What was refused does not use up the day.
+    expect(env.DB.sqlite.prepare("SELECT received FROM feedback_days").all()).toEqual([
+      { received: 3 },
+    ]);
+
+    expect(await send("2001:db8:1:3::1", new Date("2026-12-13T00:00:01Z"))).toBe(204);
+    expect(env.DB.sqlite.prepare("SELECT day FROM feedback_clients").all()).toEqual([
+      { day: "2026-12-13" },
+    ]);
+  });
+
+  it("stores nothing without the key of the hash", async () => {
+    const env = fakeEnv({ CLIENT_KEY: "" });
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect((await handle(post(VALID), env, NOW)).status).toBe(503);
+    log.mockRestore();
   });
 
   it.each([
@@ -200,13 +229,15 @@ describe("secondsUntilUtcMidnight", () => {
 });
 
 describe("the schedule", () => {
-  it("calls the API's status and never reads the body", async () => {
+  it("calls the API's status, never reads the body and forgets the clients of past days", async () => {
+    const env = fakeEnv();
+    await handle(post(VALID), env, new Date("2026-01-01T12:00:00Z"));
     const cancel = vi.fn();
     const fetch = vi.fn(async () => new Response(new ReadableStream({ cancel })));
     vi.stubGlobal("fetch", fetch);
     vi.spyOn(console, "log").mockImplementation(() => {});
     try {
-      await worker.scheduled();
+      await worker.scheduled(null, env);
     } finally {
       vi.unstubAllGlobals();
       vi.restoreAllMocks();
@@ -214,5 +245,6 @@ describe("the schedule", () => {
 
     expect(fetch).toHaveBeenCalledWith("https://cblolz.onrender.com/api/status", expect.anything());
     expect(cancel).toHaveBeenCalledOnce();
+    expect(env.DB.sqlite.prepare("SELECT * FROM feedback_clients").all()).toEqual([]);
   });
 });

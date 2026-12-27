@@ -45,10 +45,25 @@ describe("parseFeedback", () => {
     ["terminal escape in the comment", { ...VALID, comment: "\u001b]0;pwned\u0007" }],
     ["C1 control in the answer", { ...VALID, answer: "a\u009bb" }],
     ["bidi override in a cell", { ...VALID, data: { columns: ["a"], rows: [["‮abc"]] } }],
+    // Shows as nothing to a person, but a program reads it (WB-002).
+    ["tag characters in the comment", { ...VALID, comment: "ok\u{e0049}\u{e0047}" }],
+    ["zero-width space in the question", { ...VALID, question: "a\u200bb" }],
+    [
+      "numbers that grow when stored",
+      { ...VALID, data: { columns: ["a"], rows: [[Array(2_000).fill(1e20)]] } },
+    ],
+    [
+      "a cell nested too deep",
+      { ...VALID, data: { columns: ["a"], rows: [[JSON.parse("[".repeat(20) + "]".repeat(20))]] } },
+    ],
     ["escape in a column name", { ...VALID, data: { columns: ["\u001b[31m"], rows: [] } }],
     ["escape in a nested key", { ...VALID, data: { columns: ["a"], rows: [[{ "\u001b": 1 }]] } }],
   ])("refuses %s", (_, body) => {
     expect(parseFeedback(body)).toBeNull();
+  });
+
+  it("allows emoji made of several characters", () => {
+    expect(parseFeedback({ ...VALID, comment: "👩‍💻 ❤️" })?.comment).toBe("👩‍💻 ❤️");
   });
 
   it("allows line breaks and tabs in the comment", () => {

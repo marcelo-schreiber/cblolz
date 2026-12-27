@@ -17,8 +17,13 @@
 		"ALLOWED_ORIGINS": "https://cblolz.netlify.app",
 		// Feedback rows accepted per UTC day, across everyone: bounds the storage an attacker with many
 		// IPs can fill (5 GB free; a row is at most ~32 KB).
-		"DAILY_LIMIT": "500"
+		"DAILY_LIMIT": "500",
+		// Of those, per client (IPv4 or IPv6 /48): one computer cannot use up everybody's.
+		"CLIENT_DAILY_LIMIT": "20"
 	},
+	// CLIENT_KEY keys the hash that tells clients apart: `openssl rand -hex 32 | pnpm wrangler secret
+	// put CLIENT_KEY`, once, before the first deploy that needs it.
+	"secrets": { "required": ["CLIENT_KEY"] },
 	"d1_databases": [
 		{
 			"binding": "DB",
