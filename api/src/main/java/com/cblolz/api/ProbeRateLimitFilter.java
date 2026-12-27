@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.function.LongSupplier;
 import org.jspecify.annotations.NonNull;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
@@ -61,12 +62,30 @@ final class ProbeRateLimitFilter extends OncePerRequestFilter {
       @NonNull HttpServletResponse response,
       @NonNull FilterChain chain)
       throws ServletException, IOException {
+    if (fromAnotherSitesPage(request)) {
+      refuse(response, ApiExceptionHandler.anotherSite());
+      return;
+    }
     long waitNanos = refusal(ClientIp.of(request, clientIp));
     if (waitNanos == 0) {
       chain.doFilter(request, response);
       return;
     }
-    var refusal = ApiExceptionHandler.probeLimited(Duration.ofNanos(waitNanos));
+    refuse(response, ApiExceptionHandler.probeLimited(Duration.ofNanos(waitNanos)));
+  }
+
+  /**
+   * An image or a frame in somebody else's page: the browser sends no {@code Origin} for those, so
+   * CORS lets them pass, and they would use up the visitor's own limit. The site's calls always
+   * have one.
+   */
+  private static boolean fromAnotherSitesPage(HttpServletRequest request) {
+    return "cross-site".equals(request.getHeader("Sec-Fetch-Site"))
+        && request.getHeader(HttpHeaders.ORIGIN) == null;
+  }
+
+  private void refuse(HttpServletResponse response, ResponseEntity<ApiError> refusal)
+      throws IOException {
     response.setStatus(refusal.getStatusCode().value());
     refusal
         .getHeaders()

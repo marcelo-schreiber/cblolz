@@ -74,6 +74,29 @@ class ProbeRateLimitFilterTest {
     assertThat(filter.refusal("1.1.1.1")).isPositive();
   }
 
+  /** WB-003: images in another site's page would use up the visitor's requests. */
+  @Test
+  void anotherSitesImagesAreRefusedAndNotCounted() throws Exception {
+    SafeQueryExecutor executor = mock(SafeQueryExecutor.class);
+    when(executor.workerState()).thenReturn(WorkerState.READY);
+    MockMvc mvc =
+        MockMvcBuilders.standaloneSetup(new StatusController(executor))
+            .addFilters(filter(1, 100))
+            .build();
+
+    for (int i = 0; i < 3; i++) {
+      mvc.perform(get("/api/status").header("Sec-Fetch-Site", "cross-site"))
+          .andExpect(status().isForbidden())
+          .andExpect(jsonPath("$.error").value("ORIGIN_NOT_ALLOWED"));
+    }
+    // The site's own call: another host too, but with its origin, which CORS has checked.
+    mvc.perform(
+            get("/api/status")
+                .header("Sec-Fetch-Site", "cross-site")
+                .header("Origin", "https://cblolz.netlify.app"))
+        .andExpect(status().isOk());
+  }
+
   @Test
   void aRefusalIsA429InTheApiFormat() throws Exception {
     SafeQueryExecutor executor = mock(SafeQueryExecutor.class);
