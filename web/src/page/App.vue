@@ -97,7 +97,7 @@ watch(place, async (now, before) => {
     <nav class="nav" aria-label="Principal">
       <a class="wordmark" href="/" @click.exact.prevent="places.home()">cblolz</a>
       <button v-if="view !== null" class="back-link" type="button" data-home @click="places.home()">
-        <ControlIcon name="back" :size="16" /> Voltar<span class="word">&nbsp;ao início</span>
+        <ControlIcon name="back" :size="20" /> Voltar<span class="word">&nbsp;ao início</span>
       </button>
       <button v-if="view !== null" class="btn-link new-question" type="button" @click="askAnother">
         Nova pergunta

@@ -1,7 +1,8 @@
 <!-- The controls' icons as SVG paths, never text glyphs: those look different on every system. `back`
-     and `external` are the League client's own; its play, pause and skip buttons exist only as 30 px
-     pictures with a frame, so the same shapes are drawn here. Decorative: the button's words or label
-     say what it does. -->
+     is Material's arrow_back (Apache 2.0; MdArrowBack in react-icons) and `external` the League
+     client's own. The client's play, pause and skip buttons exist only as 30 px pictures with a
+     frame, so the same shapes are drawn here. Decorative: the button's words or label say what it
+     does. -->
 <script setup lang="ts">
 const { size = 14 } = defineProps<{ name: keyof typeof CONTROL; size?: number }>();
 
@@ -17,8 +18,8 @@ const CONTROL = {
   left: { box: 16, d: "M11 2 4 8l7 6z" },
   right: { box: 16, d: "M5 2l7 6-7 6z" },
   back: {
-    box: 16,
-    d: "M6.4 3.2l.8.8L4 7.2h9.6l.8.8-.8.8H4L7.2 12l-.8.8L1.6 8z",
+    box: 24,
+    d: "M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z",
   },
   close: {
     box: 16,

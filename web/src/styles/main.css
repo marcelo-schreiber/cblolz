@@ -269,7 +269,12 @@ a {
   font: 600 var(--text-md) / 1.25 var(--font-ui);
   color: var(--color-ink-2);
 }
+.back-link svg {
+  margin-right: var(--space-1);
+}
 .back-link {
+  display: inline-flex;
+  align-items: center;
   flex: none;
   padding: var(--space-1) 0;
   font: 700 var(--text-md) / 1.25 var(--font-ui);
@@ -277,9 +282,6 @@ a {
   background: none;
   border: 0;
   cursor: pointer;
-}
-.back-link svg {
-  vertical-align: -2px;
 }
 .back-link:hover {
   text-decoration: underline;
