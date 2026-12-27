@@ -35,6 +35,8 @@ class TournamentPagesTest {
     assertThat(TournamentPages.competition("LTA South/2026 Season/Promotion"))
         .isEqualTo("promotion");
     assertThat(TournamentPages.split("CBLOL/2027 Season/Promotion")).isNull();
+    assertThat(TournamentPages.splitOfPlacings("CBLOL/2027 Season/Promotion")).isNull();
+    assertThat(TournamentPages.splitOfPlacings("CBLOL/2026 Season/Split 1 Playoffs")).isEqualTo(1);
   }
 
   @Test
@@ -43,6 +45,7 @@ class TournamentPagesTest {
       String page = "CBLOL/2018 Season/" + stage;
       assertThat(TournamentPages.competition(page)).isEqualTo("promotion");
       assertThat(TournamentPages.split(page)).isNull();
+      assertThat(TournamentPages.splitOfPlacings(page)).isEqualTo(2);
       assertThat(TournamentPages.coverage(List.of(game(page, 2018, 1))))
           .isEqualTo(
               "Torneios no banco: promoção para o Split 2 de 2018 (jogada em 2024), 1 jogos.");

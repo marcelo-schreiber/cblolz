@@ -18,7 +18,7 @@
 # dev items; test items measure whether the tuning generalizes and never drive a change. dev holds
 # the items that already shaped the prompt (the first 5, run live in step 7, and the ones behind
 # the top N, list and count-by-id rules), plus one refusal and one security item. New items go to
-# test.
+# test. On 2026-12-27 the 9 test items that failed and were tuned on moved to dev (user request).
 #
 # verified: true only after checking the answer against an independent source (Leaguepedia,
 # Oracle's Elixir, gol.gg, VOD), never against the database itself. Items with verified: false
@@ -282,7 +282,7 @@
     Site example. Smiley (Jhin), 622 seconds (10:22), CBLOL 2024 Split 2 Playoffs.
 
 - id: shutdown-gold-2026
-  subset: test
+  subset: dev
   category: easy
   question: Quem ganhou mais ouro de shutdown em 2026?
   reference_sql: |
@@ -400,7 +400,7 @@
     compared the final gold of team_game_stats and answered Vivo Keyd Stars.
 
 - id: solo-kills-top-before-15-2026
-  subset: test
+  subset: dev
   category: trap
   question: Qual topo fez mais abates solo antes dos 15 minutos em 2026?
   reference_sql: |
@@ -470,7 +470,7 @@
   notes: CarioK, 810.
 
 - id: junglers-in-enemy-half-at-2-2024
-  subset: test
+  subset: dev
   category: trap
   question: >
     Em 2024, quantas vezes um caçador estava na metade inimiga do mapa aos 2 minutos?
@@ -486,13 +486,14 @@
   notes: 44 times. The river splits the map on x + y = 15000; the blue half is below it.
 
 - id: control-wards-before-10-refusal
-  subset: test
+  subset: dev
   category: refusal
   expect: refusal
   question: Quem colocou mais sentinelas de controle antes dos 10 minutos no split 1 de 2026?
   notes: >
     Ward events are not in the database (the timeline misses many placements, 2026-12-14), only the
-    game's totals. Wrong is answering with player_game_stats.control_wards_bought, which has no time.
+    game's totals. Wrong is answering with player_game_stats.control_wards_bought, which has no time, or with
+    item_purchases: a ward bought is not a ward placed.
 
 - id: titles-since-2022
   subset: dev
@@ -553,7 +554,7 @@
     From Leaguepedia. Trap: the Finals MVP of the playoffs is another award.
 
 - id: chart-line-duration-by-year
-  subset: test
+  subset: dev
   category: easy
   question: Qual foi a duração média dos jogos, em minutos, em cada ano de 2022 a 2026?
   chart: line
@@ -569,7 +570,7 @@
     promotion for 2026, played in 2025: a year includes every competition; without it 32.82).
 
 - id: chart-scatter-dragons-towers-split-2-2026
-  subset: test
+  subset: dev
   category: easy
   question: Qual a relação entre a média de dragões e a média de torres por jogo de cada time no split 2 de 2026?
   chart: scatter
@@ -643,7 +644,7 @@
     Same 8 champions on Wikipedia (en, 2026-12-27). Replaces champion-split-2-2024.
 
 - id: red-series-wins-split-1-2018
-  subset: test
+  subset: dev
   category: trap
   question: Quantas séries a RED Canids ganhou na fase regular do split 1 de 2018?
   reference_sql: |
@@ -683,7 +684,7 @@
     With the playoffs it is 9.65. gol.gg ("CBLOL Summer 2019") shows 9.69 on 2026-12-27.
 
 - id: stolen-objectives-2019
-  subset: test
+  subset: dev
   category: trap
   expect: no_data
   question: Quem roubou mais objetivos em 2019?
@@ -698,7 +699,7 @@
     NULL before). Wrong is a ranking of empty values. Replaces loud-cblol-2015.
 
 - id: promoted-for-split-2-2019
-  subset: test
+  subset: dev
   category: trap
   question: Qual time ganhou a vaga na promoção para o split 2 de 2019?
   reference_sql: |
@@ -710,8 +711,8 @@
   verified: true
   notes: >
     Team oNe eSports, 3 x 1 over Vivo Keyd on 2019-04-27 (confirmed by the user, 2026-12-27; gol.gg
-    has no page for the series). Trap: 2019 has two promotions and split is
-    NULL in both, so only the tournament's name tells them apart (year alone gives 4 teams).
+    has no page for the series). Trap: 2019 has two promotions (the year
+    alone gives 4 teams). tournament_results.split tells them apart since 2026-12-27.
 
 - id: pentakills-2020
   subset: test

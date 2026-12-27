@@ -105,7 +105,7 @@ final class HistoryRows {
       row.set(TournamentResults.TOURNAMENT, tournament.name());
       row.set(TournamentResults.YEAR, tournament.year());
       row.set(TournamentResults.COMPETITION, tournament.competition());
-      row.set(TournamentResults.SPLIT, tournament.split());
+      row.set(TournamentResults.SPLIT, TournamentPages.splitOfPlacings(result.get("OverviewPage")));
       row.set(TournamentResults.PHASE, phase);
       row.set(TournamentResults.TEAM_ID, team);
       row.set(TournamentResults.PLACE, place);

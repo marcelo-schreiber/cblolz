@@ -112,6 +112,7 @@ final class Tables {
     static final Column<Integer> BLUE_TEAM_ID = integer("blue_team_id");
     static final Column<Integer> RED_TEAM_ID = integer("red_team_id");
     static final Column<Integer> WINNER_TEAM_ID = integer("winner_team_id");
+    static final Column<Integer> SERIES_WINNER_TEAM_ID = integer("series_winner_team_id", true);
 
     static final Table TABLE =
         new Table(
@@ -133,7 +134,8 @@ final class Tables {
             DURATION_SECONDS,
             BLUE_TEAM_ID,
             RED_TEAM_ID,
-            WINNER_TEAM_ID);
+            WINNER_TEAM_ID,
+            SERIES_WINNER_TEAM_ID);
 
     private Games() {}
   }
@@ -401,6 +403,7 @@ final class Tables {
     static final Column<Integer> DAMAGE_TO_CHAMPIONS = integer("damage_to_champions", true);
     static final Column<Integer> POSITION_X = integer("position_x");
     static final Column<Integer> POSITION_Y = integer("position_y");
+    static final Column<Boolean> ENEMY_HALF = bool("enemy_half");
 
     static final Table TABLE =
         new Table(
@@ -418,7 +421,8 @@ final class Tables {
             JUNGLE_CS,
             DAMAGE_TO_CHAMPIONS,
             POSITION_X,
-            POSITION_Y);
+            POSITION_Y,
+            ENEMY_HALF);
 
     private PlayerFrames() {}
   }

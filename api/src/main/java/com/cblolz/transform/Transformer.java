@@ -486,6 +486,14 @@ public final class Transformer {
       vods.add(row);
     }
 
+    /** The team the schedule says won the series: none in a draw (best of 2) or not in it. */
+    private Integer seriesWinner(Map<String, String> serie) {
+      String winner = serie == null ? null : serie.get("Winner");
+      return "1".equals(winner) || "2".equals(winner)
+          ? teamId(serie.get("Team" + winner), "Team" + winner)
+          : null;
+    }
+
     private void addGame(
         String id,
         Map<String, String> game,
@@ -523,6 +531,7 @@ public final class Transformer {
       row.set(Games.BLUE_TEAM_ID, blue);
       row.set(Games.RED_TEAM_ID, red);
       row.set(Games.WINNER_TEAM_ID, blueWon ? blue : red);
+      row.set(Games.SERIES_WINNER_TEAM_ID, seriesWinner(serie));
       games.add(row);
       playedTournaments.merge(
           tournament.get("OverviewPage"),
@@ -564,7 +573,11 @@ public final class Transformer {
         String role = stats.get(PlayerGameStats.ROLE);
         byParticipantId.put(
             requiredInt(participant, "participantId"),
-            new TimelineRows.Participant(playerId, stats.get(PlayerGameStats.TEAM_ID), role));
+            new TimelineRows.Participant(
+                playerId,
+                stats.get(PlayerGameStats.TEAM_ID),
+                stats.get(PlayerGameStats.SIDE),
+                role));
         played.put(
             side + "/" + role,
             new DraftRows.Played(playerId, stats.get(PlayerGameStats.CHAMPION_ID)));

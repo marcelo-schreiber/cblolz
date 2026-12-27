@@ -50,11 +50,12 @@ public final class OpenAiLlmClient implements LlmClient {
       {
         "type": "object",
         "properties": {
+          "cannot_answer": {"type": ["string", "null"]},
+          "rows": {"type": "string", "enum": ["leader", "top", "list", "one"]},
           "sql": {"type": ["string", "null"]},
-          "assumptions": {"type": "array", "items": {"type": "string"}},
-          "cannot_answer": {"type": ["string", "null"]}
+          "assumptions": {"type": "array", "items": {"type": "string"}}
         },
-        "required": ["sql", "assumptions", "cannot_answer"],
+        "required": ["cannot_answer", "rows", "sql", "assumptions"],
         "additionalProperties": false
       }\
       """;

@@ -78,6 +78,18 @@ final class TournamentPages {
     return null;
   }
 
+  /**
+   * The split a page's placings are about: {@link #split}, and for a promotion held for one split,
+   * that split (2019 had two promotions: only this tells who qualified in each). Null for the Cup
+   * and a promotion for a whole season.
+   */
+  static Integer splitOfPlacings(String page) {
+    Matcher promotion = PROMOTION_STAGE.matcher(stage(page));
+    return promotion.matches() && promotion.group(1) != null
+        ? Integer.valueOf(promotion.group(1))
+        : split(page);
+  }
+
   private static Matcher parts(String page) {
     Matcher matcher = PAGE.matcher(page == null ? "" : page);
     if (!matcher.matches()) {

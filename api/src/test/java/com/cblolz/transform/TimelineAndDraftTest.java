@@ -118,7 +118,7 @@ class TimelineAndDraftTest {
                     + " ON v.game_id = e.game_id AND v.player_id = e.victim_player_id"
                     + " WHERE e.first_blood"))
         .containsExactly(List.of("278", "Corki", "Sejuani", "true"));
-    // The two ways the schema COMMENT teaches to read the assist list.
+    // The way the schema COMMENT teaches to read the assist list.
     assertThat(
             query(
                 db,
@@ -126,20 +126,6 @@ class TimelineAndDraftTest {
                     + " ON s.game_id = e.game_id AND list_contains(e.assisting_player_ids, s.player_id)"
                     + " WHERE e.first_blood"))
         .containsExactlyInAnyOrder(List.of("Nocturne"), List.of("Alistar"));
-    // The unnest example of the assisting_player_ids COMMENT, verbatim: it has to run and agree
-    // with the assists of the match JSON.
-    String example =
-        "SELECT a.player_id, count(*) FROM (SELECT unnest(assisting_player_ids) AS player_id"
-            + " FROM game_events WHERE event_type = 'kill') a GROUP BY a.player_id";
-    assertThat(
-            query(
-                db,
-                "SELECT comment FROM duckdb_columns() WHERE table_name = 'game_events'"
-                    + " AND column_name = 'assisting_player_ids'"))
-        .singleElement()
-        .satisfies(row -> assertThat(row.get(0)).contains(example));
-    assertThat(query(db, example + " ORDER BY 1"))
-        .isEqualTo(query(db, "SELECT player_id, assists FROM player_game_stats ORDER BY 1"));
   }
 
   @Test
@@ -246,6 +232,16 @@ class TimelineAndDraftTest {
                     + " USING (game_id, player_id)"
                     + " WHERE v.k = s.kills AND v.d = s.deaths AND v.a = s.assists"))
         .containsExactly(List.of("10"));
+    // A solo kill is one for who killed and one for who died, and an execution is nobody's.
+    assertThat(
+            query(
+                db,
+                "SELECT count(*) FILTER (WHERE solo AND involvement = 'kill') ="
+                    + " count(*) FILTER (WHERE solo AND involvement = 'death'),"
+                    + " count(*) FILTER (WHERE solo) > 0,"
+                    + " count(*) FILTER (WHERE solo AND involvement = 'assist')"
+                    + " FROM kill_participants"))
+        .containsExactly(List.of("true", "true", "0"));
   }
 
   @Test
@@ -618,6 +614,14 @@ class TimelineAndDraftTest {
                     + " ON s.game_id = f.game_id AND s.player_id = f.player_id"
                     + " WHERE s.champion = 'Azir' AND f.minute = 5"))
         .containsExactly(List.of("7006", "7569"));
+    // Both teams start in their own half, and later each one is seen in the other's.
+    assertThat(
+            query(
+                db,
+                "SELECT count(*) FILTER (WHERE f.enemy_half AND f.minute = 0),"
+                    + " count(DISTINCT f.team_id) FILTER (WHERE f.enemy_half)"
+                    + " FROM player_frames f"))
+        .containsExactly(List.of("0", "2"));
     // team_frames adds up each team's players and subtracts the other team, minute by minute.
     assertThat(
             query(
