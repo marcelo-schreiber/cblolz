@@ -64,6 +64,7 @@ Feedback (in `feedback/`): `pnpm dev` (local D1), `pnpm run verify`, `pnpm run d
 - `./mvnw verify`: Spotless, `-Xlint:all -Werror`, tests, line coverage ≥ `coverage.minLines` (0.70), enforcer, COMMENT on every table/view/column.
 - `pnpm run verify`: Prettier, strict `tsc`, `vue-tsc`, Vitest, build (+ wrangler dry-run in `feedback/`).
 - CI: gitleaks over history; Trivy on the image and both lockfiles (binary pinned by SHA-256; fixable HIGH/CRITICAL fail; exceptions in `api/.trivyignore`); Docker image + `docker-check.sh`; weekly Dependabot; eval accuracy (workflow `Evals`). Actions are pinned by commit SHA, with the version in a comment, and the jobs that hold a secret (`evals.yml`, `data-refresh.yml`) use no Maven cache (SC-006).
+- GitHub settings (user decision, 2026-12-27): `main` only takes pull requests with the five CI jobs green (ruleset `main-needs-pr-and-ci`, which names the jobs: **renaming a job in `ci.yml` means changing it too**), CI on a pull request from outside always waits for approval, and new Releases are immutable (a wrong one is replaced by the next version, never edited).
 
 ## Data
 
