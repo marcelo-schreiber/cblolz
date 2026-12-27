@@ -27,8 +27,8 @@ const open = ref(false);
         <summary>O que dá para perguntar?</summary>
         <div class="disclosure-body">
           <p>
-            CBLOL de 2018 a 2026, LTA Sul 2025, Copa CBLOL 2026 e as promoções: jogadores, times,
-            campeões, draft, itens, objetivos e o jogo minuto a minuto. Antes de 2018, ainda não.
+            CBLOL de 2018 a 2026, LTA Sul 2025, Copa CBLOL 2026 e promoções. Vale jogador, time,
+            campeão, draft, item, objetivo e o minuto a minuto.
           </p>
         </div>
       </details>
@@ -36,8 +36,8 @@ const open = ref(false);
         <summary>Tem gráficos e replays?</summary>
         <div class="disclosure-body">
           <p>
-            Comparações entre times ou anos costumam vir com gráfico. Respostas sobre um jogo ou um
-            lance têm um botão para assistir ao replay, com mapa, abates e ouro.
+            Comparações costumam vir com gráfico. Respostas sobre um jogo ou lance têm um botão para
+            assistir ao replay.
           </p>
         </div>
       </details>
@@ -56,13 +56,13 @@ const open = ref(false);
       <details class="disclosure">
         <summary>A resposta pode estar errada?</summary>
         <div class="disclosure-body">
-          <p>Pode: uma IA monta a consulta. Confira a tabela e as suposições.</p>
+          <p>Pode. Uma IA monta a consulta, então confira a tabela e as suposições.</p>
         </div>
       </details>
       <details class="disclosure">
         <summary>Por que demorou?</summary>
         <div class="disclosure-body">
-          <p>O servidor gratuito dorme sem uso e leva uns 40 segundos para acordar.</p>
+          <p>O servidor é gratuito e às vezes leva uns 40 segundos para acordar.</p>
         </div>
       </details>
       <details class="disclosure">
@@ -75,9 +75,16 @@ const open = ref(false);
         <summary>O que fica guardado?</summary>
         <div class="disclosure-body">
           <p>
-            Suas perguntas e respostas ficam só neste navegador. O servidor registra a pergunta, que
-            vai ao serviço de IA, e o IP cifrado; avaliações ficam sem IP. As visitas são contadas
-            pela Cloudflare, sem cookies. Não escreva dados pessoais.
+            O servidor registra sua pergunta e o IP cifrado. O histórico fica só neste navegador.
+          </p>
+        </div>
+      </details>
+      <details class="disclosure">
+        <summary>Quem mais recebe meus dados?</summary>
+        <div class="disclosure-body">
+          <p>
+            A pergunta vai para um serviço de IA, então não escreva dados pessoais. A Cloudflare
+            conta as visitas, sem cookies.
           </p>
         </div>
       </details>
