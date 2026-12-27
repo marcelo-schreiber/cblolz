@@ -1,12 +1,13 @@
 // What happens to a question: the wait for a sleeping server, the call, and the answer or the error
 // it leaves on screen. No markup: App.vue draws it.
 import { useDocumentVisibility, useIntervalFn } from "@vueuse/core";
-import { computed, onMounted, ref, shallowRef, watch } from "vue";
+import { computed, onMounted, ref, shallowReactive, shallowRef, watch } from "vue";
 import type { AskResponse } from "../answer";
 import { ask, type AskError, type ServerStatus } from "../api";
 import { MAX_QUESTION_LENGTH } from "../config";
 import { clearHistory, loadHistory, MAX_SAVED, saveAnswer, type SavedAnswer } from "../history";
 import { useServer } from "../server";
+import { usePlaces } from "./use-places";
 
 export interface PageOptions {
   baseUrl: string;
@@ -49,8 +50,19 @@ export function useAsking(options: PageOptions) {
   const question = ref(typedAlready());
   /** The question being asked, if any. */
   const asking = ref<string | null>(null);
-  const view = shallowRef<View | null>(null);
   const saved = shallowRef<SavedAnswer[]>([]);
+  const places = usePlaces();
+  const { place } = places;
+  /**
+   * What each question asked or opened led to. One that is still running when the visitor goes back
+   * leaves its answer here, without taking the screen.
+   */
+  const views = shallowReactive(new Map<string, View>());
+  /** What is in the box cannot be asked: said over whatever is on screen, until the next step. */
+  const invalid = shallowRef<View | null>(null);
+  const view = computed<View | null>(
+    () => invalid.value ?? views.get(place.value.question ?? "") ?? null,
+  );
   const busy = computed(() => asking.value !== null);
 
   /**
@@ -61,6 +73,17 @@ export function useAsking(options: PageOptions) {
     const questions = saved.value.map((s) => s.question);
     if (asking.value === null) return questions;
     return [asking.value, ...questions.filter((q) => q !== asking.value)].slice(0, MAX_SAVED);
+  });
+
+  watch(place, (now, before) => {
+    invalid.value = null;
+    if (now.question === before.question) return;
+    question.value = now.question ?? sharedQuestion();
+    // After a reload, what this browser saved is all there is.
+    const entry = saved.value.find((s) => s.question === now.question);
+    if (entry && !views.has(entry.question)) {
+      views.set(entry.question, { is: "answer", ...entry, saved: true });
+    }
   });
 
   /* ---------- the server ---------- */
@@ -93,8 +116,8 @@ export function useAsking(options: PageOptions) {
 
   /* ---------- asking ---------- */
 
-  function fail(error: AskError) {
-    view.value = { is: "error", error };
+  function fail(question: string, error: AskError) {
+    views.set(question, { is: "error", error });
     if (error.retryAfterSeconds !== undefined) {
       cooldownUntil = Date.now() + error.retryAfterSeconds * 1000;
       countdown.resume();
@@ -113,7 +136,7 @@ export function useAsking(options: PageOptions) {
   async function awake(question: string): Promise<boolean> {
     server.expire();
     if (["ready", "unavailable"].includes(server.status.value)) return true;
-    view.value = { is: "loading", question, phase: "waking" };
+    views.set(question, { is: "loading", question, phase: "waking" });
     return server.waitForReady(wakeTimeoutMs);
   }
 
@@ -124,24 +147,27 @@ export function useAsking(options: PageOptions) {
     if (text === "" || text.length > MAX_QUESTION_LENGTH) {
       const message =
         text === "" ? "Escreva uma pergunta." : `Use até ${MAX_QUESTION_LENGTH} caracteres.`;
-      view.value = { is: "error", error: { kind: "api", code: "INVALID_QUESTION", message } };
+      invalid.value = { is: "error", error: { kind: "api", code: "INVALID_QUESTION", message } };
       return false;
     }
     asking.value = text;
-    rememberInUrl(text);
+    views.set(text, { is: "loading", question: text, phase: "asking" });
+    places.go(text);
     // The answer may bring a chart: its code arrives while the question runs.
     void import("../chart/AnswerChart.vue").catch(() => {});
     try {
       if (!(await awake(text))) {
-        fail({ kind: "network", code: "NETWORK", message: "O servidor não acordou a tempo." });
+        const message = "O servidor não acordou a tempo.";
+        fail(text, { kind: "network", code: "NETWORK", message });
         return true;
       }
-      view.value = { is: "loading", question: text, phase: "asking" };
+      views.set(text, { is: "loading", question: text, phase: "asking" });
       const outcome = await ask(text, options);
       if (outcome.ok) {
         saved.value = saveAnswer(text, outcome.response);
-        view.value = { is: "answer", question: text, response: outcome.response, saved: false };
-      } else fail(outcome.error);
+        const { response } = outcome;
+        views.set(text, { is: "answer", question: text, response, saved: false });
+      } else fail(text, outcome.error);
     } finally {
       asking.value = null;
     }
@@ -153,7 +179,8 @@ export function useAsking(options: PageOptions) {
     const entry = saved.value.find((s) => s.question === text);
     if (!entry || busy.value) return;
     question.value = text;
-    view.value = { is: "answer", ...entry, saved: true };
+    views.set(text, { is: "answer", ...entry, saved: true });
+    places.go(text);
   }
 
   function forget() {
@@ -164,14 +191,24 @@ export function useAsking(options: PageOptions) {
   onMounted(() => {
     saved.value = loadHistory();
     // A shared link (?q=...) fills the box but never asks by itself: each question spends the budget.
-    const shared = new URLSearchParams(window.location.search).get("q");
-    if (shared) question.value = shared.slice(0, MAX_QUESTION_LENGTH);
+    question.value = sharedQuestion() || question.value;
     // The first request wakes Render up while the visitor is still typing.
     void server.poll(backgroundPollMs);
     refresher.resume();
   });
 
-  return { question, view, status: server.shown, busy, cooldown, asked, submit, open, forget };
+  return {
+    question,
+    view,
+    places,
+    status: server.shown,
+    busy,
+    cooldown,
+    asked,
+    submit,
+    open,
+    forget,
+  };
 }
 
 /** Read before Vue takes over the HTML, as that resets the box. Empty while the site is built. */
@@ -180,12 +217,8 @@ function typedAlready(): string {
   return document.querySelector<HTMLTextAreaElement>("#question")?.value ?? "";
 }
 
-function rememberInUrl(question: string) {
-  try {
-    const url = new URL(window.location.href);
-    url.searchParams.set("q", question);
-    window.history.replaceState(null, "", url);
-  } catch {
-    // Not worth failing a question over.
-  }
+/** The question of a shared link. */
+function sharedQuestion(): string {
+  const shared = new URLSearchParams(window.location.search).get("q") ?? "";
+  return shared.slice(0, MAX_QUESTION_LENGTH);
 }

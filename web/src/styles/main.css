@@ -110,7 +110,6 @@ a {
 .btn-link.new-question {
   min-height: 36px;
   margin-block: calc(-1 * var(--space-2));
-  margin-left: auto;
   padding-inline: var(--space-3);
   font-size: var(--text-md);
   border: var(--line-width) solid var(--color-hex);
@@ -226,7 +225,14 @@ a {
   margin: 0 auto;
   padding: var(--space-3) var(--space-5);
 }
-.replay-screen:focus {
+/* A finger-sized target that does not make the bar taller. */
+.nav .back-link {
+  margin-block: calc(-1 * var(--space-3));
+  margin-right: auto;
+  padding-block: var(--space-3);
+}
+.replay-screen:focus,
+.hero-title:focus {
   outline: none;
 }
 @media (max-width: 760px) {
@@ -238,8 +244,10 @@ a {
     font-size: var(--text-sm);
   }
   .replay-name .teams,
-  .replay-back-link .word,
-  .replay-head .wordmark {
+  .back-link .word,
+  .replay-head .wordmark,
+  /* The way back takes its place. */
+  .wordmark:has(+ .back-link) {
     display: none;
   }
 }
@@ -261,7 +269,7 @@ a {
   font: 600 var(--text-md) / 1.25 var(--font-ui);
   color: var(--color-ink-2);
 }
-.replay-back-link {
+.back-link {
   flex: none;
   padding: var(--space-1) 0;
   font: 700 var(--text-md) / 1.25 var(--font-ui);
@@ -270,10 +278,10 @@ a {
   border: 0;
   cursor: pointer;
 }
-.replay-back-link svg {
+.back-link svg {
   vertical-align: -2px;
 }
-.replay-back-link:hover {
+.back-link:hover {
   text-decoration: underline;
 }
 /* While a game loads (or fails to), its screen already has the replay's height. */

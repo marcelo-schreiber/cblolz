@@ -280,6 +280,7 @@ describe("a replay from an answer", () => {
     expect(api.replays).toEqual([`/api/games/${GAME}/replay`]);
     expect($(".result-error .result-title").textContent).toBe("Algo deu errado");
     await click("[data-back]");
+    await until(() => document.querySelector("#replay-screen") === null);
 
     expect(document.querySelector("#replay-screen")).toBeNull();
     expect($(".page").hidden).toBe(false);
@@ -304,6 +305,7 @@ describe("a replay from an answer", () => {
     expect(freed).not.toHaveBeenCalled();
 
     await click("[data-back]");
+    await until(() => document.querySelector("#replay-screen") === null);
     expect(freed).toHaveBeenCalledOnce();
     expect(document.querySelector("#replay-screen")).toBeNull();
     expect(document.activeElement).toBe($("[data-replay]"));
@@ -339,6 +341,70 @@ describe("the questions this browser asked", () => {
     expect($("#examples").hidden).toBe(false);
     expect($("#history").hidden).toBe(true);
     expect(localStorage.length).toBe(0);
+  });
+});
+
+describe("back and forward", () => {
+  const title = () => document.querySelector(".result-answer")?.textContent;
+  const reply = (answer: string) => () => json(200, { ...ANSWER, answer });
+  const atStart = () => $("#result-band").hidden === true;
+
+  it("go through the results without asking again, and the button goes to the start", async () => {
+    const api = fakeApi(["ready"], [reply("Um."), reply("Dois.")]);
+    launch(api);
+    await ready();
+    expect(document.querySelector("[data-home]")).toBeNull();
+    await ask("Um?");
+    await ask("Dois?");
+
+    window.history.back();
+    await until(() => title() === "Um.");
+    expect($<HTMLTextAreaElement>("#question").value).toBe("Um?");
+    window.history.back();
+    await until(atStart);
+    expect($<HTMLTextAreaElement>("#question").value).toBe("");
+    expect(window.location.search).toBe("");
+    window.history.go(2);
+    await until(() => title() === "Dois.");
+
+    await click("[data-home]");
+    await until(atStart);
+    expect(window.location.search).toBe("");
+    expect(api.asked).toEqual(["Um?", "Dois?"]);
+  });
+
+  it("an answer that arrives after going back does not take the screen", async () => {
+    let answer!: (response: Response) => void;
+    const api = fakeApi(["ready"], [() => new Promise((resolve) => (answer = resolve))]);
+    launch(api);
+    await ready();
+    const asking = ask("Um?");
+    await until(() => api.asked.length === 1);
+    await click("[data-home]");
+    await until(atStart);
+
+    answer(reply("Um.")());
+    await asking;
+
+    expect(atStart()).toBe(true);
+    window.history.forward();
+    await until(() => title() === "Um.");
+  });
+
+  it("a reload shows the saved answer without asking again", async () => {
+    const api = fakeApi(["ready"], [reply("Um.")]);
+    launch(api);
+    await ready();
+    await ask("Um?");
+    app!.unmount();
+    document.body.innerHTML = `<div id="app">${html}</div>`;
+
+    launch(api);
+    await until(() => title() === "Um.");
+
+    expect(api.asked).toEqual(["Um?"]);
+    await click("[data-home]");
+    await until(atStart);
   });
 });
 
