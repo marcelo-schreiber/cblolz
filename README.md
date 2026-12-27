@@ -1,29 +1,20 @@
 # cblolz
 
-[![Netlify Status](https://api.netlify.com/api/v1/badges/429a040a-2fee-4174-b945-d2a1530e2fae/deploy-status)](https://app.netlify.com/projects/cblolz/deploys)
+A site that answers questions about CBLOL, the Brazilian League of Legends league. Ask in Portuguese and it writes a short answer with the data behind it. Comparisons come with a chart, and answers about one game come with a replay.
 
-**LLM CBLOL analyst** Ask in Portuguese, get a short answer and graphs.
+**[cblolz.netlify.app](https://cblolz.netlify.app/)**
 
-> **"Qual foi o first blood mais rápido de 2026?"**
-> O first blood mais rápido de 2026 foi do CarioK, pela paiN Gaming, aos 42 segundos de jogo, na CBLOL Cup 2026.
+![Two questions asked on the site. The first is titles per team since 2022, answered with a bar chart. The second is the longest game, whose replay plays on a map with the gold lead below](docs/demo.gif)
 
-An LLM turns the question into SQL; the app validates it and runs it on a read-only DuckDB database inside an isolated worker. The SQL never leaves the server.
+An LLM writes SQL for each question, and the SQL runs on a read-only DuckDB file with 2,075 games. The data goes inside the games. It has who killed whom and at what second, when each item was bought and where all ten players stood every minute.
 
-**What sets it apart:** it answers from inside the matches, not just from season totals: gold leads and comebacks, KDA before minute 15, item purchase and sale times, level timings, where each player stood each minute. For example:
+Here are some questions it can answer.
 
-- Quem comprou o Gume do Infinito mais rápido em 2024?
-- Qual a taxa de vitória de quem tinha 5 mil de ouro de vantagem aos 15 minutos em 2026?
-- Quem mais morreu antes dos 10 minutos em 2024?
+- Qual foi o first blood mais rápido de 2026? (*What was the fastest first blood of 2026?*)
+- Quem comprou o Gume do Infinito mais rápido em 2024? (*Who bought Infinity Edge the fastest in 2024?*)
+- Qual a taxa de vitória de quem tinha 5 mil de ouro de vantagem aos 15 minutos em 2026? (*How often did a team with a 5k gold lead at 15 minutes win in 2026?*)
 
-**Data today:** 2,075 games: CBLOL 2018–2024, LTA South 2025, CBLOL 2026 (Cup, splits and playoffs) and the promotion series (for 2018 to 2020, 2026 and 2027), with titles and final placings, individual awards (some tournaments only) and each player's team history. Before 2022 Riot's data has no level-up times, ability casts or turret plates.
-
-| Per game | What's stored |
-| --- | --- |
-| End of game | Team and player stats, items, runes, summoner spells, draft, casts of each ability and summoner spell |
-| With the exact second | Kills, objectives, structures, item purchases and sales, level-ups |
-| Each minute | Every player's gold, XP, CS, damage and map position; each team's gold lead |
-
-Not stored: wards placed over time (Riot's timeline misses many of them) and games without Riot's data.
+It gets about 85% of its 38 eval questions right. A question costs about US$ 0.0001, and the API runs on Render's free plan, with 512 MB of RAM and a tenth of a CPU.
 
 ## How it works
 
@@ -44,7 +35,7 @@ flowchart LR
   Feedback --> D1[(D1 SQLite)]
 ```
 
-The database is built offline and ships inside the Docker image:
+The database is built offline and ships inside the Docker image.
 
 ```mermaid
 flowchart LR
@@ -58,27 +49,43 @@ flowchart LR
   DB --> Image
 ```
 
-## Why it's built this way
+### The data
 
-| Decision | Why |
+CBLOL 2018–2024, LTA South 2025, CBLOL 2026 (Cup, splits and playoffs) and the promotion series for 2018 to 2020, 2026 and 2027. There are also titles, final placings, each player's team history and, for some tournaments, individual awards. A workflow looks for new games twice a week.
+
+| Per game | What's stored |
 | --- | --- |
-| **DuckDB, not Postgres** | The questions are analytical (sums, rankings, averages over timelines). An embedded columnar file needs no server and makes tests trivial. |
-| **Per-minute tables built ahead** | Team gold leads and who took part in each kill are computed once, at build time. The model writes simpler SQL, and the worker doesn't redo the work in every query on 0.1 CPU. |
-| **Database baked into the image** | No download on cold start, no credentials, and DuckDB can run with external access turned off. |
-| **SQL runs in a separate process** | DuckDB's `memory_limit` doesn't cover every allocation and it can't interrupt query planning. Only an OS limit on another process protects the API, so a runaway query kills the worker, not the server. |
-| **The LLM is treated as an attacker** | Security never depends on the prompt. SQL is parsed and checked against allowlists (tables, functions, expression types). The worker has 320 MB, no environment, no network, no new processes (seccomp) and can't read the API key. |
-| **The code drives the loop, not the LLM** | At most 3 SQL attempts and 4 LLM calls per question, 60 s in total. Every call reserves its worst-case cost first, so the daily cap can't be overrun. |
-| **Answers are JSON, not free text** | Text and list items are cut to fixed sizes in code, so the model can't be turned into a general chatbot through the answer. |
-| **Raw sources kept, database rebuilt** | Leaguepedia is cross-checked against Riot's JSON game by game, and any mismatch stops the build. Totals were also checked against gol.gg for every 2025 tournament. |
-| **Evals with no LLM judge** | Each answer's rows are compared with a reference SQL. Prompt tuning only looks at the `dev` split; `test` only measures. |
-| **Static site on Netlify** | Plain TypeScript, ~12 KB of JS, no framework. Browsing costs nothing on Render's 0.1 CPU. |
-| **Feedback goes to a Cloudflare Worker** | Visitors' "right / wrong" votes become candidate eval questions. They're written to D1, so the API keeps no writable database and Render does no extra work. |
+| End of game | Team and player stats, items, runes, summoner spells, draft, casts of each ability and summoner spell |
+| With the exact second | Kills, objectives, structures, item purchases and sales, level-ups |
+| Each minute | Every player's gold, XP, CS, damage and map position, plus each team's gold lead |
 
-## By the numbers
+Wards placed over time are missing because Riot's timeline skips many of them. Games without Riot's data are left out, and before 2022 there are no level-up times, ability casts or turret plates.
 
-**Accuracy today:** 91% with the default model (34 questions × 3 runs: 90% on the `test` split, 92% on `dev`, which the prompt is tuned on), about US$ 0.0001 per question.
+## Design notes
 
-**Model choice** (an earlier comparison: 25 questions × 2 runs on the 2025 data alone, thinking off):
+### The SQL is untrusted
+
+The model's SQL is handled as if a stranger had written it. A validator allows only known tables and functions, then the query runs in its own process with a memory limit, no network and no access to the API key. If a query runs away, the app kills that process and the API stays up. Three Claude Code agents attack a local copy of the container, and fixed holes get a regression test. The controls and known risks are in [docs/SECURITY.md](docs/SECURITY.md).
+
+### Every question has a budget
+
+A question gets at most 3 SQL attempts, 4 LLM calls and 60 seconds. Spending is limited to US$ 0.11 a day in total and US$ 0.01 a day per visitor.
+
+### Most of the work happens at build time
+
+The database, the gold leads per minute and the replays are built ahead and ship inside the image, because a tenth of a CPU can't recompute much. The build also compares Leaguepedia with Riot's data game by game and stops on any unexplained mismatch.
+
+### Votes become test cases
+
+Visitors can mark an answer right or wrong. After a manual review, a useful vote can become an eval question.
+
+## Accuracy
+
+Most eval questions have a reference SQL and pass when the rows match it. The others check that the app refuses what it should, or says it has no data. No LLM grades another. The last two full runs on the current data got 84% and 86%.
+
+Only the `dev` questions are used to tune the prompt, and they score 86–95%. The `test` questions, which only measure, score 74–82%. Runs vary by several points. CI reruns the evals when the prompt, schema or data code changes, and fails below 65%.
+
+The default model came from an earlier comparison, on 25 questions × 2 runs with only the 2025 data.
 
 | Model | Accuracy | US$ / question | p95 latency |
 | --- | --- | --- | --- |
@@ -87,23 +94,20 @@ flowchart LR
 | `gemma-4-26b-a4b` | 80% | 0.0002 | 3.5 s |
 | `qwen3-7-flash` | 76% | 0.0001 | 8.3 s |
 
-With 25 questions, runs vary by about ±5 points, so the top three were a tie; the default won on price. If a model is down, the API falls back to the next one in the list. CI reruns the evals whenever prompt, schema or data code changes, and fails below 65%.
+The top three were a tie at that sample size, and the default was the cheapest of them. If it is down, the API moves to the next model on its list.
 
-**Running on Render's free plan** (512 MB RAM, 0.1 CPU), measured with the same limits locally:
+## On the free plan
 
-| | |
+Measured locally with Render's limits, except the cold start.
+
+| What | Measured |
 | --- | --- |
-| Ready after `docker run` | ~23 s (AOT cache, Serial GC, 128 MB heap) |
-| Query worker replacement | ~5 s |
-| Query time | ~1 s |
-| Cold start after sleeping, on Render | ~40 s |
+| Ready after `docker run` | 25–28 s |
+| Cold start on Render | ~40 s |
+| A question, without the LLM's time | ~0.4 s |
 | Idle memory | ~175–190 MiB |
-| Memory-bomb query through the API | refused; peaks ~270 MiB, no OOM kill |
-| Image | ~239 MB compressed; database 74 MB and replays 24 MB for 2,075 games |
-
-**Cost guardrails:** US$ 0.11 per day in total, US$ 0.01 per client per day, and 5 questions a minute per IP. The prompt, which carries the whole schema, is mostly served from the provider's cache after the first question.
-
-**Security:** three red-team agents attack a local copy of the production container: white-box (reads the code), black-box (HTTP only) and prompt injection. Of the 19 white-box findings, 18 are fixed (one partly: the worker can still write to `/tmp`). The last, heavy queries from many IPs slowing everyone down, is mitigated: oversized joins are refused before they run, and per-IP backoff handles the rest. A few smaller black-box and prompt findings are still open (listed there). Every fixed hole becomes a regression test, and the prompt-injection attempts also became eval questions. Details in [docs/SECURITY.md](docs/SECURITY.md).
+| A query built to exhaust memory | refused, with a peak of ~270 MiB |
+| Image | ~239 MB compressed (database 74 MB, replays 24 MB) |
 
 ## Run it
 
@@ -112,7 +116,7 @@ Needs Java 25 and Node 26 (`mise install` in `api/` and `web/`) and pnpm (`mise 
 ```bash
 # 1. API (from api/)
 scripts/fetch-data.sh                          # raw match data from the Release
-./mvnw spring-boot:run -Dspring-boot.run.profiles=transform   # build the database (~20 s)
+./mvnw spring-boot:run -Dspring-boot.run.profiles=transform   # build the database (~40 s)
 echo 'LLM_API_KEY=your-key' > .env
 ./mvnw spring-boot:run                         # http://localhost:8080
 
@@ -123,34 +127,38 @@ pnpm install && pnpm dev                       # http://localhost:5173
 pnpm install && pnpm dev                       # localhost:8787; the site proxies /feedback
 ```
 
-Ask without the site:
+You can also ask without the site.
 
 ```bash
 curl localhost:8080/api/ask -H 'Content-Type: application/json' \
   -d '{"question":"Qual foi o first blood mais rápido de 2026?"}'
 ```
 
-## Test it
+## Tests
 
-| What | Command | Cost |
-| --- | --- | --- |
-| Backend: format, lint, tests, coverage | `cd api && ./mvnw verify` | free |
-| Front end: Prettier, tsc, Vitest, build | `cd web && pnpm run verify` | free |
-| Feedback Worker: Prettier, tsc, Vitest, bundle | `cd feedback && pnpm run verify` | free |
-| End to end, no LLM key | see below | free |
-| Docker image and sandbox | `scripts/docker-check.sh cblolz:dev` | free |
-| Answer accuracy (evals) | `./mvnw spring-boot:run -Dspring-boot.run.profiles=eval` | paid, ≤ US$ 0.10 |
-
-**End to end for free:** a fake LLM returns your question as the SQL, so you type SQL in the box.
+The tests never touch the network. Leaguepedia and the LLM are faked with fixtures.
 
 ```bash
-# from api/
+cd api && ./mvnw verify            # format, lint, tests, coverage
+cd web && pnpm run verify          # Prettier, tsc, Vitest, build
+cd feedback && pnpm run verify     # the same, and the Worker's bundle
+```
+
+The evals call the real LLM and stop at US$ 0.10. Run them from `api/`.
+
+```bash
+./mvnw spring-boot:run -Dspring-boot.run.profiles=eval
+```
+
+To try the whole app without an LLM key, use the fake LLM. It returns your question as the SQL, so you type SQL in the box. Run this from `api/`.
+
+```bash
 python3 -I scripts/fake-llm.py 18089 &
 ./mvnw -q package -DskipTests
 LLM_BASE_URL=http://localhost:18089 LLM_API_KEY=x java -jar target/cblolz-*.jar
 ```
 
-**Docker image** (from `api/`, after the two data steps above):
+To build the Docker image and check its sandbox, build the database first and run this from `api/`.
 
 ```bash
 scripts/package-data.sh
@@ -158,20 +166,18 @@ docker build -t cblolz:dev --build-context release=dist .
 scripts/docker-check.sh cblolz:dev
 ```
 
-Tests never touch the network: Leaguepedia and the LLM are faked with fixtures.
-
 ## Repository
 
 | Path | What |
 | --- | --- |
-| [`api/`](api/) | Java 25 + Spring Boot: ingestion, transform, query worker, API, evals, Dockerfile |
-| [`web/`](web/) | Vite + TypeScript site; the replay is in Vue |
-| [`feedback/`](feedback/) | Cloudflare Worker + D1 that stores right/wrong votes on answers |
-| [`docs/SECURITY.md`](docs/SECURITY.md) | Sandbox, API limits and what gets logged |
-| [`CLAUDE.md`](CLAUDE.md) | Full design notes, decisions and every command |
+| [`api/`](api/) | Java 25 and Spring Boot, with ingestion, transform, query worker, API, evals, Dockerfile |
+| [`web/`](web/) | Vue 3 and TypeScript, with Chart.js for the charts and PixiJS for the replay's map |
+| [`feedback/`](feedback/) | Cloudflare Worker and D1 for the votes on answers |
+| [`docs/SECURITY.md`](docs/SECURITY.md) | Sandbox, API limits, what gets logged and known risks |
+| [`CLAUDE.md`](CLAUDE.md) | Every design decision and command |
 
 ## License and credits
 
-Code under [MIT](LICENSE). Data derived from [Leaguepedia](https://lol.fandom.com) under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/); champion and item names from Riot's Data Dragon. The game icons in `web/src/replay/icons/` are Riot Games' art, outside the MIT license.
+Code is under [MIT](LICENSE). Data is derived from [Leaguepedia](https://lol.fandom.com) under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Champion and item names come from Riot's Data Dragon. The game icons in `web/src/replay/icons/` are Riot Games' art, outside the MIT license.
 
 cblolz isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
