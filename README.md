@@ -1,12 +1,14 @@
 # cblolz
 
-A site that answers questions about CBLOL, the Brazilian League of Legends league. Ask in Portuguese and it writes a short answer with the data behind it: a chart when there is something to compare, a replay when the answer is about one game.
+A site that answers questions about CBLOL, the Brazilian League of Legends league. Ask in Portuguese and it writes a short answer with the data behind it. Comparisons come with a chart, and answers about one game come with a replay.
 
 **[cblolz.netlify.app](https://cblolz.netlify.app/)**
 
-![Two questions asked on the site: titles per team since 2022, answered with a bar chart, and the longest game, whose replay plays on a map with the gold lead below](docs/demo.gif)
+![Two questions asked on the site. The first is titles per team since 2022, answered with a bar chart. The second is the longest game, whose replay plays on a map with the gold lead below](docs/demo.gif)
 
-An LLM writes SQL for each question, and the SQL runs on a read-only DuckDB file with 2,075 games. The data goes inside the games: who killed whom and at what second, when each item was bought, where all ten players stood every minute. So it can answer questions like these:
+An LLM writes SQL for each question, and the SQL runs on a read-only DuckDB file with 2,075 games. The data goes inside the games. It has who killed whom and at what second, when each item was bought and where all ten players stood every minute.
+
+Here are some questions it can answer.
 
 - Qual foi o first blood mais rápido de 2026? (*What was the fastest first blood of 2026?*)
 - Quem comprou o Gume do Infinito mais rápido em 2024? (*Who bought Infinity Edge the fastest in 2024?*)
@@ -33,7 +35,7 @@ flowchart LR
   Feedback --> D1[(D1 SQLite)]
 ```
 
-The database is built offline and ships inside the Docker image:
+The database is built offline and ships inside the Docker image.
 
 ```mermaid
 flowchart LR
@@ -55,7 +57,7 @@ CBLOL 2018–2024, LTA South 2025, CBLOL 2026 (Cup, splits and playoffs) and the
 | --- | --- |
 | End of game | Team and player stats, items, runes, summoner spells, draft, casts of each ability and summoner spell |
 | With the exact second | Kills, objectives, structures, item purchases and sales, level-ups |
-| Each minute | Every player's gold, XP, CS, damage and map position; each team's gold lead |
+| Each minute | Every player's gold, XP, CS, damage and map position, plus each team's gold lead |
 
 Wards placed over time are missing because Riot's timeline skips many of them. Games without Riot's data are left out, and before 2022 there are no level-up times, ability casts or turret plates.
 
@@ -63,29 +65,19 @@ Wards placed over time are missing because Riot's timeline skips many of them. G
 
 ### The SQL is untrusted
 
-Anyone can type anything into the question box, so the model's SQL is handled as if a stranger had written it. A validator parses it and lets through only known tables, functions and expression types. It then runs in its own process, with 320 MB of memory, no network, no environment variables and no way to read the API key. Seccomp stops it from starting other processes.
-
-The separate process is there because DuckDB's `memory_limit` doesn't cover every allocation and its query planning can't be interrupted. When a query runs away, the app kills that process and starts another in about 5 seconds, while the API stays up.
-
-The written answer has a fixed JSON shape and size, and its numbers are checked against the rows and the query. A question can still get odd text into its own answer; that and the other known risks are in [docs/SECURITY.md](docs/SECURITY.md).
-
-Three Claude Code agents attack a local copy of the production container: one reads the code, one only has HTTP and one tries prompt injection. Holes that get fixed get a regression test.
+The model's SQL is handled as if a stranger had written it. A validator allows only known tables and functions, then the query runs in its own process with a memory limit, no network and no access to the API key. If a query runs away, the app kills that process and the API stays up. Three Claude Code agents attack a local copy of the container, and fixed holes get a regression test. The controls and known risks are in [docs/SECURITY.md](docs/SECURITY.md).
 
 ### Every question has a budget
 
-The app runs the loop and calls the model at fixed points: at most 3 SQL attempts, 4 calls and 60 seconds per question. Before each call it reserves the most that call should cost. The limits are US$ 0.11 a day in total, and US$ 0.01 a day and 5 questions a minute per visitor.
+A question gets at most 3 SQL attempts, 4 LLM calls and 60 seconds. Spending is limited to US$ 0.11 a day in total and US$ 0.01 a day per visitor.
 
 ### Most of the work happens at build time
 
-A tenth of a CPU is too little to recompute much. Gold leads per minute and who took part in each kill are already tables, which also keeps the model's SQL simpler. Each replay is a file of about 12 KB that never touches the database. With all of it inside the image, a cold start downloads nothing and DuckDB runs with external access turned off.
-
-The build compares Leaguepedia with Riot's JSON game by game and stops on any mismatch that isn't on a short list of explained ones. The 2025 totals were also checked against gol.gg.
-
-DuckDB fits because the questions are sums, rankings and averages, and an embedded file needs no server.
+The database, the gold leads per minute and the replays are built ahead and ship inside the image, because a tenth of a CPU can't recompute much. The build also compares Leaguepedia with Riot's data game by game and stops on any unexplained mismatch.
 
 ### Votes become test cases
 
-Visitors can mark an answer right or wrong. The vote goes to a Cloudflare Worker with its own D1 database, so the API needs no writable database. After a manual review, a useful one can become an eval question.
+Visitors can mark an answer right or wrong. After a manual review, a useful vote can become an eval question.
 
 ## Accuracy
 
@@ -93,7 +85,7 @@ Most eval questions have a reference SQL and pass when the rows match it. The ot
 
 Only the `dev` questions are used to tune the prompt, and they score 86–95%. The `test` questions, which only measure, score 74–82%. Runs vary by several points. CI reruns the evals when the prompt, schema or data code changes, and fails below 65%.
 
-The default model came from an earlier comparison, on 25 questions × 2 runs with only the 2025 data:
+The default model came from an earlier comparison, on 25 questions × 2 runs with only the 2025 data.
 
 | Model | Accuracy | US$ / question | p95 latency |
 | --- | --- | --- | --- |
@@ -106,7 +98,7 @@ The top three were a tie at that sample size, and the default was the cheapest o
 
 ## On the free plan
 
-Measured locally with Render's limits, except the cold start:
+Measured locally with Render's limits, except the cold start.
 
 | What | Measured |
 | --- | --- |
@@ -135,7 +127,7 @@ pnpm install && pnpm dev                       # http://localhost:5173
 pnpm install && pnpm dev                       # localhost:8787; the site proxies /feedback
 ```
 
-Ask without the site:
+You can also ask without the site.
 
 ```bash
 curl localhost:8080/api/ask -H 'Content-Type: application/json' \
@@ -144,7 +136,7 @@ curl localhost:8080/api/ask -H 'Content-Type: application/json' \
 
 ## Tests
 
-The tests never touch the network: Leaguepedia and the LLM are faked with fixtures.
+The tests never touch the network. Leaguepedia and the LLM are faked with fixtures.
 
 ```bash
 cd api && ./mvnw verify            # format, lint, tests, coverage
@@ -152,13 +144,13 @@ cd web && pnpm run verify          # Prettier, tsc, Vitest, build
 cd feedback && pnpm run verify     # the same, and the Worker's bundle
 ```
 
-The evals call the real LLM and stop at US$ 0.10 (from `api/`):
+The evals call the real LLM and stop at US$ 0.10. Run them from `api/`.
 
 ```bash
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=eval
 ```
 
-To try the whole app without an LLM key, use the fake LLM. It returns your question as the SQL, so you type SQL in the box (from `api/`):
+To try the whole app without an LLM key, use the fake LLM. It returns your question as the SQL, so you type SQL in the box. Run this from `api/`.
 
 ```bash
 python3 -I scripts/fake-llm.py 18089 &
@@ -166,7 +158,7 @@ python3 -I scripts/fake-llm.py 18089 &
 LLM_BASE_URL=http://localhost:18089 LLM_API_KEY=x java -jar target/cblolz-*.jar
 ```
 
-To build the Docker image and check its sandbox (from `api/`, once the database is built):
+To build the Docker image and check its sandbox, build the database first and run this from `api/`.
 
 ```bash
 scripts/package-data.sh
@@ -178,7 +170,7 @@ scripts/docker-check.sh cblolz:dev
 
 | Path | What |
 | --- | --- |
-| [`api/`](api/) | Java 25 and Spring Boot: ingestion, transform, query worker, API, evals, Dockerfile |
+| [`api/`](api/) | Java 25 and Spring Boot, with ingestion, transform, query worker, API, evals, Dockerfile |
 | [`web/`](web/) | Vue 3 and TypeScript, with Chart.js for the charts and PixiJS for the replay's map |
 | [`feedback/`](feedback/) | Cloudflare Worker and D1 for the votes on answers |
 | [`docs/SECURITY.md`](docs/SECURITY.md) | Sandbox, API limits, what gets logged and known risks |
@@ -186,6 +178,6 @@ scripts/docker-check.sh cblolz:dev
 
 ## License and credits
 
-Code under [MIT](LICENSE). Data derived from [Leaguepedia](https://lol.fandom.com) under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/); champion and item names from Riot's Data Dragon. The game icons in `web/src/replay/icons/` are Riot Games' art, outside the MIT license.
+Code is under [MIT](LICENSE). Data is derived from [Leaguepedia](https://lol.fandom.com) under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Champion and item names come from Riot's Data Dragon. The game icons in `web/src/replay/icons/` are Riot Games' art, outside the MIT license.
 
 cblolz isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
