@@ -1,0 +1,9 @@
+# The default rules, plus the values that look like a secret and are public. Exact values only,
+# never a file or a rule: a real key next to them must still fail the scan.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Site token of Cloudflare Web Analytics: every visitor gets it in the page (web/vite.config.ts)"
+regexTarget = "secret"
+regexes = ['''^2ef8a5f3bd6f4431bc4194edf4ac118c$''']
