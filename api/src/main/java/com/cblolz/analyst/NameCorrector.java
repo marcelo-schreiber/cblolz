@@ -3,30 +3,38 @@ package com.cblolz.analyst;
 import com.cblolz.query.FixedQuery;
 import com.cblolz.query.QueryException;
 import com.cblolz.query.SqlExecutor;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.TreeMap;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
  * Fixes a misspelled player, team or champion in the generated SQL. The model copies the name as
- * the question wrote it ("tinows"), {@code LIKE '%tinows%'} matches nobody, and the user reads that
- * there is no data for a player the database has. DuckDB finds the most similar name ({@link
- * FixedQuery#CLOSEST_NAMES}); the answer then says which one it used, as somebody who never played
- * here may look like somebody who did. No LLM call and no prompt text.
+ * the question wrote it ("tinows"), the filter matches nobody, and the user reads that there is no
+ * data for a player the database has. Every quoted text of the SQL is looked up, however it is
+ * compared (=, IN, LIKE). DuckDB finds the most similar name ({@link FixedQuery#CLOSEST_NAMES});
+ * the answer then says which one it used, as somebody who never played here may look like somebody
+ * who did. No LLM call and no prompt text.
+ *
+ * <p>The question itself is not corrected: "mortes" is as close to Morttheus, and "para" to Parang,
+ * as "tinows" is to tinowns.
  */
 final class NameCorrector {
 
   private static final Logger log = LoggerFactory.getLogger(NameCorrector.class);
 
-  /** The text of a LIKE or ILIKE, how the prompt has names compared. */
-  private static final Pattern LIKE = Pattern.compile("(?i)(?<=like\\s{0,5}'%?)[^'%]+(?=%?')");
+  /** A quoted name (a column or its title, skipped) or a quoted text, as SQL writes them. */
+  private static final Pattern QUOTED = Pattern.compile("\"[^\"]*\"|'((?:[^']|'')*)'");
+
+  /** A text without its wildcards: whole for =, the parts between them for LIKE. */
+  private static final Pattern PART = Pattern.compile("[^%]+");
 
   private static final Pattern NOT_A_WORD = Pattern.compile("[^\\p{L}\\p{N}]+");
 
@@ -42,13 +50,18 @@ final class NameCorrector {
   }
 
   /**
-   * The SQL's LIKE texts are fixed. The words of the question are looked up too, only for the note:
-   * the model often fixes the name by itself, and whoever asked must see that as well.
+   * The SQL's quoted texts are fixed. The words of the question are looked up too, only for the
+   * note: the model often fixes the name by itself, and whoever asked must see that as well.
    */
   Corrected correct(String question, String sql) {
     Corrected unchanged = new Corrected(sql, List.of());
     Set<String> texts = new LinkedHashSet<>();
-    LIKE.matcher(sql).results().forEach(like -> texts.add(like.group()));
+    QUOTED
+        .matcher(sql)
+        .results()
+        .filter(quoted -> quoted.group(1) != null)
+        .flatMap(quoted -> PART.matcher(quoted.group(1)).results())
+        .forEach(part -> texts.add(part.group()));
     if (texts.isEmpty()) {
       return unchanged;
     }
@@ -71,10 +84,14 @@ final class NameCorrector {
       log.warn("Cannot look for misspelled names now: {}", e.getMessage());
       return unchanged;
     }
-    Map<String, String> closest = new TreeMap<>();
-    rows.forEach(row -> closest.put((String) row.get(0), (String) row.get(2)));
+    Map<String, List<Object>> closest = new HashMap<>();
+    rows.forEach(row -> closest.put((String) row.get(0), row));
     Set<String> searched = new HashSet<>();
-    texts.forEach(text -> searched.add(closest.getOrDefault(text, text).toLowerCase(Locale.ROOT)));
+    texts.forEach(text ->
+        searched.add(
+            closest.containsKey(text)
+                ? (String) closest.get(text).get(2)
+                : NOT_A_WORD.matcher(text).replaceAll("").toLowerCase(Locale.ROOT)));
     Set<String> notes = new LinkedHashSet<>();
     for (List<Object> row : rows) {
       // A question with the right name has no typo: in "o Robo roubo", "roubo" is just a word.
@@ -83,8 +100,28 @@ final class NameCorrector {
       }
     }
     return new Corrected(
-        LIKE.matcher(sql).replaceAll(like -> closest.getOrDefault(like.group(), "$0")),
+        QUOTED
+            .matcher(sql)
+            .replaceAll(quoted ->
+                Matcher.quoteReplacement(
+                    quoted.group(1) == null ? quoted.group() : fixed(quoted.group(1), closest))),
         List.copyOf(notes));
+  }
+
+  /**
+   * The quoted text with its misspelled names replaced: by the name as the database writes it, or,
+   * between wildcards, by its letters and digits, which is how the prompt has LIKE compare names.
+   */
+  private static String fixed(String text, Map<String, List<Object>> closest) {
+    int column = text.contains("%") ? 2 : 3;
+    String name =
+        PART.matcher(text)
+            .replaceAll(part ->
+                Matcher.quoteReplacement(
+                    closest.containsKey(part.group())
+                        ? ((String) closest.get(part.group()).get(column)).replace("'", "''")
+                        : part.group()));
+    return "'" + name + "'";
   }
 
   /**

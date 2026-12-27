@@ -105,7 +105,8 @@ class NameCorrectorTest {
 
   @Test
   void fixesEveryNameOfTheQueryAndNothingElse() {
-    String sql = "SELECT 'tinows' FROM x WHERE a ILIKE '%%%s%%' AND %s AND %s";
+    String sql =
+        "SELECT \"D'tinows\" FROM x WHERE a ILIKE '%%%s%%' AND %s AND %s AND r IN ('top', 'mid')";
     Corrected corrected =
         corrector.correct("", sql.formatted("Tinows", like("b", "cariock"), like("c", "loud")));
 
@@ -115,6 +116,19 @@ class NameCorrectorTest {
         .containsExactlyInAnyOrder(
             "Entendi \"tinows\" como o jogador tinowns.",
             "Entendi \"cariock\" como o jogador CarioK.");
+  }
+
+  /** Without wildcards the text must be the whole name, as the database writes it. */
+  @ParameterizedTest
+  @CsvSource({
+    "= 'tinows', = 'tinowns'",
+    "= 'dinquedo', = 'dyNquedo'",
+    "= 'Pain Gamming', = 'paiN Gaming'",
+    "'IN (''robbo'', ''tinowns'')', 'IN (''Robo'', ''tinowns'')'",
+  })
+  void fixesANameHoweverItIsCompared(String wrong, String right) {
+    String sql = "SELECT 1 FROM x WHERE p.nickname ";
+    assertThat(corrector.correct("", sql + wrong).sql()).isEqualTo(sql + right);
   }
 
   @Test
@@ -161,7 +175,7 @@ class NameCorrectorTest {
     String sql = "SELECT 1 FROM x WHERE " + like("p.nickname", "tinows");
 
     assertThat(busy.correct("", sql)).isEqualTo(new Corrected(sql, List.of()));
-    // Neither asks the worker: no LIKE, and more quoted text than the validator takes.
+    // Neither asks the worker: no text, and more quoted text than the validator takes.
     assertThat(corrector.correct("", "SELECT count(*) FROM games").notes()).isEmpty();
     assertThat(corrector.correct("", sql + " OR " + like("n", "x".repeat(1000))).notes()).isEmpty();
   }
