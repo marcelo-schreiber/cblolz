@@ -100,7 +100,9 @@ async function backToAnswer() {
   <main class="page" :class="{ answering: view !== null }" :hidden="replay !== null">
     <section class="frame hero" aria-labelledby="hero-title">
       <h1 id="hero-title" class="hero-title">Pergunte sobre o CBLOL</h1>
-      <p class="hero-lead">Splits, playoffs e séries de promoção de 2018 a 2026.</p>
+      <p class="hero-lead">
+        Splits, playoffs e séries de promoção de 2018 a 2026, com gráficos e replays.
+      </p>
       <AskForm
         ref="form"
         v-model="question"

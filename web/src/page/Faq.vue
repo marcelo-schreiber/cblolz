@@ -33,6 +33,15 @@ const open = ref(false);
         </div>
       </details>
       <details class="disclosure">
+        <summary>Tem gráficos e replays?</summary>
+        <div class="disclosure-body">
+          <p>
+            Sim. Comparações entre times ou anos costumam vir com gráfico. Respostas sobre um jogo
+            ou um lance têm um botão para assistir ao replay, com mapa, abates e ouro.
+          </p>
+        </div>
+      </details>
+      <details class="disclosure">
         <summary>Por que aparece 2027?</summary>
         <div class="disclosure-body">
           <p>É a promoção que vale vaga em 2027, jogada em 2026.</p>
