@@ -22,6 +22,9 @@ import org.junit.jupiter.api.io.TempDir;
 /** Builds the database from one real game (LOUD x paiN, LTA South 2025 Split 1, game 1). */
 class TransformerTest {
 
+  private static final List<TransformProperties.TeamNicknames> NICKNAMES =
+      List.of(new TransformProperties.TeamNicknames("paiN Gaming", List.of("Tradição")));
+
   static final Path FIXTURE = Path.of("src/test/resources/fixtures/raw-mini");
 
   /** Flamengo x Vorax, CBLOL 2021 Split 1: Riot's match-v4 JSON. */
@@ -144,12 +147,27 @@ class TransformerTest {
 
   @Test
   void aTeamIsFoundByItsOldNameAndByItsClub() {
-    assertThat(Transformer.allNames("LOUD", "LOUD")).isEqualTo("loud");
-    assertThat(Transformer.allNames("Vorax", "Liberty")).isEqualTo("vorax liberty");
-    assertThat(Transformer.allNames("KaBuM! e-Sports", "Leviatán"))
-        .isEqualTo("kabumesports leviatan");
+    assertThat(Transformer.allNames(List.of("LOUD", "LOUD"))).isEqualTo("loud");
+    assertThat(Transformer.allNames(List.of("Vorax", "Liberty"))).isEqualTo("vorax liberty");
+    assertThat(Transformer.allNames(List.of("KaBuM! e-Sports", "Leviatán")))
+        .isEqualTo("kabumesports leviatan leviatán");
     // The Ø has no accent to take off: a question may say "los", and the SQL "ls".
-    assertThat(Transformer.allNames("Los Grandes", "LØS")).isEqualTo("losgrandes los ls");
+    assertThat(Transformer.allNames(List.of("Los Grandes", "LØS")))
+        .isEqualTo("losgrandes los ls løs");
+  }
+
+  @Test
+  void aTeamIsFoundByItsShortNameItsRedirectedCodeAndItsNickname() throws Exception {
+    Path raw =
+        fixtureWith(
+            "cargo/team_redirects.json",
+            "\"AllName\": \"PaiN Gaming Academy\",\n  \"Page\": \"PaiN Gaming Academy\"",
+            "\"AllName\": \"PNG\",\n  \"Page\": \"PaiN Gaming\"");
+    Path db = dir.resolve("cblolz.duckdb");
+    transform(raw, db);
+
+    assertThat(query(db, "SELECT all_names FROM teams ORDER BY name"))
+        .containsExactly(List.of("loud"), List.of("paingaming pain png tradicao tradição"));
   }
 
   @Test
@@ -571,7 +589,7 @@ class TransformerTest {
       List<TransformProperties.AcceptedMismatch> acceptedMismatches) {
     return new Transformer(
             new ObjectMapper(),
-            new TransformProperties(raw, db, organizations, stages, acceptedMismatches))
+            new TransformProperties(raw, db, organizations, NICKNAMES, stages, acceptedMismatches))
         .run();
   }
 

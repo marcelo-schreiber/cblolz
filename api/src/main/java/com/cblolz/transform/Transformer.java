@@ -38,10 +38,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Function;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.slf4j.Logger;
@@ -63,6 +65,12 @@ public final class Transformer {
 
   /** Dragon souls came with the 2020 preseason; before it, a fourth dragon gave no soul. */
   private static final String FIRST_SOUL_VERSION = "9.23";
+
+  private static final String FIRST_VOID_GRUB_VERSION = "14.1";
+  private static final String FIRST_ATAKHAN_VERSION = "15.1";
+
+  /** A TeamRedirects name that is a team's code, like "VKS". */
+  private static final Pattern TEAM_CODE = Pattern.compile("[A-Z0-9]{2,5}");
 
   private final ObjectMapper json;
   private final RawSnapshot raw;
@@ -300,9 +308,20 @@ public final class Transformer {
         infoByPage.putIfAbsent(lower(row.get("OverviewPage")), row);
       }
       Map<String, String> pageByName = new HashMap<>();
+      Map<String, List<String>> codesByPage = new HashMap<>();
       for (Map<String, String> row : raw.cargo("team_redirects")) {
         pageByName.putIfAbsent(lower(row.get("AllName")), row.get("Page"));
+        // Only codes: a longer redirect is another name of the club, from another period.
+        if (TEAM_CODE.matcher(row.get("AllName")).matches()) {
+          codesByPage
+              .computeIfAbsent(lower(row.get("Page")), page -> new ArrayList<>())
+              .add(row.get("AllName"));
+        }
       }
+      Map<String, List<String>> nicknames = new HashMap<>();
+      properties
+          .teamNicknames()
+          .forEach(team -> nicknames.put(lower(team.team()), team.nicknames()));
       teamPageByName.putAll(pageByName);
       Map<String, String> spellingByName = new TreeMap<>();
       Map<String, LocalDateTime> lastPlayed = new HashMap<>();
@@ -342,7 +361,16 @@ public final class Transformer {
             lower(info.get("Name")).equals(lower(name)) ? blankToNull(info.get("Short")) : null);
         team.set(Teams.COUNTRY, blankToNull(info.get("Location")));
         team.set(Teams.ORGANIZATION, organizations.get(name));
-        team.set(Teams.ALL_NAMES, allNames(name, organizations.get(name)));
+        String club = organizations.get(name);
+        List<String> names = new ArrayList<>(List.of(name, club));
+        for (Map<String, String> page : Arrays.asList(info, infoByName.get(club))) {
+          if (page != null) { // An overridden organization may be no team's name.
+            names.add(Objects.requireNonNullElse(page.get("Short"), ""));
+            names.addAll(codesByPage.getOrDefault(lower(page.get("OverviewPage")), List.of()));
+          }
+        }
+        names.addAll(nicknames.getOrDefault(lower(name), List.of()));
+        team.set(Teams.ALL_NAMES, allNames(names));
         team.set(Teams.LEAGUEPEDIA_PAGE, info.get("OverviewPage"));
         teams.add(team);
         teamIds.put(lower(name), id);
@@ -756,9 +784,19 @@ public final class Transformer {
       row.set(TeamGameStats.DRAGON_SOUL, dragons.soulTeam == riotTeamId ? dragons.soulName : null);
       row.set(TeamGameStats.BARONS, objectives.path("baron").path("kills").asInt());
       row.set(TeamGameStats.RIFT_HERALDS, objectives.path("riftHerald").path("kills").asInt());
-      row.set(TeamGameStats.VOID_GRUBS, objectives.path("horde").path("kills").asInt());
-      // Atakhan only exists from 2025; absent means none.
-      row.set(TeamGameStats.ATAKHANS, objectives.path("atakhan").path("kills").asInt(0));
+      // NULL before the objective existed: a 0 would answer "none" about a game without it. After
+      // that, absent means none (some games of 15.2 have no Atakhan).
+      String version = riot.path("gameVersion").asText();
+      row.set(
+          TeamGameStats.VOID_GRUBS,
+          RawSnapshot.VERSION_ORDER.compare(version, FIRST_VOID_GRUB_VERSION) < 0
+              ? null
+              : objectives.path("horde").path("kills").asInt());
+      row.set(
+          TeamGameStats.ATAKHANS,
+          RawSnapshot.VERSION_ORDER.compare(version, FIRST_ATAKHAN_VERSION) < 0
+              ? null
+              : objectives.path("atakhan").path("kills").asInt());
       row.set(TeamGameStats.FIRST_BLOOD, objectives.path("champion").path("first").asBoolean());
       row.set(TeamGameStats.FIRST_TOWER, objectives.path("tower").path("first").asBoolean());
       row.set(TeamGameStats.FIRST_DRAGON, objectives.path("dragon").path("first").asBoolean());
@@ -878,7 +916,7 @@ public final class Transformer {
       row.set(
           PlayerGameStats.KEYSTONE,
           runes.get(styles.path(0).path("selections").path(0).path("perk").asInt()));
-      row.set(PlayerGameStats.PRIMARY_RUNE_TREE, runes.get(styles.path(0).path("style").asInt()));
+      row.set(PlayerGameStats.RUNE_TREE, runes.get(styles.path(0).path("style").asInt()));
       row.set(PlayerGameStats.SECONDARY_RUNE_TREE, runes.get(styles.path(1).path("style").asInt()));
       String spells = blankToNull(player.get("SummonerSpells"));
       row.set(
@@ -957,18 +995,27 @@ public final class Transformer {
   }
 
   /**
-   * What a question may call a team: its name then and its club's name now, so "Vorax" and
-   * "Liberty" both find the games of Vorax. Already in lower-case letters and digits, like the
-   * texts the prompt asks for: the model compares it with a plain LIKE. The "Ø" is there as "o" and
-   * left out ("los ls"), the two ways a question may be read.
+   * What a question may call a team: its name then, its club's name now, so "Vorax" and "Liberty"
+   * both find the games of Vorax, their short names ("vks") and what fans call it. Already in
+   * lower-case letters and digits, like the texts the prompt asks for: the model compares it with a
+   * plain LIKE. The "Ø" is there as "o" and left out ("los ls"), the two ways a question may be
+   * read, and a name with accents is there with them too: the model sometimes keeps them.
    */
-  static String allNames(String name, String organization) {
-    return Stream.of(name, organization)
+  static String allNames(List<String> names) {
+    return names.stream()
         .map(Transformer::lower)
-        .flatMap(text -> Stream.of(text.replace('ø', 'o'), text))
-        .map(text -> Normalizer.normalize(text, Normalizer.Form.NFD).replaceAll("[^a-z0-9]", ""))
+        .flatMap(text ->
+            Stream.of(
+                plainLetters(text.replace('ø', 'o')),
+                plainLetters(text),
+                Normalizer.normalize(text, Normalizer.Form.NFC).replaceAll("[^\\p{L}0-9]", "")))
+        .filter(text -> !text.isEmpty())
         .distinct()
         .collect(Collectors.joining(" "));
+  }
+
+  private static String plainLetters(String text) {
+    return Normalizer.normalize(text, Normalizer.Form.NFD).replaceAll("[^a-z0-9]", "");
   }
 
   static String role(String leaguepediaRole) {

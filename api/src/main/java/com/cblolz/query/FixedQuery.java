@@ -57,12 +57,13 @@ public enum FixedQuery {
         UNION SELECT kind, unnest(string_split(name, ' ')) FROM candidates
       ), known AS (
         SELECT name FROM candidates
+        UNION SELECT unnest(string_split(all_names, ' ')) FROM teams
         UNION SELECT unnest([real_name, country]) FROM players
         UNION SELECT unnest([team_name, organization]) FROM player_teams
         UNION SELECT unnest([name_pt, name_en]) FROM items
         UNION SELECT name FROM awards
         UNION SELECT keystone FROM player_game_stats
-        UNION SELECT primary_rune_tree FROM player_game_stats
+        UNION SELECT rune_tree FROM player_game_stats
         UNION SELECT league FROM games
         UNION SELECT competition FROM games
         UNION SELECT round_name FROM games

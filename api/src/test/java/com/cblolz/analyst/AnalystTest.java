@@ -134,6 +134,14 @@ class AnalystTest {
   }
 
   @Test
+  void aSumOverNothingIsNoData() {
+    llm.thenSql("SELECT sum(kills) AS kills FROM player_game_stats WHERE kills > 999")
+        .then("Não achei dados.");
+
+    assertThat(analyst().ask("Quantos abates?").data().rows()).isEmpty();
+  }
+
+  @Test
   void answersOnTheFirstTry() {
     llm.thenSql("SELECT count(*) AS games FROM games").then("A LTA South teve 1 jogo.");
 

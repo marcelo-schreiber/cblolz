@@ -14,7 +14,7 @@ Here are some questions it can answer.
 - Quem comprou o Gume do Infinito mais rápido em 2024? (*Who bought Infinity Edge the fastest in 2024?*)
 - Qual a taxa de vitória de quem tinha 5 mil de ouro de vantagem aos 15 minutos em 2026? (*How often did a team with a 5k gold lead at 15 minutes win in 2026?*)
 
-It gets about 85% of its 38 eval questions right. A question costs about US$ 0.0001, and the API runs on Render's free plan, with 512 MB of RAM and a tenth of a CPU.
+It gets about 94% of its 48 eval questions right. A question costs about US$ 0.0001, and the API runs on Render's free plan, with 512 MB of RAM and a tenth of a CPU.
 
 ## How it works
 
@@ -81,9 +81,9 @@ Visitors can mark an answer right or wrong. After a manual review, a useful vote
 
 ## Accuracy
 
-Most eval questions have a reference SQL and pass when the rows match it. The others check that the app refuses what it should, or says it has no data. No LLM grades another. The last two full runs on the current data got 84% and 86%.
+Most eval questions have a reference SQL and pass when the rows match it. The others check that the app refuses what it should, or says it has no data. No LLM grades another. The last three full runs got between 94% and 96%.
 
-Only the `dev` questions are used to tune the prompt, and they score 86–95%. The `test` questions, which only measure, score 74–82%. Runs vary by several points. CI reruns the evals when the prompt, schema or data code changes, and fails below 65%.
+Only the `dev` questions are used to tune the prompt, and they score 91–97%. The `test` questions, which only measure, score 92–100%. Runs vary by several points. CI reruns the evals when the prompt, schema or data code changes, and fails below 65%.
 
 The default model came from an earlier comparison, on 25 questions × 2 runs with only the 2025 data.
 

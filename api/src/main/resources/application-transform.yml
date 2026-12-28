@@ -24,6 +24,15 @@ transform:
     # Flamengo left (user decision).
     - team: Flamengo Esports
       organization: Flamengo Esports
+  # What fans call a team, for teams.all_names (how a question finds it). Only what Leaguepedia does
+  # not have: its short names (VKS, IDM) are already there. One entry per name the club played under.
+  team-nicknames:
+    - team: Flamengo Esports
+      nicknames: [mengão, mengo]
+    - team: Flamengo Los Grandes
+      nicknames: [mengão, mengo]
+    - team: Flamengo MDL
+      nicknames: [mengão, mengo]
   # Playoff tabs of tournament pages that are not playoffs pages (Leaguepedia's IsPlayoffs is per
   # page). Every such page with a tab other than "Week N" or "Day N" must be listed, even with no
   # playoff tabs: the transform stops otherwise. Check the format on the tournament page.

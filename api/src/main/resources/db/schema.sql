@@ -16,10 +16,10 @@ CREATE TABLE teams (
 COMMENT ON TABLE teams IS 'Times, uma linha por nome com que um clube jogou.';
 COMMENT ON COLUMN teams.id IS 'Identificador.';
 COMMENT ON COLUMN teams.name IS 'Nome usado nos jogos, ex.: ''LOUD'', ''paiN Gaming'', ''Vivo Keyd Stars''.';
-COMMENT ON COLUMN teams.short_name IS 'Sigla, ex.: ''PAIN'', ''FUR'', ''VKS''. NULL em nomes antigos.';
+COMMENT ON COLUMN teams.short_name IS 'Sigla, ex.: ''PAIN'', ''FUR'', ''KBM''. NULL em nomes antigos.';
 COMMENT ON COLUMN teams.country IS 'País, em inglês.';
 COMMENT ON COLUMN teams.organization IS 'Clube: o mesmo em todos os nomes que ele teve (''Isurus'' reúne ''Isurus Estral'' e ''Isurus'').';
-COMMENT ON COLUMN teams.all_names IS 'Nomes do time e do clube, já em minúsculas e números, só para filtrar por time: LIKE ''%intz%''. Acha também os nomes antigos. O RED é ''redcanids'' (''red'' acharia o Redemption).';
+COMMENT ON COLUMN teams.all_names IS 'Nomes e siglas do time e do clube, já em minúsculas e números, só para filtrar por time: LIKE ''%intz%''. Acha também os nomes antigos. O RED é ''redcanids'' (''red'' acharia o Redemption).';
 COMMENT ON COLUMN teams.leaguepedia_page IS 'Página atual do time no Leaguepedia.';
 
 CREATE TABLE players (
@@ -64,7 +64,7 @@ CREATE TABLE items (
 );
 COMMENT ON TABLE items IS 'Itens de League of Legends.';
 COMMENT ON COLUMN items.id IS 'Identificador na Riot.';
-COMMENT ON COLUMN items.name_pt IS 'Nome em português, ex.: ''Gume do Infinito''.';
+COMMENT ON COLUMN items.name_pt IS 'Nome em português, ex.: ''Gume do Infinito''. Filtre com ILIKE ''%gume do infinito%''.';
 COMMENT ON COLUMN items.name_en IS 'Nome em inglês, ex.: ''Infinity Edge''.';
 COMMENT ON COLUMN items.total_cost IS 'Preço em ouro.';
 
@@ -92,8 +92,8 @@ CREATE TABLE games (
 COMMENT ON TABLE games IS 'Uma linha por jogo (mapa). Os jogos de uma série (melhor de N) têm o mesmo series_id.';
 COMMENT ON COLUMN games.id IS 'Identificador na Riot.';
 COMMENT ON COLUMN games.series_id IS 'Série (confronto).';
-COMMENT ON COLUMN games.game_in_series IS 'Número do jogo na série.';
-COMMENT ON COLUMN games.best_of IS 'Melhor de 1, 3 ou 5.';
+COMMENT ON COLUMN games.game_in_series IS 'Número do jogo na série. Foi ao quinto jogo: game_in_series = 5.';
+COMMENT ON COLUMN games.best_of IS 'Melhor de 1, 3 ou 5 (o formato, não quantos jogos teve).';
 COMMENT ON COLUMN games.league IS '''CBLOL'' ou ''LTA South'' (LTA Sul): a mesma liga brasileira (em 2025 o CBLOL fez parte da LTA). Sem ano, ou em vários anos, não filtre league.';
 COMMENT ON COLUMN games.tournament IS 'Ex.: ''CBLOL 2024 Split 2 Playoffs'', ''LTA South 2025 Split 3'', ''CBLOL Cup 2026''.';
 COMMENT ON COLUMN games.year IS 'Ano da temporada, nem sempre o ano em que foi jogado: a promoção para 2027 foi jogada em 2026 e tem year = 2027. Ano do calendário: year(start_time_utc).';
@@ -127,8 +127,8 @@ CREATE TABLE team_game_stats (
   dragon_soul VARCHAR,
   barons INTEGER NOT NULL,
   rift_heralds INTEGER NOT NULL,
-  void_grubs INTEGER NOT NULL,
-  atakhans INTEGER NOT NULL,
+  void_grubs INTEGER,
+  atakhans INTEGER,
   first_blood BOOLEAN NOT NULL,
   first_tower BOOLEAN NOT NULL,
   first_dragon BOOLEAN NOT NULL,
@@ -153,8 +153,8 @@ COMMENT ON COLUMN team_game_stats.elder_dragons IS 'Dragões Anciões.';
 COMMENT ON COLUMN team_game_stats.dragon_soul IS 'Alma de dragão, desde 2020: ''Infernal'', ''Mountain'' (montanha), ''Ocean'' (oceano), ''Cloud'' (nuvens), ''Hextech'', ''Chemtech''. NULL sem alma.';
 COMMENT ON COLUMN team_game_stats.barons IS 'Barões.';
 COMMENT ON COLUMN team_game_stats.rift_heralds IS 'Arautos.';
-COMMENT ON COLUMN team_game_stats.void_grubs IS 'Vastilarvas, desde 2024.';
-COMMENT ON COLUMN team_game_stats.atakhans IS 'Atakhans, desde 2025.';
+COMMENT ON COLUMN team_game_stats.void_grubs IS 'Vastilarvas, desde 2024 (NULL antes).';
+COMMENT ON COLUMN team_game_stats.atakhans IS 'Atakhans, desde 2025 (NULL antes).';
 COMMENT ON COLUMN team_game_stats.first_blood IS 'Fez o first blood.';
 COMMENT ON COLUMN team_game_stats.first_tower IS 'Destruiu a primeira torre.';
 COMMENT ON COLUMN team_game_stats.first_dragon IS 'Abateu o primeiro dragão.';
@@ -215,7 +215,7 @@ CREATE TABLE player_game_stats (
   items INTEGER[] NOT NULL,
   trinket INTEGER,
   keystone VARCHAR,
-  primary_rune_tree VARCHAR,
+  rune_tree VARCHAR,
   secondary_rune_tree VARCHAR,
   summoner_spells VARCHAR[],
   PRIMARY KEY (game_id, player_id)
@@ -273,8 +273,8 @@ COMMENT ON COLUMN player_game_stats.max_cs_advantage IS 'Maior vantagem de CS na
 COMMENT ON COLUMN player_game_stats.time_dead_seconds IS 'Segundos morto, desde 2022.';
 COMMENT ON COLUMN player_game_stats.items IS 'Inventário final (items.id).';
 COMMENT ON COLUMN player_game_stats.trinket IS 'Trinket final (items.id).';
-COMMENT ON COLUMN player_game_stats.keystone IS 'Runa principal, em inglês, ex.: ''Conqueror''.';
-COMMENT ON COLUMN player_game_stats.primary_rune_tree IS '''Precision'', ''Domination'', ''Sorcery'', ''Resolve'' ou ''Inspiration''.';
+COMMENT ON COLUMN player_game_stats.keystone IS 'Runa principal, em inglês, ex.: ''Conqueror''. "Qual runa mais..." é "leader": QUALIFY rank() = 1.';
+COMMENT ON COLUMN player_game_stats.rune_tree IS 'Árvore da keystone: ''Precision'', ''Domination'', ''Sorcery'', ''Resolve'' ou ''Inspiration''.';
 COMMENT ON COLUMN player_game_stats.secondary_rune_tree IS 'Árvore secundária, mesmos valores.';
 COMMENT ON COLUMN player_game_stats.summoner_spells IS 'Feitiços, em inglês, ex.: ''Flash'', ''Teleport'', ''Ignite''.';
 
