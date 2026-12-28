@@ -375,24 +375,24 @@ final class TimelineRows {
               "Frame %d has no participant %d".formatted(minute, entry.getKey()));
         }
         Participant p = entry.getValue();
-        int jungle = Transformer.requiredInt(state, "jungleMinionsKilled");
+        int jungle = Values.requiredInt(state, "jungleMinionsKilled");
         Row row = PlayerFrames.TABLE.row();
         row.set(PlayerFrames.GAME_ID, gameId);
         row.set(PlayerFrames.PLAYER_ID, p.playerId());
         row.set(PlayerFrames.TEAM_ID, p.teamId());
         row.set(PlayerFrames.ROLE, p.role());
         row.set(PlayerFrames.MINUTE, minute);
-        row.set(PlayerFrames.TOTAL_GOLD, Transformer.requiredInt(state, "totalGold"));
-        row.set(PlayerFrames.CURRENT_GOLD, Transformer.requiredInt(state, "currentGold"));
-        row.set(PlayerFrames.XP, Transformer.requiredInt(state, "xp"));
-        row.set(PlayerFrames.LEVEL, Transformer.requiredInt(state, "level"));
-        row.set(PlayerFrames.CS, Transformer.requiredInt(state, "minionsKilled") + jungle);
+        row.set(PlayerFrames.TOTAL_GOLD, Values.requiredInt(state, "totalGold"));
+        row.set(PlayerFrames.CURRENT_GOLD, Values.requiredInt(state, "currentGold"));
+        row.set(PlayerFrames.XP, Values.requiredInt(state, "xp"));
+        row.set(PlayerFrames.LEVEL, Values.requiredInt(state, "level"));
+        row.set(PlayerFrames.CS, Values.requiredInt(state, "minionsKilled") + jungle);
         row.set(PlayerFrames.JUNGLE_CS, jungle);
         row.set(
             PlayerFrames.DAMAGE_TO_CHAMPIONS,
-            Transformer.intOrNull(state.path("damageStats"), "totalDamageDoneToChampions"));
-        int x = Transformer.requiredInt(state.path("position"), "x");
-        int y = Transformer.requiredInt(state.path("position"), "y");
+            Values.intOrNull(state.path("damageStats"), "totalDamageDoneToChampions"));
+        int x = Values.requiredInt(state.path("position"), "x");
+        int y = Values.requiredInt(state.path("position"), "y");
         row.set(PlayerFrames.POSITION_X, x);
         row.set(PlayerFrames.POSITION_Y, y);
         // The river is x + y = 15000, the blue base below it.
@@ -447,9 +447,9 @@ final class TimelineRows {
       Participant participant = participant(p.path("participantId").asInt(), "participantId");
       int[] counted = byPlayer.getOrDefault(participant.playerId(), new int[3]);
       int[] expected = {
-        Transformer.requiredInt(p, "kills"),
-        Transformer.requiredInt(p, "deaths"),
-        Transformer.requiredInt(p, "assists")
+        Values.requiredInt(p, "kills"),
+        Values.requiredInt(p, "deaths"),
+        Values.requiredInt(p, "assists")
       };
       if (counted[0] != expected[0] || counted[1] != expected[1] || counted[2] != expected[2]) {
         mismatch(
@@ -463,7 +463,7 @@ final class TimelineRows {
                     expected[1],
                     expected[2]));
       }
-      int finalLevel = Transformer.requiredInt(p, "champLevel");
+      int finalLevel = Values.requiredInt(p, "champLevel");
       if (!hasLevelUps) {
         checkLastFrame(p, participant.playerId(), finalLevel);
       } else if (levels.getOrDefault(participant.playerId(), 1) != finalLevel) {
@@ -507,7 +507,7 @@ final class TimelineRows {
         last = frame;
       }
     }
-    int finalGold = Transformer.requiredInt(p, "goldEarned");
+    int finalGold = Values.requiredInt(p, "goldEarned");
     if (last != null
         && (last.get(PlayerFrames.LEVEL) > finalLevel
             || last.get(PlayerFrames.TOTAL_GOLD) > finalGold)) {

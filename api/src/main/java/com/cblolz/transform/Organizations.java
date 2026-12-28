@@ -1,11 +1,12 @@
 package com.cblolz.transform;
 
+import static com.cblolz.transform.Values.lower;
+
 import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -154,9 +155,5 @@ final class Organizations {
       key = next;
     }
     return root;
-  }
-
-  private static String lower(String value) {
-    return value == null ? "" : value.toLowerCase(Locale.ROOT);
   }
 }

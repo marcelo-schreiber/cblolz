@@ -144,12 +144,11 @@ class TransformerTest {
 
   @Test
   void aTeamIsFoundByItsOldNameAndByItsClub() {
-    assertThat(Transformer.allNames("LOUD", "LOUD")).isEqualTo("loud");
-    assertThat(Transformer.allNames("Vorax", "Liberty")).isEqualTo("vorax liberty");
-    assertThat(Transformer.allNames("KaBuM! e-Sports", "Leviatán"))
-        .isEqualTo("kabumesports leviatan");
+    assertThat(TeamRows.allNames("LOUD", "LOUD")).isEqualTo("loud");
+    assertThat(TeamRows.allNames("Vorax", "Liberty")).isEqualTo("vorax liberty");
+    assertThat(TeamRows.allNames("KaBuM! e-Sports", "Leviatán")).isEqualTo("kabumesports leviatan");
     // The Ø has no accent to take off: a question may say "los", and the SQL "ls".
-    assertThat(Transformer.allNames("Los Grandes", "LØS")).isEqualTo("losgrandes los ls");
+    assertThat(TeamRows.allNames("Los Grandes", "LØS")).isEqualTo("losgrandes los ls");
   }
 
   @Test
@@ -543,7 +542,7 @@ class TransformerTest {
 
   @Test
   void unescapesHtmlFromInfoboxes() {
-    assertThat(Transformer.unescapeHtml("Gabriel&nbsp;Agust&amp;n")).isEqualTo("Gabriel Agust&n");
+    assertThat(Values.unescapeHtml("Gabriel&nbsp;Agust&amp;n")).isEqualTo("Gabriel Agust&n");
   }
 
   static Transformer.Report transform(Path raw, Path db) {

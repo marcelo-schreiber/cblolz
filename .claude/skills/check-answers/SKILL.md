@@ -12,7 +12,7 @@ It calls the real LLM. One run of 40 questions costs less than US$ 0.01 and is t
 user before spending more. Run everything from `api/`.
 
 1. **Read** `evals/dataset.yaml` (format, and what is already asked), `src/main/resources/db/schema.sql`
-   and **Weak spots** in `CLAUDE.md`.
+   and **Weak spots** in `.claude/rules/evals.md`.
 
 2. **Write about 40 questions** in Portuguese, as a fan would type them: short, with nicknames, slang and
    typos. Cover what the dataset does not. Traps worth trying: clubs that changed names, ties, promotion

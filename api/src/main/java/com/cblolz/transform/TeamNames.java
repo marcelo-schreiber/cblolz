@@ -1,9 +1,10 @@
 package com.cblolz.transform;
 
+import static com.cblolz.transform.Values.lower;
+
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 
@@ -65,9 +66,5 @@ final class TeamNames {
       }
     }
     return exact;
-  }
-
-  private static String lower(String value) {
-    return value == null ? "" : value.toLowerCase(Locale.ROOT);
   }
 }

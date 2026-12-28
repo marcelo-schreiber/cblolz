@@ -4,7 +4,8 @@ name: Data refresh
 # image with them, publishes the next Release and opens a pull request that makes the Dockerfile use
 # it. The site changes only when that pull request is merged. With no new games it stops after a few
 # requests. A red run right after a round usually means Leaguepedia does not have every game yet
-# (the log names them): the next run tries again.
+# (the log names them): the next run tries again. It is also red when Leaguepedia changed the results
+# of an old tournament: the summary lists the changes and the code that accepts them.
 on:
   schedule:
     # Monday and Tuesday, 9:17 in Brasília (not on the hour, when GitHub's scheduler is busiest).
@@ -19,6 +20,10 @@ on:
         description: "Also without new games (VOD links, placings and awards arrive later)"
         type: boolean
         default: false
+      accept-changes:
+        description: "Code of a held run: accepts exactly the changes to old results it listed"
+        type: string
+        default: ""
 
 permissions: {}
 
@@ -64,6 +69,7 @@ jobs:
           LEAGUEPEDIA_BOT_USER: ${{ secrets.LEAGUEPEDIA_BOT_USER }}
           LEAGUEPEDIA_BOT_PASSWORD: ${{ secrets.LEAGUEPEDIA_BOT_PASSWORD }}
           FORCE: ${{ inputs.force || 'false' }}
+          ACCEPT_CHANGES: ${{ inputs.accept-changes || '' }}
         run: |
           if [[ -z $LEAGUEPEDIA_BOT_USER || -z $LEAGUEPEDIA_BOT_PASSWORD ]]; then
             echo "::error::Missing LEAGUEPEDIA_BOT_USER or LEAGUEPEDIA_BOT_PASSWORD in the 'data' environment"
@@ -75,6 +81,10 @@ jobs:
           scripts/refresh-data.sh "${args[@]}" || code=$?
           if [[ $code == 3 ]]; then
             echo "::error::Leaguepedia does not have every game yet (see the log). The next run tries again."
+          fi
+          if [[ $code == 4 ]]; then
+            echo "::error::Leaguepedia changed old results: read the run's summary."
+            head -c 900000 build/refresh/out/held.md >> "$GITHUB_STEP_SUMMARY"
           fi
           if [[ $code != 0 ]]; then exit "$code"; fi
           status=$(cat build/refresh/out/status)
