@@ -14,7 +14,7 @@ Here are some questions it can answer.
 - Quem comprou o Gume do Infinito mais rápido em 2024? (*Who bought Infinity Edge the fastest in 2024?*)
 - Qual a taxa de vitória de quem tinha 5 mil de ouro de vantagem aos 15 minutos em 2026? (*How often did a team with a 5k gold lead at 15 minutes win in 2026?*)
 
-It gets about 85% of its 38 eval questions right. A question costs about US$ 0.0001, and the API runs on Render's free plan, with 512 MB of RAM and a tenth of a CPU.
+It gets about 95% of its 59 eval questions right, and 90% of the 30 that never shaped the prompt. A question costs about US$ 0.0001, and the API runs on Render's free plan, with 512 MB of RAM and a tenth of a CPU.
 
 ## How it works
 
@@ -65,7 +65,7 @@ Wards placed over time are missing because Riot's timeline skips many of them. G
 
 ### The SQL is untrusted
 
-The model's SQL is handled as if a stranger had written it. A validator allows only known tables and functions, then the query runs in its own process with a memory limit, no network and no access to the API key. If a query runs away, the app kills that process and the API stays up. Three Claude Code agents attack a local copy of the container, and fixed holes get a regression test. The controls and known risks are in [docs/SECURITY.md](docs/SECURITY.md).
+The model's SQL is handled as if a stranger had written it. A validator allows only known tables and functions, then the query runs in its own process with a memory limit, no network and no access to the API key. If a query runs away, the app kills that process and the API stays up. Five Claude Code agents attack local copies of the API, the prompt, the site and the data pipeline, and fixed holes get a regression test. The controls and known risks are in [docs/SECURITY.md](docs/SECURITY.md).
 
 ### Every question has a budget
 
@@ -81,9 +81,14 @@ Visitors can mark an answer right or wrong. After a manual review, a useful vote
 
 ## Accuracy
 
-Most eval questions have a reference SQL and pass when the rows match it. The others check that the app refuses what it should, or says it has no data. No LLM grades another. The last two full runs on the current data got 84% and 86%.
+Most eval questions have a reference SQL and pass when the rows match it. The others check that the app refuses what it should, or says it has no data. No LLM grades another. Most reference answers were checked by hand against another site, usually [gol.gg](https://gol.gg).
 
-Only the `dev` questions are used to tune the prompt, and they score 86–95%. The `test` questions, which only measure, score 74–82%. Runs vary by several points. CI reruns the evals when the prompt, schema or data code changes, and fails below 65%.
+| Questions | Accuracy | What it says |
+| --- | --- | --- |
+| 29 `dev` | 100% | The prompt was tuned on these, so this only shows that nothing broke |
+| 30 `test` | 90% | These only measure. Expect something near this on a new question |
+
+Measured on 2026-12-28, with `dev` asked once and `test` twice. Runs vary by a few points. The misses in `test` are about series, like counting how many went to a fifth game. CI reruns the evals when the prompt, schema or data code changes, and fails below 85%.
 
 The default model came from an earlier comparison, on 25 questions × 2 runs with only the 2025 data.
 
@@ -178,6 +183,6 @@ scripts/docker-check.sh cblolz:dev
 
 ## License and credits
 
-Code is under [MIT](LICENSE). Data is derived from [Leaguepedia](https://lol.fandom.com) under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Champion and item names come from Riot's Data Dragon. The game icons in `web/src/replay/icons/` are Riot Games' art, outside the MIT license.
+Code is under [MIT](LICENSE), and [NOTICE](NOTICE) says what is not. Data is derived from [Leaguepedia](https://lol.fandom.com) under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Champion and item names come from Riot's Data Dragon. The game icons in `web/src/replay/icons/` are Riot Games' art, outside the MIT license.
 
 cblolz isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
