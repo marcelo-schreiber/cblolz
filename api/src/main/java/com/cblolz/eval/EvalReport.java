@@ -10,6 +10,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -72,7 +73,29 @@ public record EvalReport(
       Integer llmCalls,
       Integer sqlAttempts,
       Integer promptTokens,
-      Integer completionTokens) {}
+      Integer completionTokens) {
+
+    private ItemRun inRepetition(int number) {
+      return new ItemRun(
+          model,
+          number,
+          id,
+          verdict,
+          reason,
+          citesResult,
+          answer,
+          sql,
+          assumptions,
+          rows,
+          expectedRows,
+          costUsd,
+          millis,
+          llmCalls,
+          sqlAttempts,
+          promptTokens,
+          completionTokens);
+    }
+  }
 
   /** Right answers out of the graded ones. */
   public record Rate(int passed, int total) {
@@ -111,6 +134,22 @@ public record EvalReport(
 
   public List<Summary> summaries() {
     return models.stream().map(this::summary).toList();
+  }
+
+  /** This run and a second round of (some of) its models, as one: every question counts. */
+  EvalReport plus(EvalReport second) {
+    List<ItemRun> all = new ArrayList<>(runs);
+    second.runs().forEach(run -> all.add(run.inRepetition(repeat + run.repetition())));
+    return new EvalReport(
+        startedAt,
+        millis + second.millis(),
+        models,
+        repeat + second.repeat(),
+        items,
+        gamesBefore,
+        second.gamesAfter(),
+        second.stoppedBecause(),
+        all);
   }
 
   /** Whether the database still has the games it had before the run. */

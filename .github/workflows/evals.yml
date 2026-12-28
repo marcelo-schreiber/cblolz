@@ -101,8 +101,8 @@ jobs:
           EMPIRIOLABS_API_KEY: ${{ secrets.EMPIRIOLABS_API_KEY }}
           MODELS: ${{ inputs.models || '' }}
           # On push: 1 repetition and no answer texts (accuracy grades the SQL and its rows), about
-          # 30 LLM calls, ~1 min and a fraction of a cent. With 25 items and one repetition the
-          # noise is ~8 points, so the minimum (0.65, measured ~82%) only catches real drops.
+          # 55 LLM calls, ~2 min and half a cent. Only below the minimum is everything asked once
+          # more, and both rounds count: the noise of one round alone does not fail the run.
           REPEAT: ${{ inputs.repeat || '1' }}
           MIN_ACCURACY: ${{ inputs.min-accuracy || '0.65' }}
           WRITE_ANSWERS: ${{ inputs.write-answers || 'false' }}

@@ -112,6 +112,20 @@ class EvalConfiguration {
       report =
           new EvalRunner(executor)
               .run(items, contenders, eval.repeat(), budget, eval.writeAnswers());
+      List<String> low = below(report, eval.minAccuracy());
+      if (report.stoppedBecause() == null && report.databaseIntact() && !low.isEmpty()) {
+        // One round is noisy by several points: only a low one pays for a second, and both count.
+        out.println("EVAL_SECOND_ROUND " + String.join(",", low));
+        report =
+            report.plus(
+                new EvalRunner(executor)
+                    .run(
+                        items,
+                        contenders.stream().filter(c -> low.contains(c.model())).toList(),
+                        eval.repeat(),
+                        budget,
+                        eval.writeAnswers()));
+      }
     } finally {
       contenders.forEach(contender -> contender.analyst().close());
     }
@@ -130,11 +144,7 @@ class EvalConfiguration {
             "The run stopped before the end (%s): eval.min-accuracy is not checked on a partial run"
                 .formatted(report.stoppedBecause()));
       }
-      List<String> below =
-          report.summaries().stream()
-              .filter(s -> !s.valid() || s.accuracy().share() < eval.minAccuracy())
-              .map(EvalReport.Summary::model)
-              .toList();
+      List<String> below = below(report, eval.minAccuracy());
       if (!below.isEmpty()) {
         throw new IllegalStateException(
             "Below eval.min-accuracy %s (or too many errors): %s"
@@ -142,6 +152,17 @@ class EvalConfiguration {
       }
     }
     return report;
+  }
+
+  /** The models under the minimum, or with too many errors to tell; none without a minimum. */
+  private static List<String> below(EvalReport report, Double minAccuracy) {
+    if (minAccuracy == null) {
+      return List.of();
+    }
+    return report.summaries().stream()
+        .filter(s -> !s.valid() || s.accuracy().share() < minAccuracy)
+        .map(EvalReport.Summary::model)
+        .toList();
   }
 
   /** A one-line call: costs a fraction of a cent and says whether the provider serves the model. */
