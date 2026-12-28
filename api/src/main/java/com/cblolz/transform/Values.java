@@ -27,6 +27,7 @@ final class Values {
     return value.asInt();
   }
 
+  /** A number {@link MatchV4} may mark as unknown (JSON null); a missing field still throws. */
   static Integer intOrNull(JsonNode node, String field) {
     return node.path(field).isNull() ? null : Integer.valueOf(requiredInt(node, field));
   }
@@ -76,6 +77,7 @@ final class Values {
     return lower(value).replaceAll("[^a-z]", "");
   }
 
+  /** Leaguepedia times look like "2025-01-25 17:00:00" (UTC). */
   static LocalDateTime utcTime(String text) {
     return LocalDateTime.parse(text.strip().replace(' ', 'T'));
   }

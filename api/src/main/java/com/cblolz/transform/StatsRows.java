@@ -285,6 +285,7 @@ final class StatsRows {
     throw new IllegalStateException("Riot JSON has no team " + teamId);
   }
 
+  /** Dragon kills from the timeline, split into elemental and Elder, plus who got the soul. */
   record Dragons(
       Map<Integer, Integer> elemental, Map<Integer, Integer> elder, int soulTeam, String soulName) {
 

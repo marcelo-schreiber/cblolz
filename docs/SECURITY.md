@@ -149,7 +149,7 @@ The data comes from Leaguepedia, a wiki anyone can edit. Before a new version of
 ## Known risks
 
 - A false fact on Leaguepedia that agrees with itself passes the checks. In the results, awards,
-  games and series of a tournament that ended more than 30 days ago, a change stops the refresh until
+  series and games (who played and the draft too) of a tournament that ended more than 30 days ago, a change stops the refresh until
   a person accepts exactly that list. Anywhere else (a recent tournament, a stint at a team, a
   player's page) only the list of changes in the pull request shows it, to who reviews it.
 - A flood of requests from one machine to `/api/status` or `/actuator/health` gets a cheap `429`,

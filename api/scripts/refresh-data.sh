@@ -88,8 +88,8 @@ if [[ -s $WORK/held.txt ]]; then
     echo held > "$OUT/status"
     {
       echo "**Held: Leaguepedia changed the results of tournaments that ended long ago.** Nothing was built or published."
+      echo "If all the changes below are right, run it again the same way (with \`force\`, if this run had it) and the code \`$code\` (\`accept-changes\` in the workflow, \`ACCEPT_CHANGES\` here). The code is for these changes only. If not, revert them on Leaguepedia."
       block "$(cat "$WORK/held.txt")"
-      echo "If all of them are right, run it again with the code \`$code\` (\`accept-changes\` in the workflow, \`ACCEPT_CHANGES\` here). The code is for these changes only. If not, revert them on Leaguepedia."
     } > "$OUT/held.md"
     cat "$OUT/held.md" >&2
     exit 4

@@ -235,6 +235,7 @@ class ReleaseScriptsTest {
         tournament_results: CBLOL/2026 Season/Split 2 | LOUD: added PlaceNumber 1
         tournaments: CBLOL/2019 Season/Split 2: Date 2019-08-10 -> 2030-01-01
         scoreboard_games: CBLOL/2019 Season/Split 2_Week 1_1_1: Team1 INTZ -> LOUD
+        scoreboard_players: CBLOL/2019 Season/Split 2_Week 1_1_1 | brTT: removed
         scoreboard_games: CBLOL/2027 Season/Cup_Week 1_1_1: Team1 INTZ -> LOUD
         players: brTT: Country Brazil -> Peru
         """);
@@ -251,7 +252,8 @@ class ReleaseScriptsTest {
         .containsExactly(
             "tournament_results: CBLOL/2019 Season/Split 2 | INTZ: added PlaceNumber 1",
             "tournaments: CBLOL/2019 Season/Split 2: Date 2019-08-10 -> 2030-01-01",
-            "scoreboard_games: CBLOL/2019 Season/Split 2_Week 1_1_1: Team1 INTZ -> LOUD");
+            "scoreboard_games: CBLOL/2019 Season/Split 2_Week 1_1_1: Team1 INTZ -> LOUD",
+            "scoreboard_players: CBLOL/2019 Season/Split 2_Week 1_1_1 | brTT: removed");
   }
 
   private static void run(Map<String, String> env, String... command) throws Exception {

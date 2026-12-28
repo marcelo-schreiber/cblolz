@@ -445,8 +445,4 @@ public final class Transformer {
       log.warn(message);
     }
   }
-
-  /** Dragon kills from the timeline, split into elemental and Elder, plus who got the soul. */
-  /** A number {@link MatchV4} may mark as unknown (JSON null); a missing field still throws. */
-  /** Leaguepedia times look like "2025-01-25 17:00:00" (UTC). */
 }
