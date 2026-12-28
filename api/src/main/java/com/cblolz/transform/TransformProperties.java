@@ -11,6 +11,7 @@ public record TransformProperties(
     Path rawDir,
     Path output,
     List<Organization> organizations,
+    List<TeamNicknames> teamNicknames,
     List<Stages> stages,
     List<AcceptedMismatch> acceptedMismatches) {
 
@@ -19,6 +20,19 @@ public record TransformProperties(
    * {@link Organizations}); this is for the clubs it gets wrong or misses.
    */
   public record Organization(String team, String organization) {}
+
+  /**
+   * What fans call a team, when no source of ours has it ("Mengão"). Short names ("VKS") come from
+   * Leaguepedia by themselves.
+   *
+   * @param team Teams.Name; may name a team a snapshot does not hold
+   */
+  public record TeamNicknames(String team, List<String> nicknames) {
+    public TeamNicknames {
+      Objects.requireNonNull(team, "transform.team-nicknames[].team");
+      nicknames = nicknames == null ? List.of() : List.copyOf(nicknames);
+    }
+  }
 
   /**
    * The playoff tabs of a tournament page that is not a playoffs page. Leaguepedia's IsPlayoffs is
@@ -55,6 +69,7 @@ public record TransformProperties(
     Objects.requireNonNull(rawDir, "transform.raw-dir");
     Objects.requireNonNull(output, "transform.output");
     organizations = organizations == null ? List.of() : List.copyOf(organizations);
+    teamNicknames = teamNicknames == null ? List.of() : List.copyOf(teamNicknames);
     stages = stages == null ? List.of() : List.copyOf(stages);
     acceptedMismatches = acceptedMismatches == null ? List.of() : List.copyOf(acceptedMismatches);
   }

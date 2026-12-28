@@ -6,7 +6,7 @@ Folders: `api/` backend (Java, Maven, Dockerfile, scripts, evals, data; Render, 
 
 ## Status (2026-12-28)
 
-Live and complete: data pipeline (Leaguepedia → raw JSON → DuckDB), sandboxed SQL, analyst loop, API, evals in CI, Docker on Render, feedback Worker, the HUD front end (Vue), charts in answers and the game replay. Data: Release `data-cblol-v6` (CBLOL 2018–2024, LTA South 2025, CBLOL 2026, promotions for 2018–2020, 2026 and 2027). Evals: 59 items, `dev` 100%, `test` 90% (2026-12-28). Next steps: **Roadmap**.
+Live and complete: data pipeline (Leaguepedia → raw JSON → DuckDB), sandboxed SQL, analyst loop, API, evals in CI, Docker on Render, feedback Worker, the HUD front end (Vue), charts in answers and the game replay. Data: Release `data-cblol-v6` (CBLOL 2018–2024, LTA South 2025, CBLOL 2026, promotions for 2018–2020, 2026 and 2027). Evals: 64 items, `dev` 100%, `test` 97% (2026-12-28). Next steps: **Roadmap**.
 
 ## Language (user decision)
 
@@ -37,7 +37,7 @@ Backend (in `api/`):
 - `./mvnw spring-boot:run -Dspring-boot.run.profiles=ingest`: raw data of the pages in `application-ingest.yml` into `raw/cblol/` (~40 min first time, cached after). Quick check of new pages: `-Dspring-boot.run.arguments="--ingest.sample-games-per-tab=1 --ingest.output-dir=raw/sample"`, then transform with `--transform.raw-dir=raw/sample --transform.output=data/sample.duckdb`.
 - `... profiles=transform`: builds `data/cblolz.duckdb` from `raw/` and the replays next to it, `data/replays/` (deterministic content, ~40 s, 74 + 24 MB, runs in `-Xmx600m`). Stops if Leaguepedia and Riot disagree.
 - `... profiles=ask -Dspring-boot.run.arguments="--question='...' --llm.model=X"`: one question with the real LLM (spends credit).
-- `... profiles=eval -Dspring-boot.run.arguments="--eval.models=a,b --eval.repeat=2"`: evals with the real LLM (spends credit, capped by `--eval.budget-usd`), report in `evals/report/`. Filters `--eval.subsets|categories|ids`; `--eval.write-answers=false` as in CI; `--eval.min-accuracy`.
+- `... profiles=eval -Dspring-boot.run.arguments="--eval.min-accuracy=0.825"`: evals with the real LLM (spends credit, capped by `--eval.budget-usd`), report in `evals/report/`. Filters `--eval.subsets|categories|ids`; `--eval.write-answers=false` as in CI; `--eval.min-accuracy`.
 - `scripts/package-data.sh` (pack for a Release), `scripts/fetch-data.sh [tag]` (download it, by default the Dockerfile's; `GH_TOKEN` uses `gh`; without the replays, which the transform writes). `scripts/refresh-data.sh [--force]` (next Release from the latest one plus the new games, into `build/refresh/out`; needs the jar) and `scripts/publish-data.sh` (creates the Release and its PR): what the `Data refresh` workflow runs.
 - `docker build -t cblolz:dev --build-context release=dist .`; `scripts/docker-check.sh cblolz:dev` (~74 checks under Render's restrictions from `scripts/render-like.sh`, the one place to change if Render changes; `CHECK_CPUS=0.1`); `scripts/red-team-run.sh <attacks.sql>` (`RED_TEAM_IMAGE=cblolz:dev` runs inside the image); `scripts/fake-llm.py [port]` (returns the question as SQL: a perfect injection, free; point the app with `LLM_BASE_URL`, `LLM_API_KEY=x`).
 - Live tests, off by default: `./mvnw verify -Dllm.live=true -Dit.test=AnalystLiveIT -Dtest=NoUnitTests -Dsurefire.failIfNoSpecifiedTests=false -Djacoco.skip=true` (same with `leaguepedia.live` and the Leaguepedia ITs).

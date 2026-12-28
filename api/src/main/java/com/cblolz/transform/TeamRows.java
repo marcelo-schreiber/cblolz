@@ -8,15 +8,21 @@ import com.cblolz.transform.Tables.Teams;
 import java.text.Normalizer;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.TreeMap;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /** The {@code teams} rows, and who a team name in any other table is. */
 final class TeamRows {
+
+  /** A TeamRedirects name that is a team's code, like "VKS". */
+  private static final Pattern TEAM_CODE = Pattern.compile("[A-Z0-9]{2,5}");
 
   final List<Row> rows = new ArrayList<>();
   private final List<Map<String, String>> renames;
@@ -31,16 +37,28 @@ final class TeamRows {
    * when it renames, so "Netshoes Miners" (2022) redirects to the page "Miners". The page (through
    * TeamRedirects) gives the infobox; renames and shared pages give the club.
    */
-  TeamRows(RawSnapshot raw, List<TransformProperties.Organization> overrides) {
+  TeamRows(
+      RawSnapshot raw,
+      List<TransformProperties.Organization> overrides,
+      List<TransformProperties.TeamNicknames> teamNicknames) {
     renames = raw.cargo("team_renames");
     Map<String, Map<String, String>> infoByPage = new HashMap<>();
     for (Map<String, String> row : raw.cargo("teams")) {
       infoByPage.putIfAbsent(lower(row.get("OverviewPage")), row);
     }
     Map<String, String> pageByName = new HashMap<>();
+    Map<String, List<String>> codesByPage = new HashMap<>();
     for (Map<String, String> row : raw.cargo("team_redirects")) {
       pageByName.putIfAbsent(lower(row.get("AllName")), row.get("Page"));
+      // Only codes: a longer redirect is another name of the club, from another period.
+      if (TEAM_CODE.matcher(row.get("AllName")).matches()) {
+        codesByPage
+            .computeIfAbsent(lower(row.get("Page")), page -> new ArrayList<>())
+            .add(row.get("AllName"));
+      }
     }
+    Map<String, List<String>> nicknames = new HashMap<>();
+    teamNicknames.forEach(team -> nicknames.put(lower(team.team()), team.nicknames()));
     teamPageByName.putAll(pageByName);
     Map<String, String> spellingByName = new TreeMap<>();
     Map<String, LocalDateTime> lastPlayed = new HashMap<>();
@@ -78,7 +96,16 @@ final class TeamRows {
           lower(info.get("Name")).equals(lower(name)) ? blankToNull(info.get("Short")) : null);
       team.set(Teams.COUNTRY, blankToNull(info.get("Location")));
       team.set(Teams.ORGANIZATION, organizations.get(name));
-      team.set(Teams.ALL_NAMES, allNames(name, organizations.get(name)));
+      String club = organizations.get(name);
+      List<String> names = new ArrayList<>(List.of(name, club));
+      for (Map<String, String> page : Arrays.asList(info, infoByName.get(club))) {
+        if (page != null) { // An overridden organization may be no team's name.
+          names.add(Objects.requireNonNullElse(page.get("Short"), ""));
+          names.addAll(codesByPage.getOrDefault(lower(page.get("OverviewPage")), List.of()));
+        }
+      }
+      names.addAll(nicknames.getOrDefault(lower(name), List.of()));
+      team.set(Teams.ALL_NAMES, allNames(names));
       team.set(Teams.LEAGUEPEDIA_PAGE, info.get("OverviewPage"));
       rows.add(team);
       teamIds.put(lower(name), id);
@@ -123,17 +150,26 @@ final class TeamRows {
   }
 
   /**
-   * What a question may call a team: its name then and its club's name now, so "Vorax" and
-   * "Liberty" both find the games of Vorax. Already in lower-case letters and digits, like the
-   * texts the prompt asks for: the model compares it with a plain LIKE. The "Ø" is there as "o" and
-   * left out ("los ls"), the two ways a question may be read.
+   * What a question may call a team: its name then, its club's name now, so "Vorax" and "Liberty"
+   * both find the games of Vorax, their short names ("vks") and what fans call it. Already in
+   * lower-case letters and digits, like the texts the prompt asks for: the model compares it with a
+   * plain LIKE. The "Ø" is there as "o" and left out ("los ls"), the two ways a question may be
+   * read, and a name with accents is there with them too: the model sometimes keeps them.
    */
-  static String allNames(String name, String organization) {
-    return Stream.of(name, organization)
+  static String allNames(List<String> names) {
+    return names.stream()
         .map(Values::lower)
-        .flatMap(text -> Stream.of(text.replace('ø', 'o'), text))
-        .map(text -> Normalizer.normalize(text, Normalizer.Form.NFD).replaceAll("[^a-z0-9]", ""))
+        .flatMap(text ->
+            Stream.of(
+                plainLetters(text.replace('ø', 'o')),
+                plainLetters(text),
+                Normalizer.normalize(text, Normalizer.Form.NFC).replaceAll("[^\\p{L}0-9]", "")))
+        .filter(text -> !text.isEmpty())
         .distinct()
         .collect(Collectors.joining(" "));
+  }
+
+  private static String plainLetters(String text) {
+    return Normalizer.normalize(text, Normalizer.Form.NFD).replaceAll("[^a-z0-9]", "");
   }
 }

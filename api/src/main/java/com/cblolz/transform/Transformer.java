@@ -110,7 +110,8 @@ public final class Transformer {
     private int purchasesWithoutBuyer;
     private int unmatchedSaleUndos;
     private final DataDragon dataDragon = new DataDragon(raw);
-    private final TeamRows teams = new TeamRows(raw, properties.organizations());
+    private final TeamRows teams =
+        new TeamRows(raw, properties.organizations(), properties.teamNicknames());
     private final PlayerRows players = new PlayerRows(raw, this::warn);
     private final StatsRows stats = new StatsRows(dataDragon, players.idByLink, this::warn);
     // Tournament page to what results and awards need to know about it, filled from its games.

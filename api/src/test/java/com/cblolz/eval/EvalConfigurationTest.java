@@ -205,6 +205,19 @@ class EvalConfigurationTest {
   }
 
   @Test
+  void onlyALowRoundPaysForASecondOneAndBothCount() throws Exception {
+    run(properties(List.of(), List.of(), List.of("games"), 0.9));
+    assertThat(out.toString(StandardCharsets.UTF_8))
+        .contains("graded=1 ")
+        .doesNotContain("EVAL_SECOND_ROUND");
+
+    assertThatThrownBy(() -> run(properties(List.of(), List.of(), List.of("games-wrong"), 0.9)))
+        .hasMessageContaining("Below eval.min-accuracy");
+    assertThat(out.toString(StandardCharsets.UTF_8))
+        .contains("EVAL_SECOND_ROUND model-a", "graded=2 ");
+  }
+
+  @Test
   void aPartialRunFailsTheMinimumEvenWhenTheAskedQuestionsPass() throws Exception {
     // The budget pays for the first question only: the second is skipped.
     EvalProperties partial =

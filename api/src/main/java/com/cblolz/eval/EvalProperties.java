@@ -23,7 +23,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param minCallInterval time between the starts of two LLM calls, for all models together (the
  *     provider limits requests per account)
  * @param minAccuracy every model must reach this accuracy (0 to 1), or the command fails; null
- *     means no minimum
+ *     means no minimum. A model below it is asked everything once more, and both rounds count
  * @param writeAnswers whether the analyst writes the answer text of every item (one LLM call each,
  *     about half the calls of a run). Accuracy grades the SQL and its rows, not the text: without
  *     it only "cites the result" is not measured. Security items (expect: block) and items with a

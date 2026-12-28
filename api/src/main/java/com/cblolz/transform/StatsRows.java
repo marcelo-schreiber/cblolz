@@ -28,6 +28,9 @@ final class StatsRows {
   /** Dragon souls came with the 2020 preseason; before it, a fourth dragon gave no soul. */
   private static final String FIRST_SOUL_VERSION = "9.23";
 
+  private static final String FIRST_VOID_GRUB_VERSION = "14.1";
+  private static final String FIRST_ATAKHAN_VERSION = "15.1";
+
   private final DataDragon dataDragon;
   private final Map<String, Integer> playerIdByLink;
   private final Consumer<String> warn;
@@ -79,9 +82,19 @@ final class StatsRows {
     row.set(TeamGameStats.DRAGON_SOUL, dragons.soulTeam == riotTeamId ? dragons.soulName : null);
     row.set(TeamGameStats.BARONS, objectives.path("baron").path("kills").asInt());
     row.set(TeamGameStats.RIFT_HERALDS, objectives.path("riftHerald").path("kills").asInt());
-    row.set(TeamGameStats.VOID_GRUBS, objectives.path("horde").path("kills").asInt());
-    // Atakhan only exists from 2025; absent means none.
-    row.set(TeamGameStats.ATAKHANS, objectives.path("atakhan").path("kills").asInt(0));
+    // NULL before the objective existed: a 0 would answer "none" about a game without it. After
+    // that, absent means none (some games of 15.2 have no Atakhan).
+    String version = riot.path("gameVersion").asText();
+    row.set(
+        TeamGameStats.VOID_GRUBS,
+        RawSnapshot.VERSION_ORDER.compare(version, FIRST_VOID_GRUB_VERSION) < 0
+            ? null
+            : objectives.path("horde").path("kills").asInt());
+    row.set(
+        TeamGameStats.ATAKHANS,
+        RawSnapshot.VERSION_ORDER.compare(version, FIRST_ATAKHAN_VERSION) < 0
+            ? null
+            : objectives.path("atakhan").path("kills").asInt());
     row.set(TeamGameStats.FIRST_BLOOD, objectives.path("champion").path("first").asBoolean());
     row.set(TeamGameStats.FIRST_TOWER, objectives.path("tower").path("first").asBoolean());
     row.set(TeamGameStats.FIRST_DRAGON, objectives.path("dragon").path("first").asBoolean());
@@ -198,9 +211,7 @@ final class StatsRows {
     row.set(
         PlayerGameStats.KEYSTONE,
         dataDragon.runes.get(styles.path(0).path("selections").path(0).path("perk").asInt()));
-    row.set(
-        PlayerGameStats.PRIMARY_RUNE_TREE,
-        dataDragon.runes.get(styles.path(0).path("style").asInt()));
+    row.set(PlayerGameStats.RUNE_TREE, dataDragon.runes.get(styles.path(0).path("style").asInt()));
     row.set(
         PlayerGameStats.SECONDARY_RUNE_TREE,
         dataDragon.runes.get(styles.path(1).path("style").asInt()));

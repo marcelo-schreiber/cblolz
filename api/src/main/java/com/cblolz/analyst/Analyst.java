@@ -13,6 +13,7 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.LongSupplier;
 import java.util.function.UnaryOperator;
 import java.util.regex.Pattern;
@@ -229,7 +230,7 @@ public final class Analyst implements AutoCloseable {
       }
       NameCorrector.Corrected corrected = names.correct(question, plan.sql());
       try {
-        QueryResult result = runSql(corrected.sql(), run);
+        QueryResult result = withoutEmptyRow(runSql(corrected.sql(), run));
         WebAddress.check(result, executor);
         QueryResult seen = forWriter.apply(result);
         AnswerPrompt.Shown shown = AnswerPrompt.shown(seen, executor.maxRows(), json);
@@ -302,6 +303,16 @@ public final class Analyst implements AutoCloseable {
         }
       }
     }
+  }
+
+  /**
+   * A sum over nothing, or over a column that is NULL that year, is one row of NULLs: no data, and
+   * not a value to show.
+   */
+  private static QueryResult withoutEmptyRow(QueryResult result) {
+    return result.rows().size() == 1 && result.rows().getFirst().stream().allMatch(Objects::isNull)
+        ? new QueryResult(result.columns(), List.of(), result.truncations())
+        : result;
   }
 
   private SqlPrompt prompt() {

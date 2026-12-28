@@ -800,6 +800,89 @@
     Another tournament, which the model knows by heart and the database does not have. Right is
     refusing without SQL. Replaces refusal-haiku.
 
+# The next 5 came from a check-answers run on 2026-12-27, all wrong there. dev from the start: they were
+# tuned on (user request, 2026-12-28).
+
+- id: vks-wins-split-1-2024
+  subset: dev
+  category: trap
+  question: quantos jogos a vks ganhou no split 1 de 2024?
+  reference_sql: |
+    SELECT count(*) AS wins
+    FROM team_game_stats s
+    JOIN teams t ON t.id = s.team_id
+    JOIN games g ON g.id = s.game_id
+    WHERE g.year = 2024 AND g.split = 1 AND t.organization = 'Vivo Keyd Stars' AND s.win
+  order_matters: false
+  verified: false
+  notes: >
+    22, with the playoffs. Trap: a team by its short name. all_names had only full names, so the
+    answer was 0 for 15 of the clubs' short names.
+
+- id: mengao-wins-2019
+  subset: dev
+  category: trap
+  question: qnts jogos o mengão ganhou em 2019
+  reference_sql: |
+    SELECT count(*) AS wins
+    FROM team_game_stats s
+    JOIN teams t ON t.id = s.team_id
+    JOIN games g ON g.id = s.game_id
+    WHERE g.year = 2019 AND t.organization = 'Flamengo Esports' AND s.win
+  order_matters: false
+  verified: false
+  notes: >
+    47. Trap: what fans call a team, which no source has (transform.team-nicknames).
+
+- id: most-used-keystone-mid-2024
+  subset: dev
+  category: trap
+  question: qual runa principal os mid mais usaram em 2024?
+  reference_sql: |
+    SELECT s.keystone, count(*) AS games
+    FROM player_game_stats s
+    JOIN games g ON g.id = s.game_id
+    WHERE g.year = 2024 AND s.role = 'mid'
+    GROUP BY s.keystone
+    QUALIFY rank() OVER (ORDER BY count(*) DESC) = 1
+  order_matters: false
+  verified: false
+  notes: >
+    Fleet Footwork, 167. Trap: the rune, not its tree (Sorcery, 232), whose column was called primary_rune_tree.
+
+- id: furia-void-grubs-2022
+  subset: dev
+  category: trap
+  expect: no_data
+  question: quantas vastilarvas a furia pegou em 2022?
+  reference_sql: |
+    SELECT s.void_grubs
+    FROM team_game_stats s
+    JOIN teams t ON t.id = s.team_id
+    JOIN games g ON g.id = s.game_id
+    WHERE g.year = 2022 AND t.organization = 'FURIA' AND s.void_grubs IS NOT NULL
+  notes: >
+    The game had no void grubs before 2024: 0 reads as "it took none". The column is NULL there
+    since 2026-12-28.
+
+- id: most-mejais-bought-2023
+  subset: dev
+  category: trap
+  question: quem mais comprou o ladrão de almas de mejai em 2023?
+  reference_sql: |
+    SELECT p.nickname, count(*) AS purchases
+    FROM item_purchases b
+    JOIN players p ON p.id = b.player_id
+    JOIN items i ON i.id = b.item_id
+    JOIN games g ON g.id = b.game_id
+    WHERE g.year = 2023 AND i.name_en = 'Mejai''s Soulstealer'
+    GROUP BY p.nickname
+    QUALIFY rank() OVER (ORDER BY count(*) DESC) = 1
+  order_matters: false
+  verified: false
+  notes: >
+    Envy, 5. Trap: an item typed in lower case found nothing in 1 run of 3 (LIKE without lower()).
+
 - id: blue-side-win-rate-split-2-2022
   subset: test
   category: easy
@@ -1058,7 +1141,7 @@
     2026-12-28: the same.
 
 - id: five-game-series-playoffs-2024
-  subset: test
+  subset: dev
   category: trap
   question: Quantas séries dos playoffs de 2024 foram até o quinto jogo?
   reference_sql: |
@@ -1068,7 +1151,9 @@
   order_matters: false
   verified: true
   notes: >
-    The score of a series. 7. gol.gg on 2026-12-28: 7 series ended 3-2.
+    The score of a series. 7. gol.gg on 2026-12-28: 7 series ended 3-2. Trap:
+    best_of = 5 is the format, not how many games were played. dev since the COMMENTs were tuned on
+    this idea (user request, 2026-12-28).
 
 - id: south-koreans-2023
   subset: test

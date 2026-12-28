@@ -158,8 +158,8 @@ final class Tables {
     static final Column<String> DRAGON_SOUL = varchar("dragon_soul", true);
     static final Column<Integer> BARONS = integer("barons");
     static final Column<Integer> RIFT_HERALDS = integer("rift_heralds");
-    static final Column<Integer> VOID_GRUBS = integer("void_grubs");
-    static final Column<Integer> ATAKHANS = integer("atakhans");
+    static final Column<Integer> VOID_GRUBS = integer("void_grubs", true);
+    static final Column<Integer> ATAKHANS = integer("atakhans", true);
     static final Column<Boolean> FIRST_BLOOD = bool("first_blood");
     static final Column<Boolean> FIRST_TOWER = bool("first_tower");
     static final Column<Boolean> FIRST_DRAGON = bool("first_dragon");
@@ -252,7 +252,7 @@ final class Tables {
     static final Column<List<Integer>> ITEMS = integerList("items");
     static final Column<Integer> TRINKET = integer("trinket", true);
     static final Column<String> KEYSTONE = varchar("keystone", true);
-    static final Column<String> PRIMARY_RUNE_TREE = varchar("primary_rune_tree", true);
+    static final Column<String> RUNE_TREE = varchar("rune_tree", true);
     static final Column<String> SECONDARY_RUNE_TREE = varchar("secondary_rune_tree", true);
     static final Column<List<String>> SUMMONER_SPELLS = varcharList("summoner_spells", true);
 
@@ -312,7 +312,7 @@ final class Tables {
             ITEMS,
             TRINKET,
             KEYSTONE,
-            PRIMARY_RUNE_TREE,
+            RUNE_TREE,
             SECONDARY_RUNE_TREE,
             SUMMONER_SPELLS);
 
