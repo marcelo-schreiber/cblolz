@@ -80,9 +80,9 @@ class MatchV4Test {
         MatchV4.match(JSON.readTree(MATCH), JSON.readTree(TIMELINE)).path("participants").path(0);
 
     for (String field : new String[] {"objectivesStolen", "totalTimeSpentDead", "spell1Casts"}) {
-      assertThat(Transformer.intOrNull(player, field)).as(field).isNull();
+      assertThat(Values.intOrNull(player, field)).as(field).isNull();
     }
-    assertThatThrownBy(() -> Transformer.intOrNull(player, "visionScore"))
+    assertThatThrownBy(() -> Values.intOrNull(player, "visionScore"))
         .hasMessageContaining("visionScore");
   }
 
