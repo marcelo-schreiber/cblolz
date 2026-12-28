@@ -64,17 +64,16 @@ final class MatchV4 {
       ObjectNode participant = participant(p);
       // Always false in v4, whoever assisted.
       participant.put(
-          "firstBloodAssist",
-          firstBloodAssists.contains(Transformer.requiredInt(p, "participantId")));
+          "firstBloodAssist", firstBloodAssists.contains(Values.requiredInt(p, "participantId")));
       participants.add(participant);
       deaths.merge(
-          Transformer.requiredInt(p, "teamId"),
-          Transformer.requiredInt(p.path("stats"), "deaths"),
+          Values.requiredInt(p, "teamId"),
+          Values.requiredInt(p.path("stats"), "deaths"),
           (a, b) -> a + b);
     }
     ArrayNode teams = match.putArray("teams");
     for (JsonNode team : v4.path("teams")) {
-      int id = Transformer.requiredInt(team, "teamId");
+      int id = Values.requiredInt(team, "teamId");
       // v5 counts an execution as a kill of the other team; v4 has no team kills.
       teams.add(team(team, deaths.getOrDefault(id == 100 ? 200 : 100, 0)));
     }
@@ -137,7 +136,7 @@ final class MatchV4 {
       ObjectNode objectives, String name, JsonNode v4, String kills, String first) {
     objectives
         .putObject(name)
-        .put("kills", Transformer.requiredInt(v4, kills))
+        .put("kills", Values.requiredInt(v4, kills))
         .put("first", required(v4, first).asBoolean());
   }
 
@@ -169,7 +168,7 @@ final class MatchV4 {
       for (JsonNode v4State : v4Frame.path("participantFrames")) {
         ObjectNode state = ((ObjectNode) v4State).deepCopy();
         state.putObject("damageStats").putNull("totalDamageDoneToChampions");
-        states.set(String.valueOf(Transformer.requiredInt(v4State, "participantId")), state);
+        states.set(String.valueOf(Values.requiredInt(v4State, "participantId")), state);
       }
       ArrayNode events = frame.putArray("events");
       for (JsonNode v4Event : v4Frame.path("events")) {
@@ -186,7 +185,7 @@ final class MatchV4 {
         events.add(event);
       }
     }
-    long end = Transformer.requiredInt(match, "gameDuration") * 1000L;
+    long end = Values.requiredInt(match, "gameDuration") * 1000L;
     ObjectNode last = frames.addObject().put("timestamp", end);
     last.putArray("events").addObject().put("type", "GAME_END").put("timestamp", end);
     return timeline;

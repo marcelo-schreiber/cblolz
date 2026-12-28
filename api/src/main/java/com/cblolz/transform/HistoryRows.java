@@ -1,5 +1,8 @@
 package com.cblolz.transform;
 
+import static com.cblolz.transform.Values.blankToNull;
+import static com.cblolz.transform.Values.lower;
+
 import com.cblolz.transform.Tables.Awards;
 import com.cblolz.transform.Tables.PlayerTeams;
 import com.cblolz.transform.Tables.TournamentResults;
@@ -10,7 +13,6 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -253,13 +255,5 @@ final class HistoryRows {
   private static LocalDate date(String value) {
     String text = blankToNull(value);
     return text == null ? null : LocalDate.parse(text);
-  }
-
-  private static String blankToNull(String value) {
-    return value == null || value.isBlank() ? null : value.strip();
-  }
-
-  private static String lower(String value) {
-    return value == null ? "" : value.toLowerCase(Locale.ROOT);
   }
 }

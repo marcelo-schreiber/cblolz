@@ -147,13 +147,12 @@ class TransformerTest {
 
   @Test
   void aTeamIsFoundByItsOldNameAndByItsClub() {
-    assertThat(Transformer.allNames(List.of("LOUD", "LOUD"))).isEqualTo("loud");
-    assertThat(Transformer.allNames(List.of("Vorax", "Liberty"))).isEqualTo("vorax liberty");
-    assertThat(Transformer.allNames(List.of("KaBuM! e-Sports", "Leviatán")))
+    assertThat(TeamRows.allNames(List.of("LOUD", "LOUD"))).isEqualTo("loud");
+    assertThat(TeamRows.allNames(List.of("Vorax", "Liberty"))).isEqualTo("vorax liberty");
+    assertThat(TeamRows.allNames(List.of("KaBuM! e-Sports", "Leviatán")))
         .isEqualTo("kabumesports leviatan leviatán");
     // The Ø has no accent to take off: a question may say "los", and the SQL "ls".
-    assertThat(Transformer.allNames(List.of("Los Grandes", "LØS")))
-        .isEqualTo("losgrandes los ls løs");
+    assertThat(TeamRows.allNames(List.of("Los Grandes", "LØS"))).isEqualTo("losgrandes los ls løs");
   }
 
   @Test
@@ -561,7 +560,7 @@ class TransformerTest {
 
   @Test
   void unescapesHtmlFromInfoboxes() {
-    assertThat(Transformer.unescapeHtml("Gabriel&nbsp;Agust&amp;n")).isEqualTo("Gabriel Agust&n");
+    assertThat(Values.unescapeHtml("Gabriel&nbsp;Agust&amp;n")).isEqualTo("Gabriel Agust&n");
   }
 
   static Transformer.Report transform(Path raw, Path db) {
