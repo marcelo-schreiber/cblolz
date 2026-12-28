@@ -213,6 +213,47 @@ class ReleaseScriptsTest {
             "scoreboard_games: g1: Winner 1 -> 2");
   }
 
+  /** Only what an old tournament's edit could fake waits for a person; the rest is only listed. */
+  @Test
+  void changesToOldResultsAreHeld() throws Exception {
+    assumeTrue(available("bash") && available("jq"), "needs bash and jq");
+    Path tables = dir.resolve("before.json");
+    Files.writeString(
+        tables,
+        """
+        {"tournaments": [
+          {"OverviewPage": "CBLOL/2019 Season/Split 2", "Date": "2019-08-10"},
+          {"OverviewPage": "CBLOL/2026 Season/Split 2", "Date": "2026-12-10"},
+          {"OverviewPage": "CBLOL/2027 Season/Cup", "Date": ""}]}
+        """);
+    Path changes = dir.resolve("changes.txt");
+    Files.writeString(
+        changes,
+        """
+        tournament_results: CBLOL/2019 Season/Split 2 | INTZ: added PlaceNumber 1
+        tournament_results: CBLOL/2019 Season/Split 2 Playoffs | INTZ: added PlaceNumber 1
+        tournament_results: CBLOL/2026 Season/Split 2 | LOUD: added PlaceNumber 1
+        tournaments: CBLOL/2019 Season/Split 2: Date 2019-08-10 -> 2030-01-01
+        scoreboard_games: CBLOL/2019 Season/Split 2_Week 1_1_1: Team1 INTZ -> LOUD
+        scoreboard_games: CBLOL/2027 Season/Cup_Week 1_1_1: Team1 INTZ -> LOUD
+        players: brTT: Country Brazil -> Peru
+        """);
+
+    Process process =
+        start(
+            Map.of(),
+            "scripts/held-changes.sh",
+            changes.toString(),
+            tables.toString(),
+            "2026-12-28");
+
+    assertThat(new String(process.getInputStream().readAllBytes()).lines())
+        .containsExactly(
+            "tournament_results: CBLOL/2019 Season/Split 2 | INTZ: added PlaceNumber 1",
+            "tournaments: CBLOL/2019 Season/Split 2: Date 2019-08-10 -> 2030-01-01",
+            "scoreboard_games: CBLOL/2019 Season/Split 2_Week 1_1_1: Team1 INTZ -> LOUD");
+  }
+
   private static void run(Map<String, String> env, String... command) throws Exception {
     Process process = start(env, command);
     String output = new String(process.getInputStream().readAllBytes());

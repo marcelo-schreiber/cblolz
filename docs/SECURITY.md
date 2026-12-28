@@ -148,8 +148,10 @@ The data comes from Leaguepedia, a wiki anyone can edit. Before a new version of
 
 ## Known risks
 
-- A false fact on Leaguepedia that agrees with itself (a placing, an award, a stint at a team) passes
-  the checks. The list of changes in the pull request is what shows it, to who reviews it.
+- A false fact on Leaguepedia that agrees with itself passes the checks. In the results, awards,
+  games and series of a tournament that ended more than 30 days ago, a change stops the refresh until
+  a person accepts exactly that list. Anywhere else (a recent tournament, a stint at a team, a
+  player's page) only the list of changes in the pull request shows it, to who reviews it.
 - A flood of requests from one machine to `/api/status` or `/actuator/health` gets a cheap `429`,
   but answering even that takes CPU: on Render's free plan (0.1 CPU) a big enough flood still
   slows the site down. Only a proxy in front of the app could absorb it. The same goes for a flood

@@ -8,13 +8,16 @@
 #   scripts/refresh-data.sh --force                                  # also without them (VOD links,
 #                                                                    # placings and awards come later)
 #
-# Leaves in OUT (default: build/refresh/out): status (ready | unchanged | waiting) and, when ready,
-# tag, SHA256SUMS, the two archives, summary.md (the PR's text), changes.txt (what Leaguepedia
-# changed in the data that was already there) and release-notes.md. Exits with 0
-# for ready and unchanged, 3 for waiting (games played that Leaguepedia does not have yet).
+# Leaves in OUT (default: build/refresh/out): status (ready | unchanged | waiting | held) and, when
+# ready, tag, SHA256SUMS, the two archives, summary.md (the PR's text), changes.txt (what Leaguepedia
+# changed in the data that was already there) and release-notes.md. Exits with 0 for ready and
+# unchanged, 3 for waiting (games played that Leaguepedia does not have yet), 4 for held: it changed
+# the results of a tournament that ended long ago (scripts/held-changes.sh). held.md then lists the
+# changes and gives the code that accepts exactly those: ACCEPT_CHANGES=<code>.
 #
 # Optional variables: WORK, OUT, REPO (owner/name), JAR, ALLOW_REMOVED=true (go on when games of the
-# last Release are gone from Leaguepedia). LEAGUEPEDIA_BOT_USER/PASSWORD from the environment or .env.
+# last Release are gone from Leaguepedia), ACCEPT_CHANGES (above). LEAGUEPEDIA_BOT_USER/PASSWORD from
+# the environment or .env.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -69,6 +72,31 @@ if [[ -n $gaps ]]; then
   exit 3
 fi
 
+# Names from the wiki go in a code block, without the backticks that could close it.
+block() { printf '```\n%s\n```\n' "$(tr -d '`' <<<"$1")"; }
+# What Leaguepedia changed in the data the last Release already had.
+tables > "$WORK/tables-after.json"
+jq -rn --slurpfile before "$WORK/tables-before.json" --slurpfile after "$WORK/tables-after.json" \
+  -f scripts/data-changes.jq > "$OUT/changes.txt"
+number_changed=$(wc -l < "$OUT/changes.txt")
+
+# Old results do not change by themselves: a person reads those changes before anything is built.
+scripts/held-changes.sh "$OUT/changes.txt" "$WORK/tables-before.json" "$(date -u +%F)" > "$WORK/held.txt"
+if [[ -s $WORK/held.txt ]]; then
+  code=$(sha256sum "$WORK/held.txt" | cut -c1-12)
+  if [[ ${ACCEPT_CHANGES:-} != "$code" ]]; then
+    echo held > "$OUT/status"
+    {
+      echo "**Held: Leaguepedia changed the results of tournaments that ended long ago.** Nothing was built or published."
+      block "$(cat "$WORK/held.txt")"
+      echo "If all of them are right, run it again with the code \`$code\` (\`accept-changes\` in the workflow, \`ACCEPT_CHANGES\` here). The code is for these changes only. If not, revert them on Leaguepedia."
+    } > "$OUT/held.md"
+    cat "$OUT/held.md" >&2
+    exit 4
+  fi
+  echo "Changes to old results accepted: $code"
+fi
+
 # GameId and what a reader wants to know about it, one line per game.
 list_games() {
   jq -r 'sort_by(.DateTimeUTC, .GameId)[]
@@ -91,17 +119,9 @@ java -jar "$JAR" --spring.profiles.active=transform --transform.raw-dir="$raw" \
   --transform.output="$WORK/data/cblolz.duckdb"
 RAW_DIR=$raw DB=$WORK/data/cblolz.duckdb OUT=$OUT scripts/package-data.sh
 
-# What Leaguepedia changed in the data the last Release already had.
-tables > "$WORK/tables-after.json"
-jq -rn --slurpfile before "$WORK/tables-before.json" --slurpfile after "$WORK/tables-after.json" \
-  -f scripts/data-changes.jq > "$OUT/changes.txt"
-number_changed=$(wc -l < "$OUT/changes.txt")
-
 count=$(jq length "$games")
 size=$(du -m --apparent-size "$WORK/data/cblolz.duckdb" | cut -f1)
 number_added=$(grep -c . <<<"$added" || true)
-# Names from the wiki go in a code block, without the backticks that could close it.
-block() { printf '```\n%s\n```\n' "$(tr -d '`' <<<"$1")"; }
 {
   echo "New data: \`$tag\`, $count games ($number_added new since \`data-cblol-v$last\`), database $size MB."
   echo
