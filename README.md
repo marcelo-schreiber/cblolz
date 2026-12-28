@@ -81,7 +81,7 @@ Visitors can mark an answer right or wrong. After a manual review, a useful vote
 
 ## Accuracy
 
-Most eval questions have a reference SQL and pass when the rows match it. The others check that the app refuses what it should, or says it has no data. No LLM grades another. Most reference answers were checked by hand against another site, usually [gol.gg](https://gol.gg).
+Most eval questions have a reference SQL and pass when the rows match it. The others check that the app refuses what it should, or says it has no data. No LLM grades another. Of the 52 reference answers with data, 35 were checked against another site, usually [gol.gg](https://gol.gg).
 
 | Questions | Accuracy | What it says |
 | --- | --- | --- |
@@ -179,7 +179,7 @@ scripts/docker-check.sh cblolz:dev
 | [`web/`](web/) | Vue 3 and TypeScript, with Chart.js for the charts and PixiJS for the replay's map |
 | [`feedback/`](feedback/) | Cloudflare Worker and D1 for the votes on answers |
 | [`docs/SECURITY.md`](docs/SECURITY.md) | Sandbox, API limits, what gets logged and known risks |
-| [`CLAUDE.md`](CLAUDE.md) | Every design decision and command |
+| [`CLAUDE.md`](CLAUDE.md) and [`.claude/rules/`](.claude/rules/) | Every design decision and command |
 
 ## License and credits
 
