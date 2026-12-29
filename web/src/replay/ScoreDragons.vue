@@ -33,4 +33,10 @@ defineProps<{ taken: (string | null)[] }>();
     width: calc(var(--drakes, 0) * 19px);
   }
 }
+/* On a line of their own: at the bar's edge, under the gold. */
+@media (max-width: 480px) {
+  .red .drakes {
+    justify-content: flex-end;
+  }
+}
 </style>
