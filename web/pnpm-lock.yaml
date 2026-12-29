@@ -189,8 +189,8 @@ importers:
         specifier: 5.3.1
         version: 5.3.1
       '@fontsource/rajdhani':
-        specifier: 5.3.1
-        version: 5.3.1
+        specifier: 6.0.0
+        version: 6.0.0
       '@vueuse/core':
         specifier: 15.1.0
         version: 15.1.0(vue@3.5.48(typescript@7.1.2))
@@ -260,8 +260,8 @@ packages:
   '@fontsource-variable/cinzel@5.3.1':
     resolution: {integrity: sha512-EdOgkXcXp7MlKfFRgZlP3no40zPPrqKqj62BdAgs/Qs/WYbioooIbiRvZABodFpvTUvqmZVTRt61uacaudZHIg==}
 
-  '@fontsource/rajdhani@5.3.1':
-    resolution: {integrity: sha512-2rE8x/2ITnmSPlzmSC050mY7E3D/JYxKtNwKHj1BsMemLa7XpNnJEZz0Bf/KxYIIU2NOfuimKArutW3NePeHyw==}
+  '@fontsource/rajdhani@6.0.0':
+    resolution: {integrity: sha512-b8ULzeQhYonGxOKEfzGKRb+qpleUmuQlYdbK3XfW6kgPgC4dsy4+mN17YMhRHI+H9AXenHhCsYlenfgnoY38qw==}
 
   '@jridgewell/resolve-uri@3.1.3':
     resolution: {integrity: sha512-lhTtjtoEArWBjismtfS761S9Hlyn+nIZqOZVYoZ1Xn82PMNMVnk+jj/NhC4fAXGTs7ydONcJiR5vyQBTMDu27g==}
@@ -1040,7 +1040,7 @@ snapshots:
 
   '@fontsource-variable/cinzel@5.3.1': {}
 
-  '@fontsource/rajdhani@5.3.1': {}
+  '@fontsource/rajdhani@6.0.0': {}
 
   '@jridgewell/resolve-uri@3.1.3': {}
 
