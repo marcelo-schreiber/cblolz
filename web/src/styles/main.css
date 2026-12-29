@@ -154,6 +154,13 @@ a {
 .faq-more a {
   text-decoration: none;
 }
+/* Room for a finger around a short link. */
+.footer-links a,
+.faq-more a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+}
 :is(.nav-links, .footer-links, .faq-more) a:hover {
   text-decoration: underline;
 }
@@ -848,7 +855,7 @@ summary::after {
 }
 
 .faq-more {
-  margin: var(--space-3) 0 0;
+  margin: var(--space-1) 0 0;
   font-weight: 600;
 }
 
@@ -879,6 +886,13 @@ a.btn-hex {
   display: inline-flex;
   align-items: center;
   text-decoration: none;
+}
+.about figure {
+  margin: 0;
+}
+.about figcaption {
+  margin-top: var(--space-2);
+  color: var(--color-ink-2);
 }
 .about-shot {
   display: block;
@@ -915,9 +929,17 @@ a.btn-hex {
   color: var(--color-ink-2);
 }
 @media (min-width: 761px) {
-  .about-steps,
-  .about-data {
+  .about-steps {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  /* When, then what: a line each. */
+  .about-data {
+    gap: var(--space-2);
+  }
+  .about-data > div {
+    display: grid;
+    grid-template-columns: 180px minmax(0, 1fr);
+    align-items: baseline;
   }
 }
 @media (max-width: 760px) {
@@ -1287,7 +1309,7 @@ details.result-data > summary {
 .footer-links {
   display: flex;
   gap: var(--space-5);
-  margin: 0 0 var(--space-3);
+  margin: 0;
   font-weight: 600;
 }
 .footer-legal {

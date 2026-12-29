@@ -26,21 +26,13 @@ export const HOME_FAQ: readonly FaqItem[] = [
   },
 ];
 
-/** All of them, on /sobre. */
-export const FULL_FAQ: readonly FaqItem[] = [
-  ...HOME_FAQ,
-  {
-    question: "Tem gráficos e replays?",
-    answer:
-      "Comparações costumam vir com gráfico. Respostas sobre um jogo ou lance têm um botão para assistir ao replay.",
-  },
+/** On /sobre: the same ones and what only matters there. What its sections already say (what to ask,
+    charts and replays, where the data comes from) is not asked again. */
+export const ABOUT_FAQ: readonly FaqItem[] = [
+  ...HOME_FAQ.slice(1),
   {
     question: "Por que aparece 2027?",
     answer: "É a promoção que vale vaga em 2027, jogada em 2026.",
-  },
-  {
-    question: "De onde vêm os dados?",
-    answer: "Do Leaguepedia, com as estatísticas oficiais da Riot.",
   },
   {
     question: "O que fica guardado?",

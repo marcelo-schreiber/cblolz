@@ -126,4 +126,19 @@ b {
     height: 18px;
   }
 }
+/* Half a phone does not hold the gold and every dragon side by side. */
+@media (max-width: 480px) {
+  .total {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+  .red .total {
+    flex-direction: column;
+    align-items: flex-end;
+  }
+  .red .drakes {
+    justify-content: flex-end;
+  }
+}
 </style>
