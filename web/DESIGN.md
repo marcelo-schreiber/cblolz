@@ -136,4 +136,4 @@ lives in `src/styles/tokens.css`; `src/styles/main.css` uses only tokens.
 - Visible focus everywhere (teal ring, inside the hex button).
 - Contrast: text 4.8:1 or more, control edges 3:1 or more.
 - `prefers-reduced-motion` stops the ring and the status pulse.
-- The answer region is `aria-live="polite"`; errors are `role="alert"`.
+- A `role="status"` line, there from the start, reads a new answer out; errors are `role="alert"`.

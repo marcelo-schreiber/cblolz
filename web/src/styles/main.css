@@ -787,11 +787,12 @@ textarea:focus {
 }
 .history-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: var(--space-4);
+  gap: 0 var(--space-4);
 }
 .history-head .section-title {
-  flex: 1;
+  flex: 1 1 14ch;
 }
 /* A quiet text action (clearing the history): the action color, no frame. */
 .btn-link {
@@ -809,6 +810,7 @@ textarea:focus {
   text-decoration: underline;
 }
 #history-clear {
+  margin-left: auto;
   color: var(--color-ink-2);
 }
 .result-saved {
@@ -923,6 +925,11 @@ a.btn-hex {
     grid-template-columns: minmax(0, 1fr) 390px;
     gap: var(--space-6);
     align-items: start;
+  }
+  /* The text stays with the picture, much taller than it. */
+  .about > .wide > div {
+    position: sticky;
+    top: calc(var(--space-8) + var(--space-3));
   }
 }
 @media (min-width: 1000px) {

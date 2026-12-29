@@ -44,7 +44,11 @@ const ask = (question: string) => `/?q=${encodeURIComponent(question)}`;
           Exemplo de resposta para “<a :href="ask(CHART_QUESTION)">{{ CHART_QUESTION }}</a
           >”
         </figcaption>
-        <a :href="ask(CHART_QUESTION)" tabindex="-1"
+        <a
+          :href="ask(CHART_QUESTION)"
+          tabindex="-1"
+          :aria-label="`Fazer a pergunta: ${CHART_QUESTION}`"
+          aria-describedby="imagem-grafico"
           ><picture>
             <source
               media="(max-width: 760px)"
@@ -53,6 +57,7 @@ const ask = (question: string) => `/?q=${encodeURIComponent(question)}`;
               height="1168"
             />
             <img
+              id="imagem-grafico"
               class="about-shot"
               src="/sobre-grafico.webp"
               width="1840"
@@ -78,7 +83,11 @@ const ask = (question: string) => `/?q=${encodeURIComponent(question)}`;
           }}</a
           >”
         </figcaption>
-        <a :href="ask(REPLAY_QUESTION)" tabindex="-1"
+        <a
+          :href="ask(REPLAY_QUESTION)"
+          tabindex="-1"
+          :aria-label="`Fazer a pergunta: ${REPLAY_QUESTION}`"
+          aria-describedby="imagem-replay"
           ><picture>
             <source
               media="(max-width: 999px)"
@@ -87,6 +96,7 @@ const ask = (question: string) => `/?q=${encodeURIComponent(question)}`;
               height="1648"
             />
             <img
+              id="imagem-replay"
               class="about-shot"
               src="/sobre-replay.webp"
               width="1848"
@@ -119,9 +129,9 @@ const ask = (question: string) => `/?q=${encodeURIComponent(question)}`;
     <section aria-labelledby="dados">
       <h2 id="dados" class="section-title">O que há nos dados</h2>
       <p>
-        Vêm do Leaguepedia, com as estatísticas oficiais da Riot. Cobrem o CBLOL de 2018 a 2024 e de
-        2026, LTA Sul 2025, Copa CBLOL 2026 e as promoções de 2018 a 2020, 2026 e 2027, além de
-        títulos, colocações finais e a história de cada jogador nos times.
+        Os dados vêm do Leaguepedia, com as estatísticas oficiais da Riot. Cobrem o CBLOL de 2018 a
+        2024 e de 2026, a LTA Sul 2025, a Copa CBLOL 2026 e as promoções de 2018 a 2020, 2026 e
+        2027. Há também títulos, colocações finais e a história de cada jogador nos times.
       </p>
       <dl class="about-data">
         <div>
@@ -130,7 +140,7 @@ const ask = (question: string) => `/?q=${encodeURIComponent(question)}`;
         </div>
         <div>
           <dt>No segundo exato</dt>
-          <dd>Abates, objetivos, torres, compras e vendas de itens e níveis.</dd>
+          <dd>Abates, objetivos, torres, níveis, compras e vendas de itens.</dd>
         </div>
         <div>
           <dt>A cada minuto</dt>
@@ -150,7 +160,8 @@ const ask = (question: string) => `/?q=${encodeURIComponent(question)}`;
         O site, a API e o tratamento dos dados estão
         <a :href="GITHUB_URL" rel="noopener">no GitHub</a>.
       </p>
-      <a class="btn-hex" href="/">Fazer uma pergunta</a>
     </section>
+
+    <div><a class="btn-hex" href="/">Fazer uma pergunta</a></div>
   </main>
 </template>

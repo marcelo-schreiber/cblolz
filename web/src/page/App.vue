@@ -182,6 +182,10 @@ watch(place, async (now, before) => {
       />
     </section>
     <Faq :folded="view !== null" />
+    <!-- Here before the answer is: screen readers only tell what changes in a region they know. -->
+    <p class="visually-hidden" role="status">
+      {{ view?.is === "answer" ? view.response.answer : "" }}
+    </p>
   </main>
   <!-- A replay takes the screen on its own (three columns and a map need the whole width). -->
   <main v-if="place.game" id="replay-screen" class="replay-screen" tabindex="-1">

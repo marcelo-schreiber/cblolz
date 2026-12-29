@@ -62,7 +62,7 @@ const emit = defineEmits<{ ask: [question: string]; open: [question: string]; cl
     <!-- Under an answer, the way on. -->
     <template v-if="current !== null && !refused">
       <h2 class="section-title examples-title">Exemplos</h2>
-      <Examples :disabled="busy || waiting" @ask="emit('ask', $event)" />
+      <Examples :current :disabled="busy || waiting" @ask="emit('ask', $event)" />
     </template>
   </div>
 </template>

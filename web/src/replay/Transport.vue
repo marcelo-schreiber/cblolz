@@ -188,7 +188,7 @@ button {
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--color-gold-1);
-  background: #141b22;
+  background: var(--color-field);
   border: 1px solid var(--color-gold-3);
   cursor: pointer;
 }

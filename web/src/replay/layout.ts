@@ -42,9 +42,10 @@ function fitStacked(root: HTMLElement): void {
       ? window.innerHeight - controls.getBoundingClientRect().top + 12
       : 0;
   const room = window.innerHeight - above - below;
-  // On phones the tabs are in sight under it, and some of their list where the map is big enough.
+  // On phones the tabs and the line for now are in sight under it, and some of the list where the
+  // map is big enough.
   const phone = window.matchMedia("(max-width: 760px)").matches;
-  const size = phone ? Math.min(room - 60, Math.max(280, room - 258)) : room;
+  const size = phone ? Math.min(room - 118, Math.max(280, room - 258)) : room;
   const free = Math.max(200, Math.round(size));
   root.style.setProperty("--free", `${free}px`);
 }
