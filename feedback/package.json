@@ -7,7 +7,7 @@
     "node": ">=26"
   },
   "scripts": {
-    "dev": "wrangler d1 migrations apply cblolz-feedback --local && wrangler dev --var CLIENT_KEY:local",
+    "dev": "wrangler d1 migrations apply cblolz-feedback --local && wrangler dev --var CLIENT_KEY:local --var SHARE_KEY:local-share-key-with-32-characters",
     "deploy": "wrangler d1 migrations apply cblolz-feedback --remote && wrangler deploy",
     "export": "wrangler d1 execute cblolz-feedback --remote --json --command \"SELECT created_at, verdict, question, answer, comment FROM feedback ORDER BY created_at DESC LIMIT 1000\"",
     "test": "vitest run",
