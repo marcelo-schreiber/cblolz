@@ -90,7 +90,7 @@ const open = (game: GameRef, button: HTMLElement) => emit("watchGame", game, but
 </script>
 
 <template>
-  <article class="result" aria-live="polite">
+  <article class="result">
     <div class="result-head">
       <h2 class="section-title">Resposta</h2>
       <ShareButton v-if="shareable" :link :title="question" />

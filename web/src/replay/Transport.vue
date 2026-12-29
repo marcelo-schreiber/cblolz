@@ -188,7 +188,7 @@ button {
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--color-gold-1);
-  background: #141b22;
+  background: var(--color-field);
   border: 1px solid var(--color-gold-3);
   cursor: pointer;
 }
@@ -303,6 +303,13 @@ input::-moz-range-thumb {
   }
   .bar {
     gap: 6px;
+  }
+  /* Room for a finger; the line and the plays stay in its middle. */
+  input {
+    height: 44px;
+  }
+  .track {
+    inset: 11px 7px;
   }
   button,
   .vod {

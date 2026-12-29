@@ -2,13 +2,20 @@
 <script setup lang="ts">
 import { EXAMPLES } from "./examples";
 
-defineProps<{ disabled: boolean }>();
+const { current = null } = defineProps<{
+  disabled: boolean;
+  /** The question on screen: its example leads nowhere new. */
+  current?: string | null;
+}>();
 const emit = defineEmits<{ ask: [question: string] }>();
 </script>
 
 <template>
   <ul class="examples-list examples-five" aria-label="Exemplos">
-    <li v-for="[label, question, opens] in EXAMPLES" :key="label">
+    <li
+      v-for="[label, question, opens] in EXAMPLES.filter((example) => example[1] !== current)"
+      :key="label"
+    >
       <button
         class="example"
         type="button"

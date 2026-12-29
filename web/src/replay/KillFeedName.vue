@@ -34,4 +34,13 @@ img {
   width: 22px;
   height: 22px;
 }
+@media (min-width: 1280px) and (max-width: 1439px) {
+  .pl {
+    gap: 4px;
+  }
+  img {
+    width: 20px;
+    height: 20px;
+  }
+}
 </style>

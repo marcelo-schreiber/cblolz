@@ -457,6 +457,10 @@ describe("the questions this browser asked", () => {
     await ask("Quantos jogos?");
 
     expect($("#examples").hidden).toBe(true);
+    // Under its own answer it leads nowhere new: at the start it does.
+    expect(document.querySelector("[data-history]")).toBeNull();
+    await click("[data-home]");
+    await until(() => document.querySelector("[data-history]") !== null);
     expect($("#history").hidden).toBe(false);
     const saved = $<HTMLButtonElement>("[data-history]");
     expect(saved.textContent?.trim()).toBe("Quantos jogos?");
@@ -467,6 +471,8 @@ describe("the questions this browser asked", () => {
     expect($(".result-saved")).not.toBeNull();
     expect($<HTMLTextAreaElement>("#question").value).toBe("Quantos jogos?");
 
+    await click("[data-home]");
+    await until(() => document.querySelector("#history-clear") !== null);
     await click("#history-clear");
     expect($("#examples").hidden).toBe(false);
     expect($("#history").hidden).toBe(true);

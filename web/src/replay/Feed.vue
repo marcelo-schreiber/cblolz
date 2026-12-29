@@ -107,7 +107,7 @@ button[aria-pressed="true"] {
     margin: 0 0 6px;
   }
   button {
-    min-height: 40px;
+    min-height: var(--target-min);
   }
 }
 /* Beside the map the column stretches to its row but never sizes it (contain: size): new kills

@@ -4,6 +4,7 @@
 <script setup lang="ts">
 import { computed, nextTick, useTemplateRef, watch } from "vue";
 import type { GameRef } from "../answer";
+import { GITHUB_URL } from "../config";
 import ControlIcon from "../replay/ControlIcon.vue";
 import Answer from "./Answer.vue";
 import AskForm from "./AskForm.vue";
@@ -105,6 +106,10 @@ watch(place, async (now, before) => {
       <button v-if="view !== null" class="btn-link new-question" type="button" @click="askAnother">
         Nova pergunta
       </button>
+      <span v-if="view === null" class="nav-links">
+        <a href="/sobre">Sobre</a>
+        <a class="nav-github" :href="GITHUB_URL" rel="noopener">GitHub</a>
+      </span>
       <StatusBadge :status="shown" />
     </nav>
   </header>
@@ -166,6 +171,10 @@ watch(place, async (now, before) => {
       <Suggestions :asked :current :busy :refused @ask="example" @open="open" @clear="forget" />
     </section>
     <Faq :folded="view !== null" />
+    <!-- Here before the answer is: screen readers only tell what changes in a region they know. -->
+    <p class="visually-hidden" role="status">
+      {{ view?.is === "answer" ? view.response.answer : "" }}
+    </p>
   </main>
   <!-- A replay takes the screen on its own (three columns and a map need the whole width). -->
   <main v-if="place.game" id="replay-screen" class="replay-screen" tabindex="-1">

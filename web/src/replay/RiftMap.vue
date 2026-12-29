@@ -98,7 +98,7 @@ function point(e: PointerEvent) {
   padding: 6px 14px;
   text-align: center;
   pointer-events: none;
-  font: 700 18px/1.2 var(--font-display);
+  font: 700 18px/1.2 var(--font-ui);
   color: var(--color-void);
   background: var(--color-gold-2);
 }
