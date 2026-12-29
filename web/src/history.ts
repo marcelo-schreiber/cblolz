@@ -8,7 +8,8 @@ import * as v from "valibot";
 import { Answer, listOf, type AskResponse } from "./answer";
 import { MAX_QUESTION_LENGTH } from "./config";
 
-const Saved = v.object({
+/** A question and its answer: also what a shared link holds. */
+export const Saved = v.object({
   question: v.pipe(v.string(), v.maxLength(MAX_QUESTION_LENGTH)),
   response: Answer,
 });

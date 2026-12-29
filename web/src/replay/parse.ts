@@ -22,6 +22,8 @@ const YouTube = v.fallback(
 );
 
 const Game = v.object({
+  /** As the answers name it; empty in replays made before it existed. */
+  label: v.fallback(v.pipe(v.string(), v.maxLength(200)), ""),
   /** The bounds are far above any real game: past them, drawing the replay would freeze the tab. */
   duration_seconds: v.pipe(v.number(), v.gtValue(0), v.maxValue(14_400)),
   blue_team_id: v.number(),

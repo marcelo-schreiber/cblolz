@@ -4,7 +4,7 @@ import { useIntervalFn } from "@vueuse/core";
 import { ref } from "vue";
 import { formatWait } from "../format";
 
-defineProps<{ question: string; phase: "waking" | "asking" | "replay" }>();
+defineProps<{ question: string; phase: "waking" | "asking" | "replay" | "shared" }>();
 
 const WORDS = {
   waking: {
@@ -12,6 +12,7 @@ const WORDS = {
     hint: "O servidor gratuito dorme quando ninguém usa (até 1 min).",
   },
   asking: { title: "Procurando a resposta", hint: "Costuma levar uns 10 s." },
+  shared: { title: "Abrindo a resposta", hint: "Costuma levar uns segundos." },
   replay: { title: "Carregando o jogo", hint: "Costuma levar uns segundos." },
 };
 

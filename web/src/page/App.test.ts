@@ -3,6 +3,8 @@ import { createSSRApp, nextTick, type App as VueApp } from "vue";
 import { renderToString } from "vue/server-renderer";
 import game from "../replay/game.fixture.json";
 import App from "./App.vue";
+import { addressOf } from "../links";
+import { EXAMPLES } from "./examples";
 import type { PageOptions } from "./use-asking";
 
 // The replay's map (WebGL) and chart (canvas) have nothing to draw on here.
@@ -233,7 +235,8 @@ describe("the page", () => {
     const button = $<HTMLButtonElement>("#ask-button");
     expect(button.disabled).toBe(true);
     expect(button.textContent?.trim()).toBe("Aguarde 30 s");
-    expect($<HTMLButtonElement>("[data-example]").disabled).toBe(true);
+    // An example costs nothing: its answer is ready.
+    expect($<HTMLButtonElement>("[data-example]").disabled).toBe(false);
     expect($(".result-error").textContent).toContain("Muitas perguntas seguidas");
   });
 
@@ -313,6 +316,133 @@ describe("a replay from an answer", () => {
     // And it opens again.
     await click("[data-replay]");
     await until(() => document.querySelector(".replay") !== null);
+  });
+});
+
+describe("links", () => {
+  const ID = "abcdefgh_-123456";
+  const SHARED = { question: "Quantos jogos?", response: { ...ANSWER, answer: "Houve 7." } };
+  const atStart = () =>
+    $("#result-band").hidden && document.querySelector("#replay-screen") === null;
+
+  /** The feedback Worker next to the API: stores one answer and gives it back. */
+  function withWorker(api: ReturnType<typeof fakeApi>, tokens: string[] = []) {
+    const fetch = (async (url: string | URL | Request, init?: RequestInit) => {
+      if (!String(url).startsWith("https://w.example/share")) return api.fetch(url, init);
+      if (init?.method !== "POST") {
+        return String(url).endsWith(ID)
+          ? json(200, SHARED)
+          : json(404, { error: "NOT_FOUND", message: "Esta resposta não existe." });
+      }
+      tokens.push(JSON.parse(String(init.body)).token);
+      return json(201, { id: ID });
+    }) as typeof globalThis.fetch;
+    return { fetch };
+  }
+  const WORKER = { feedbackUrl: "https://w.example" };
+
+  it("to an answer open it without asking, also after a reload, and lead back to the start", async () => {
+    window.history.replaceState(null, "", `/?r=${ID}`);
+    const api = fakeApi(["ready"], []);
+    launch(withWorker(api), WORKER);
+    await until(() => document.querySelector(".result-answer") !== null);
+
+    expect($(".result-answer").textContent).toBe("Houve 7.");
+    expect($(".result-saved").textContent).toContain("Pode estar errada");
+    expect($<HTMLTextAreaElement>("#question").value).toBe("Quantos jogos?");
+    expect(window.location.search).toBe(`?r=${ID}`);
+    // Someone else's question is not on this visitor's list.
+    expect(localStorage.length).toBe(0);
+
+    app!.unmount();
+    document.body.innerHTML = `<div id="app">${html}</div>`;
+    launch(withWorker(api), WORKER);
+    await until(() => document.querySelector(".result-answer") !== null);
+    await click("[data-home]");
+    await until(atStart);
+    expect(window.location.search).toBe("");
+    expect(api.asked).toEqual([]);
+  });
+
+  it("to an answer that is gone say so", async () => {
+    window.history.replaceState(null, "", "/?r=AAAAAAAAAAAAAAAA");
+    launch(withWorker(fakeApi(["ready"], [])), WORKER);
+    await until(() => document.querySelector(".result-error") !== null);
+
+    expect($(".result-error").textContent).toContain("Esta resposta não existe.");
+  });
+
+  it("to a replay open it over the start, at its play", async () => {
+    window.history.replaceState(null, "", "/?jogo=LOLTMNT01_191597&t=448");
+    const api = fakeApi(["ready"], [], 0, game);
+    launch(api);
+    await until(() => document.querySelector(".replay") !== null);
+
+    expect(api.replays).toEqual(["/api/games/LOLTMNT01_191597/replay"]);
+    expect($("#replay-title").textContent).toBe("Replay: LOUD x paiN Gaming");
+    expect($<HTMLInputElement>("#replay-screen input[type=range]").value).toBe("443");
+    expect($("[data-back]").textContent).toContain("ao início");
+    await click("[data-back]");
+    await until(atStart);
+    expect(window.location.search).toBe("");
+  });
+
+  it("with an id that is not one lead to the start", async () => {
+    window.history.replaceState(null, "", "/?jogo=../../x&r=%3Cb%3E");
+    const api = fakeApi(["ready"], [], 0, game);
+    launch(api);
+    await ready();
+
+    expect(atStart()).toBe(true);
+    expect(api.replays).toEqual([]);
+  });
+
+  it("are made from the API's signed answer and copied", async () => {
+    const copied: string[] = [];
+    vi.stubGlobal("navigator", {
+      ...navigator,
+      clipboard: { writeText: async (text: string) => void copied.push(text) },
+    });
+    const tokens: string[] = [];
+    const api = fakeApi(["ready"], [() => json(200, { ...ANSWER, share: "body.signature" })]);
+    launch(withWorker(api, tokens), WORKER);
+    await ready();
+    await ask("Quantos jogos?");
+
+    $("[data-share]").click();
+    await until(() => $("[data-share]").textContent?.trim() === "Link copiado");
+    vi.unstubAllGlobals();
+
+    expect(tokens).toEqual(["body.signature"]);
+    expect(copied).toEqual([new URL(`/?r=${ID}`, window.location.href).href]);
+  });
+});
+
+describe("the examples", () => {
+  it.each(EXAMPLES.map(([, question]) => question))("%s opens at once", async (question) => {
+    const api = fakeApi(["ready"], []);
+    launch(api);
+    await click(`[data-example="${question}"]`);
+    await until(() => document.querySelector(".result-answer") !== null);
+
+    expect($(".result-answer").textContent).not.toBe("");
+    expect($(".result-saved").textContent).toContain("Resposta de");
+    expect(window.location.search).toBe(addressOf({ question }).search);
+    expect(api.asked).toEqual([]);
+  });
+
+  it("open from their link too, and can still be asked again", async () => {
+    const question = EXAMPLES[0]![1];
+    window.history.replaceState(null, "", addressOf({ question }));
+    const api = fakeApi(["ready"], [() => json(200, ANSWER)]);
+    launch(api);
+    await until(() => document.querySelector(".result-answer") !== null);
+    expect(api.asked).toEqual([]);
+    await ready();
+
+    await ask(question);
+    expect(api.asked).toEqual([question]);
+    expect($(".result-answer").textContent).toBe("Houve 194 jogos.");
   });
 });
 
