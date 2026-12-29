@@ -25,7 +25,7 @@ const open = ref(false);
     </h2>
     <div v-show="!folded || open">
       <FaqList :items="HOME_FAQ" />
-      <p class="faq-more"><a href="/sobre#perguntas">Privacidade, dados e mais perguntas</a></p>
+      <p class="faq-more"><a href="/sobre#perguntas">Privacidade e mais perguntas</a></p>
     </div>
   </aside>
 </template>

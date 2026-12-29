@@ -10,7 +10,7 @@ export const HOME_FAQ: readonly FaqItem[] = [
   {
     question: "O que dá para perguntar?",
     answer:
-      "CBLOL de 2018 a 2026, LTA Sul 2025, Copa CBLOL 2026 e promoções. Vale jogador, time, campeão, draft, item, objetivo e o minuto a minuto.",
+      "CBLOL de 2018 a 2024 e de 2026, LTA Sul 2025, Copa CBLOL 2026 e promoções. Vale jogador, time, campeão, draft, item, objetivo e o minuto a minuto.",
   },
   {
     question: "A resposta pode estar errada?",
@@ -26,21 +26,22 @@ export const HOME_FAQ: readonly FaqItem[] = [
   },
 ];
 
-/** On /sobre: the same ones and what only matters there. What its sections already say (what to ask,
+/** On /sobre: what only matters there, privacy first (the home links to it), then the same ones. What its sections already say (what to ask,
     charts and replays, where the data comes from) is not asked again. */
 export const ABOUT_FAQ: readonly FaqItem[] = [
-  ...HOME_FAQ.slice(1),
-  {
-    question: "Por que aparece 2027?",
-    answer: "É a promoção que vale vaga em 2027, jogada em 2026.",
-  },
   {
     question: "O que fica guardado?",
-    answer: "O servidor registra sua pergunta e o IP cifrado. O histórico fica só neste navegador.",
+    answer:
+      "O servidor registra sua pergunta e um código no lugar do seu IP. Se você disser se a resposta está certa, guardamos também a resposta e o seu comentário. O histórico fica só neste navegador.",
   },
   {
     question: "Quem mais recebe meus dados?",
     answer:
       "A pergunta vai para um serviço de IA, então não escreva dados pessoais. A Cloudflare conta as visitas, sem cookies.",
   },
+  {
+    question: "Por que aparece 2027?",
+    answer: "É a promoção que vale vaga em 2027, jogada em 2026.",
+  },
+  ...HOME_FAQ.slice(1),
 ];

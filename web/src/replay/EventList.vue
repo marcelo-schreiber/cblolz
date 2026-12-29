@@ -184,9 +184,16 @@ async function toggle() {
 .more:hover {
   text-decoration: underline;
 }
+/* The narrowest feed beside the map: the names need the room. */
+@media (min-width: 1280px) and (max-width: 1439px) {
+  .row.kills {
+    gap: 5px;
+  }
+}
 /* Under the map the page scrolls, not the list. */
 @media (max-width: 760px) {
   .list {
+    --row: var(--target-min);
     max-height: none;
     padding: 0;
   }

@@ -451,6 +451,7 @@ textarea {
   width: 100%;
   min-height: calc(var(--space-8) + var(--space-5));
   resize: none;
+  display: block;
   background: var(--color-field);
   color: var(--color-ink);
   border: var(--line-width) solid var(--color-gold-3);
@@ -548,7 +549,7 @@ textarea:focus {
   display: none;
 }
 @media (min-width: 1100px) {
-  .answering .ask-form {
+  .ask-input {
     position: relative;
   }
   .answering #question {
@@ -557,7 +558,7 @@ textarea:focus {
   .ask-clear {
     position: absolute;
     top: 6px;
-    right: calc(232px + var(--space-3) + 6px);
+    right: 6px;
     display: grid;
     place-items: center;
     width: 42px;
@@ -631,7 +632,7 @@ textarea:focus {
 @media (min-width: 761px) {
   .data-table .btn-replay {
     min-height: 32px;
-    border-color: var(--color-hex-fill);
+    border-color: var(--color-edge);
     padding: 0 10px;
     letter-spacing: 0.06em;
   }
@@ -749,7 +750,6 @@ textarea:focus {
   padding: var(--space-1) var(--space-3);
   font-size: var(--text-sm);
   font-weight: 600;
-  border-color: var(--color-line-2);
 }
 /* What the answer opens: a chart or a replay. */
 .example-opens {
@@ -864,20 +864,27 @@ summary::after {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-7);
-  max-width: var(--about-max);
+  max-width: var(--content-max);
   margin: 0 auto;
   padding: var(--space-7) var(--space-5) var(--space-8);
+}
+/* A reading column; the replay takes the whole width, or its text would be too small to read. */
+.about > :not(.wide),
+.about > .wide > :not(figure) {
+  width: min(100%, var(--about-max));
+  margin-inline: auto;
+}
+#app:has(.about) + .footer .footer-inner > * {
+  max-width: var(--about-max);
+  margin-inline: auto;
 }
 .about p {
   max-width: 68ch;
 }
-.about section > p {
+.about section p:not(li p) {
   margin: 0 0 var(--space-4);
   font-size: var(--text-lg);
   color: var(--color-ink-2);
-}
-.about section > p:last-child {
-  margin-bottom: 0;
 }
 .about .section-title {
   font-size: var(--text-2xl);
@@ -891,13 +898,25 @@ a.btn-hex {
   margin: 0;
 }
 .about figcaption {
-  margin-top: var(--space-2);
+  margin: 0 0 var(--space-2);
   color: var(--color-ink-2);
 }
 .about-shot {
   display: block;
   width: 100%;
   height: auto;
+}
+/* Narrower screens have the phone's replay, at its own size. */
+@media (max-width: 999px) {
+  .wide .about-shot {
+    max-width: 390px;
+  }
+}
+@media (min-width: 1000px) {
+  .wide figcaption {
+    width: min(100%, var(--about-max));
+    margin-inline: auto;
+  }
 }
 .about-steps,
 .about-data {
@@ -1319,6 +1338,11 @@ details.result-data > summary {
 
 /* ---------- phones ---------- */
 @media (max-width: 760px) {
+  /* In line with the panels. */
+  .nav,
+  .footer-inner {
+    padding-inline: var(--space-4);
+  }
   .chart-kind {
     display: none;
   }
@@ -1328,8 +1352,12 @@ details.result-data > summary {
     white-space: nowrap;
   }
   .btn-ghost,
+  .btn-link.new-question,
   .example,
   .feedback-row,
+  .tabs [role="tab"],
+  .tabs-row .btn-link,
+  #history-clear,
   summary {
     min-height: var(--target-min);
   }

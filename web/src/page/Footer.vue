@@ -1,12 +1,16 @@
 <!-- The credits, on both pages. Only written by the build: the browser runs nothing for them. -->
 <script setup lang="ts">
 import { GITHUB_URL } from "../config";
+
+/** On /sobre the link is the other page. */
+defineProps<{ about: boolean }>();
 </script>
 
 <template>
   <div class="footer-inner">
     <p class="footer-links">
-      <a href="/sobre">Sobre</a>
+      <a v-if="about" href="/">Perguntar</a>
+      <a v-else href="/sobre">Sobre</a>
       <a :href="GITHUB_URL" rel="noopener">Código no GitHub</a>
     </p>
     <p class="caption">

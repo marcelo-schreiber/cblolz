@@ -124,8 +124,8 @@ lives in `src/styles/tokens.css`; `src/styles/main.css` uses only tokens.
 - With a result, the top bar has the way back in its left corner, where the replay has its own
   ("Voltar ao início"; "Voltar" on phones). The wordmark moves to the middle, or leaves below
   1100 px, and goes to the start too.
-- `/sobre` is one reading column (`--about-max`), sections apart by their titles, no frames; its hex
-  button leads to the question box. The home's top bar links to it and to GitHub (on phones GitHub
+- `/sobre` is one reading column (`--about-max`), sections apart by their titles, no frames; the
+  replay's picture alone takes the content's width, to be read. Its hex button leads to the question box. The home's top bar links to it and to GitHub (on phones GitHub
   is only in the footer); with a result those links leave.
 - The replay has no top bar: the way back, the game's name and the wordmark share one line.
 - One column below 1100 px; 44 px targets (`--target-min`) below 760 px.

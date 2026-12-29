@@ -35,7 +35,7 @@ function prerender(): Plugin {
       try {
         const props = page.endsWith("App.vue") ? { options: { baseUrl: "" } } : {};
         const body = await render(page, props);
-        const footer = await render("/src/page/Footer.vue");
+        const footer = await render("/src/page/Footer.vue", { about: page.endsWith("About.vue") });
         return html.replace("<!--app-->", () => body).replace("<!--footer-->", () => footer);
       } finally {
         await vite.close();

@@ -135,6 +135,11 @@ function act(action: KeyAction) {
     padding-bottom: 120px;
   }
 }
+@media (max-width: 760px) {
+  .replay {
+    padding-bottom: 142px;
+  }
+}
 @media (max-height: 500px) {
   .replay {
     padding-bottom: 0;

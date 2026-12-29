@@ -304,6 +304,13 @@ input::-moz-range-thumb {
   .bar {
     gap: 6px;
   }
+  /* Room for a finger; the line and the plays stay in its middle. */
+  input {
+    height: 44px;
+  }
+  .track {
+    inset: 11px 7px;
+  }
   button,
   .vod {
     min-width: 44px;

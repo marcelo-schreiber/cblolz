@@ -6,7 +6,8 @@ import { GITHUB_URL } from "../config";
 import { ABOUT_FAQ } from "./faq";
 import FaqList from "./FaqList.vue";
 
-/** The questions behind the pictures; the link only fills the box. */
+/** The questions behind the pictures. The link only fills the box, and so does a tap on the picture:
+    its buttons look real. */
 const CHART_QUESTION = "Quantos títulos cada time ganhou desde 2022?";
 const REPLAY_QUESTION = "Qual foi o jogo mais longo de 2026?";
 const ask = (question: string) => `/?q=${encodeURIComponent(question)}`;
@@ -36,57 +37,61 @@ const ask = (question: string) => `/?q=${encodeURIComponent(question)}`;
       <h2 id="graficos" class="section-title">Comparações viram gráfico</h2>
       <p>A tabela fica na aba ao lado, e o gráfico pode ser baixado como imagem.</p>
       <figure>
-        <picture>
-          <source
-            media="(max-width: 760px)"
-            srcset="/sobre-grafico-celular.webp"
-            width="716"
-            height="1147"
-          />
-          <img
-            class="about-shot"
-            src="/sobre-grafico.webp"
-            width="1788"
-            height="816"
-            alt="Resposta do site: LOUD lidera com 5 títulos desde 2022, seguida por FURIA com 2. RED Canids, LØS, Vivo Keyd Stars e paiN Gaming têm 1 cada. Abaixo, um gráfico de barras com esses números."
-          />
-        </picture>
         <figcaption>
-          Resposta do site para “<a :href="ask(CHART_QUESTION)">{{ CHART_QUESTION }}</a
+          Exemplo de resposta para “<a :href="ask(CHART_QUESTION)">{{ CHART_QUESTION }}</a
           >”
         </figcaption>
+        <a :href="ask(CHART_QUESTION)" tabindex="-1"
+          ><picture>
+            <source
+              media="(max-width: 760px)"
+              srcset="/sobre-grafico-celular.webp"
+              width="724"
+              height="1168"
+            />
+            <img
+              class="about-shot"
+              src="/sobre-grafico.webp"
+              width="1840"
+              height="1164"
+              alt="Resposta do site: LOUD lidera com 5 títulos desde 2022, seguida por FURIA com 2. RED Canids, LØS, Vivo Keyd Stars e paiN Gaming têm 1 cada. Abaixo, um gráfico de barras com esses números."
+            /> </picture
+        ></a>
       </figure>
     </section>
 
-    <section aria-labelledby="replays">
-      <h2 id="replays" class="section-title">Assista ao jogo no mapa</h2>
-      <p>
-        Respostas sobre um jogo ou lance abrem o replay: as posições dos dez jogadores, os abates,
-        os objetivos e a vantagem de ouro ao longo da partida.
-      </p>
+    <section class="wide" aria-labelledby="replays">
+      <div>
+        <h2 id="replays" class="section-title">Assista ao jogo no mapa</h2>
+        <p>
+          Respostas sobre um jogo ou lance abrem o replay: as posições dos dez jogadores, os abates,
+          os objetivos e a vantagem de ouro ao longo da partida.
+        </p>
+      </div>
       <figure>
-        <picture>
-          <source
-            media="(max-width: 760px)"
-            srcset="/sobre-replay-celular.webp"
-            width="780"
-            height="1400"
-          />
-          <img
-            class="about-shot"
-            src="/sobre-replay.webp"
-            width="1848"
-            height="1386"
-            loading="lazy"
-            alt="Replay de Leviatan contra paiN Gaming na Copa CBLOL 2026: placar no alto, o mapa com os jogadores no centro, os dois times dos lados e o gráfico de vantagem de ouro embaixo."
-          />
-        </picture>
         <figcaption>
-          Replay que acompanha a resposta de “<a :href="ask(REPLAY_QUESTION)">{{
+          Exemplo de replay, da resposta para “<a :href="ask(REPLAY_QUESTION)">{{
             REPLAY_QUESTION
           }}</a
           >”
         </figcaption>
+        <a :href="ask(REPLAY_QUESTION)" tabindex="-1"
+          ><picture>
+            <source
+              media="(max-width: 999px)"
+              srcset="/sobre-replay-celular.webp"
+              width="744"
+              height="1488"
+            />
+            <img
+              class="about-shot"
+              src="/sobre-replay.webp"
+              width="1848"
+              height="1385"
+              loading="lazy"
+              alt="Replay de Leviatan contra paiN Gaming na Copa CBLOL 2026: placar no alto, o mapa com os jogadores no centro, os dois times dos lados e o gráfico de vantagem de ouro embaixo."
+            /> </picture
+        ></a>
       </figure>
     </section>
 
@@ -99,7 +104,7 @@ const ask = (question: string) => `/?q=${encodeURIComponent(question)}`;
         </li>
         <li>
           <h3>O banco responde</h3>
-          <p>A consulta é verificada e roda em um banco de dados só de leitura.</p>
+          <p>O site confere se a consulta só lê dados e a roda no banco.</p>
         </li>
         <li>
           <h3>A IA escreve</h3>
@@ -111,9 +116,9 @@ const ask = (question: string) => `/?q=${encodeURIComponent(question)}`;
     <section aria-labelledby="dados">
       <h2 id="dados" class="section-title">O que há nos dados</h2>
       <p>
-        Vêm do Leaguepedia, com as estatísticas oficiais da Riot. Cobrem o CBLOL de 2018 a 2026, LTA
-        Sul 2025, Copa CBLOL 2026 e as promoções de 2018 a 2020, 2026 e 2027, além de títulos,
-        colocações finais e a história de cada jogador nos times.
+        Vêm do Leaguepedia, com as estatísticas oficiais da Riot. Cobrem o CBLOL de 2018 a 2024 e de
+        2026, LTA Sul 2025, Copa CBLOL 2026 e as promoções de 2018 a 2020, 2026 e 2027, além de
+        títulos, colocações finais e a história de cada jogador nos times.
       </p>
       <dl class="about-data">
         <div>
@@ -142,6 +147,7 @@ const ask = (question: string) => `/?q=${encodeURIComponent(question)}`;
         O site, a API e o tratamento dos dados estão
         <a :href="GITHUB_URL" rel="noopener">no GitHub</a>.
       </p>
+      <a class="btn-hex" href="/">Fazer uma pergunta</a>
     </section>
   </main>
 </template>

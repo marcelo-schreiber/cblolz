@@ -43,27 +43,29 @@ function onEnter(event: KeyboardEvent) {
 <template>
   <form id="ask-form" class="ask-form" novalidate @submit.prevent="emit('submit')">
     <label class="visually-hidden" for="question">Pergunta</label>
-    <textarea
-      id="question"
-      ref="box"
-      name="question"
-      rows="2"
-      maxlength="2000"
-      placeholder="Ex.: Quem mais morreu antes dos 10 minutos em 2024?"
-      autocomplete="off"
-      :value="question"
-      @input="onInput"
-      @keydown.enter="onEnter"
-    ></textarea>
-    <button
-      v-if="answered !== null && question !== '' && !busy"
-      class="ask-clear"
-      type="button"
-      aria-label="Limpar a pergunta"
-      @click="clear"
-    >
-      <ControlIcon name="close" />
-    </button>
+    <div class="ask-input">
+      <textarea
+        id="question"
+        ref="box"
+        name="question"
+        rows="2"
+        maxlength="2000"
+        placeholder="Ex.: Quem mais morreu antes dos 10 minutos em 2024?"
+        autocomplete="off"
+        :value="question"
+        @input="onInput"
+        @keydown.enter="onEnter"
+      ></textarea>
+      <button
+        v-if="answered !== null && question !== '' && !busy"
+        class="ask-clear"
+        type="button"
+        aria-label="Limpar a pergunta"
+        @click="clear"
+      >
+        <ControlIcon name="close" />
+      </button>
+    </div>
     <div class="ask-row">
       <!-- What was typed before the page's code arrived is not in the HTML's count. -->
       <span

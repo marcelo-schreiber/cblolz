@@ -1,10 +1,10 @@
 <!-- Examples, or the visitor's own questions once this browser has asked something. Under the box at
      first; under the answer once there is one. -->
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import Examples from "./Examples.vue";
 
-defineProps<{
+const { asked, current } = defineProps<{
   /** The visitor's questions, newest first (their text is the visitor's). */
   asked: string[];
   /** The one on screen. */
@@ -19,6 +19,8 @@ defineProps<{
 /** Questions shown before "Ver todas". */
 const FIRST = 4;
 const all = ref(false);
+/** Under its own answer, the only question asked leads nowhere new. */
+const alone = computed(() => asked.length === 1 && asked[0] === current);
 
 const emit = defineEmits<{ ask: [question: string]; open: [question: string]; clear: [] }>();
 </script>
@@ -29,7 +31,7 @@ const emit = defineEmits<{ ask: [question: string]; open: [question: string]; cl
     <Examples :disabled="busy || waiting" @ask="emit('ask', $event)" />
   </div>
   <div id="history" :hidden="asked.length === 0">
-    <div class="history-head">
+    <div v-if="!alone" class="history-head">
       <h2 id="history-title" class="section-title examples-title">Suas perguntas</h2>
       <button
         v-if="!all && asked.length > FIRST"
@@ -43,7 +45,7 @@ const emit = defineEmits<{ ask: [question: string]; open: [question: string]; cl
         Apagar histórico
       </button>
     </div>
-    <ul class="examples-list" aria-labelledby="history-title">
+    <ul v-if="!alone" class="examples-list" aria-labelledby="history-title">
       <li v-for="question in all ? asked : asked.slice(0, FIRST)" :key="question">
         <button
           class="example"
