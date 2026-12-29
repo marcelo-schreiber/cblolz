@@ -2,7 +2,9 @@
      An LLM wrote all of it, so it only ever reaches the page as text: never v-html here. -->
 <script setup lang="ts">
 import { computed, ref } from "vue";
+import { shareAnswer } from "../api";
 import { localName } from "../format";
+import { addressOf } from "../links";
 import type { AskResponse, GameRef } from "../answer";
 import { chartOfList } from "../chart/from-list";
 import { resolveChart } from "../chart/resolve";
@@ -11,18 +13,45 @@ import AnswerTable from "./AnswerTable.vue";
 import ChartTabs from "./ChartTabs.vue";
 import Feedback from "./Feedback.vue";
 import ReplayButton from "./ReplayButton.vue";
-import type { PageOptions } from "./use-asking";
+import ShareButton from "./ShareButton.vue";
+import type { PageOptions, Source } from "./use-asking";
 
-const { question, response, options, refused } = defineProps<{
+const { question, response, from, options, refused } = defineProps<{
   question: string;
   response: AskResponse;
-  /** From this browser's history, not from the API just now. */
-  saved: boolean;
+  from: Source;
   options: PageOptions;
   /** It only says that the data does not answer. */
   refused?: boolean;
 }>();
 const emit = defineEmits<{ watchGame: [game: GameRef, button: HTMLElement] }>();
+
+/** Where it came from, when it was not asked just now. */
+const origin = computed(() => {
+  if (from.is === "browser") {
+    return "Resposta guardada neste navegador. Pergunte de novo para atualizar.";
+  }
+  if (from.is === "ready") return `Resposta de ${from.date}. Pergunte de novo para atualizar.`;
+  if (from.is === "shared") return "Resposta compartilhada, escrita por uma IA. Pode estar errada.";
+  return null;
+});
+
+/** Has a link already, or what it takes to make one. */
+const shareable = computed(
+  () =>
+    from.is === "shared" ||
+    from.is === "ready" ||
+    (response.share !== null && options.feedbackUrl !== undefined),
+);
+async function link(): Promise<URL | null> {
+  if (from.is === "shared") return addressOf({ shared: from.id });
+  if (from.is === "ready") return addressOf({ question });
+  const shared = await shareAnswer(response.share!, {
+    ...options,
+    baseUrl: options.feedbackUrl!,
+  });
+  return shared === null ? null : addressOf({ shared });
+}
 
 /** The rows without the column of game ids: the replay buttons stand for it. */
 const data = computed(() => {
@@ -62,11 +91,12 @@ const open = (game: GameRef, button: HTMLElement) => emit("watchGame", game, but
 
 <template>
   <article class="result">
-    <h2 class="section-title">Resposta</h2>
+    <div class="result-head">
+      <h2 class="section-title">Resposta</h2>
+      <ShareButton v-if="shareable" :link :title="question" />
+    </div>
     <p class="result-question">{{ question }}</p>
-    <p v-if="saved" class="result-saved">
-      Resposta guardada neste navegador. Pergunte de novo para atualizar.
-    </p>
+    <p v-if="origin" class="result-saved">{{ origin }}</p>
     <p class="result-answer">{{ response.answer }}</p>
     <p v-if="single" class="replay-open">
       <ReplayButton :game="single" @open="open" />
@@ -107,7 +137,7 @@ const open = (game: GameRef, button: HTMLElement) => emit("watchGame", game, but
     </template>
     <slot></slot>
     <Feedback
-      v-if="!saved && options.feedbackUrl !== undefined"
+      v-if="(from.is === 'api' || from.is === 'shared') && options.feedbackUrl !== undefined"
       :question
       :response
       :options

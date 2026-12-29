@@ -26,13 +26,14 @@ export const HOME_FAQ: readonly FaqItem[] = [
   },
 ];
 
-/** On /sobre: what only matters there, privacy first (the home links to it), then the same ones. What its sections already say (what to ask,
-    charts and replays, where the data comes from) is not asked again. */
+/** On /sobre: what only matters there, privacy first (the home links to it), then the same ones. What
+    its sections already say (what to ask, charts and replays, where the data comes from) is not asked
+    again. */
 export const ABOUT_FAQ: readonly FaqItem[] = [
   {
     question: "O que fica guardado?",
     answer:
-      "O servidor registra sua pergunta e um código no lugar do seu IP. Se você disser se a resposta está certa, guardamos também a resposta e o seu comentário. O histórico fica só neste navegador.",
+      "O servidor registra sua pergunta e um código no lugar do seu IP. Se você disser se a resposta está certa, guardamos também a resposta e o seu comentário. Uma resposta compartilhada fica guardada para quem tem o link. O histórico fica só neste navegador.",
   },
   {
     question: "Quem mais recebe meus dados?",

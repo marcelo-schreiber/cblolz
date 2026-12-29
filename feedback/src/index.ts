@@ -1,14 +1,17 @@
 /**
  * cblolz feedback: POST /feedback stores a visitor's "right/wrong" on an answer in D1, as a
- * candidate for the eval dataset. It runs on Cloudflare, apart from the API, so Render does no work
+ * candidate for the eval dataset. POST /share stores an answer to share and GET /share/{id} gives it
+ * to who opens the link. It runs on Cloudflare, apart from the API, so Render does no work
  * for it. On a schedule, it also keeps the API awake. Errors use the API's {error, message} shape
  * (messages in Portuguese: the site may show them).
  */
 import { MAX_BODY_BYTES, parseFeedback, type Feedback } from "./payload";
+import { MAX_SHARE_BYTES, readToken, SHARE_ID } from "./share";
 
 /** The parts of Cloudflare's D1 binding this Worker uses. */
 export interface D1Statement {
   bind(...values: unknown[]): D1Statement;
+  first(): Promise<Record<string, unknown> | null>;
 }
 export interface D1 {
   prepare(sql: string): D1Statement;
@@ -22,14 +25,22 @@ export interface RateLimit {
 export interface Env {
   DB: D1;
   LIMITER: RateLimit;
+  /** For opening shared answers, which people do far more than sending something. */
+  READ_LIMITER: RateLimit;
   ALLOWED_ORIGINS: string;
   DAILY_LIMIT: string;
   CLIENT_DAILY_LIMIT: string;
   /** A secret (`wrangler secret put CLIENT_KEY`): without it, an address could be guessed. */
   CLIENT_KEY: string;
+  SHARE_DAILY_LIMIT: string;
+  /** A secret: the API's SHARE_KEY. Without it, no answer can be shared. */
+  SHARE_KEY: string;
 }
 
-const PATH = "/feedback";
+type Headers = Record<string, string>;
+
+const FEEDBACK = "/feedback";
+const SHARE = "/share";
 
 const STATUS_URL = "https://cblolz.onrender.com/api/status";
 
@@ -52,6 +63,15 @@ const COUNT_CLIENT = `INSERT INTO feedback_clients (day, client, received)
 
 const FORGET_CLIENTS = `DELETE FROM feedback_clients WHERE day < ?1`;
 
+// An answer already shared stays as it is. A client needs no cap of its own: each row takes a new
+// answer signed by the API, which limits how many a client gets.
+const INSERT_SHARE = `INSERT INTO shares (id, created_at, shared)
+  SELECT ?1, ?2, ?3
+  WHERE (SELECT count(*) FROM shares WHERE created_at >= ?4) < ?5
+  ON CONFLICT (id) DO NOTHING`;
+
+const READ_SHARE = "SELECT shared FROM shares WHERE id = ?1";
+
 function allowedOrigins(env: Env): Set<string> {
   return new Set(
     env.ALLOWED_ORIGINS.split(",")
@@ -60,16 +80,11 @@ function allowedOrigins(env: Env): Set<string> {
   );
 }
 
-function corsHeaders(origin: string | null): Record<string, string> {
+function corsHeaders(origin: string | null): Headers {
   return origin === null ? {} : { "Access-Control-Allow-Origin": origin, Vary: "Origin" };
 }
 
-function error(
-  status: number,
-  code: string,
-  message: string,
-  headers: Record<string, string> = {},
-): Response {
+function error(status: number, code: string, message: string, headers: Headers = {}): Response {
   return new Response(JSON.stringify({ error: code, message }), {
     status,
     headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...headers },
@@ -180,9 +195,112 @@ async function store(env: Env, feedback: Feedback, client: string, now: Date): P
   return (results[0]?.meta.changes ?? 0) > 0;
 }
 
+/** The JSON of a POST, or the error to answer with. */
+async function readJson(
+  request: Request,
+  maxBytes: number,
+  cors: Headers,
+): Promise<{ json: unknown } | { refused: Response }> {
+  if (!(request.headers.get("Content-Type") ?? "").toLowerCase().startsWith("application/json")) {
+    return { refused: error(415, "INVALID_REQUEST", "Envie JSON.", cors) };
+  }
+  const body = await readBody(request, maxBytes);
+  if (body === null) {
+    return { refused: error(413, "PAYLOAD_TOO_LARGE", "Conteúdo grande demais.", cors) };
+  }
+  try {
+    return { json: JSON.parse(body) };
+  } catch {
+    return { refused: error(400, "INVALID_REQUEST", "JSON inválido.", cors) };
+  }
+}
+
+function dailyLimit(message: string, now: Date, cors: Headers): Response {
+  const headers = { ...cors, "Retry-After": String(secondsUntilUtcMidnight(now)) };
+  return error(429, "DAILY_LIMIT", message, headers);
+}
+
+/** Logs what failed, never the payload. */
+function unavailable(code: string, cause: unknown, message: string, cors: Headers): Response {
+  console.error(code, cause instanceof Error ? cause.name : typeof cause);
+  return error(503, "UNAVAILABLE", message, { ...cors, "Retry-After": "60" });
+}
+
+async function postFeedback(
+  request: Request,
+  env: Env,
+  ip: string | null,
+  now: Date,
+  cors: Headers,
+): Promise<Response> {
+  const body = await readJson(request, MAX_BODY_BYTES, cors);
+  if ("refused" in body) return body.refused;
+  const feedback = parseFeedback(body.json);
+  if (feedback === null) return error(400, "INVALID_REQUEST", "Avaliação inválida.", cors);
+  let stored: boolean;
+  try {
+    stored = await store(env, feedback, clientKey(ip, 48), now);
+  } catch (cause) {
+    if (!env.CLIENT_KEY) console.error("CLIENT_KEY is not set: wrangler secret put CLIENT_KEY");
+    return unavailable("FEEDBACK_STORE_FAILED", cause, "Não deu para guardar agora.", cors);
+  }
+  if (!stored) return dailyLimit("Limite diário de avaliações atingido.", now, cors);
+  return new Response(null, { status: 204, headers: { ...cors, "Cache-Control": "no-store" } });
+}
+
+/** Stores a signed answer and answers with the id of its link. */
+async function postShare(request: Request, env: Env, now: Date, cors: Headers): Promise<Response> {
+  const body = await readJson(request, MAX_SHARE_BYTES, cors);
+  if ("refused" in body) return body.refused;
+  const token = (body.json as { token?: unknown } | null)?.token;
+  try {
+    const shared = await readToken(token, env.SHARE_KEY);
+    if (shared === null) return error(400, "INVALID_REQUEST", "Resposta inválida.", cors);
+    const insert = env.DB.prepare(INSERT_SHARE).bind(
+      shared.id,
+      now.toISOString(),
+      shared.json,
+      now.toISOString().slice(0, 10),
+      limitOf(env.SHARE_DAILY_LIMIT),
+    );
+    const [result] = await env.DB.batch([insert]);
+    // Nothing written: it was there already, or the day is over its cap.
+    if (!result?.meta.changes && !(await env.DB.prepare(READ_SHARE).bind(shared.id).first())) {
+      return dailyLimit("Limite diário de respostas compartilhadas atingido.", now, cors);
+    }
+    return Response.json(
+      { id: shared.id },
+      { status: 201, headers: { ...cors, "Cache-Control": "no-store" } },
+    );
+  } catch (cause) {
+    if (!env.SHARE_KEY) console.error("SHARE_KEY is not set: wrangler secret put SHARE_KEY");
+    return unavailable("SHARE_STORE_FAILED", cause, "Não deu para compartilhar agora.", cors);
+  }
+}
+
+async function getShare(id: string, env: Env, cors: Headers): Promise<Response> {
+  let row: Record<string, unknown> | null;
+  try {
+    row = SHARE_ID.test(id) ? await env.DB.prepare(READ_SHARE).bind(id).first() : null;
+  } catch (cause) {
+    return unavailable("SHARE_READ_FAILED", cause, "Não deu para abrir a resposta agora.", cors);
+  }
+  if (row === null) return error(404, "NOT_FOUND", "Esta resposta não existe.", cors);
+  return new Response(String(row.shared), {
+    headers: {
+      ...cors,
+      "Content-Type": "application/json",
+      "X-Content-Type-Options": "nosniff",
+      // It never changes, but may be deleted.
+      "Cache-Control": "private, max-age=3600",
+    },
+  });
+}
+
 export async function handle(request: Request, env: Env, now: Date): Promise<Response> {
-  const url = new URL(request.url);
-  if (url.pathname !== PATH) {
+  const { pathname } = new URL(request.url);
+  const id = pathname.startsWith(`${SHARE}/`) ? pathname.slice(SHARE.length + 1) : null;
+  if (id === null && pathname !== FEEDBACK && pathname !== SHARE) {
     return error(404, "NOT_FOUND", "Endereço inexistente.");
   }
 
@@ -191,68 +309,35 @@ export async function handle(request: Request, env: Env, now: Date): Promise<Res
     return error(403, "ORIGIN_NOT_ALLOWED", "Origem não permitida.");
   }
   const cors = corsHeaders(origin);
+  const method = id === null ? "POST" : "GET";
 
   if (request.method === "OPTIONS") {
     return new Response(null, {
       status: 204,
       headers: {
         ...cors,
-        "Access-Control-Allow-Methods": "POST",
+        "Access-Control-Allow-Methods": method,
         "Access-Control-Allow-Headers": "Content-Type",
         "Access-Control-Max-Age": "3600",
       },
     });
   }
-  if (request.method !== "POST") {
-    return error(405, "METHOD_NOT_ALLOWED", "Método não permitido.", { ...cors, Allow: "POST" });
+  if (request.method !== method) {
+    return error(405, "METHOD_NOT_ALLOWED", "Método não permitido.", { ...cors, Allow: method });
   }
 
   const ip = request.headers.get("CF-Connecting-IP");
-  const { success } = await env.LIMITER.limit({ key: clientKey(ip) });
-  if (!success) {
-    return error(429, "RATE_LIMITED", "Muitas avaliações seguidas.", {
-      ...cors,
-      "Retry-After": "60",
-    });
+  const limiter = id === null ? env.LIMITER : env.READ_LIMITER;
+  // Sharing and judging answers do not use up each other's limit.
+  const key = pathname === SHARE ? `share ${clientKey(ip)}` : clientKey(ip);
+  if (!(await limiter.limit({ key })).success) {
+    const headers = { ...cors, "Retry-After": "60" };
+    return error(429, "RATE_LIMITED", "Muitos pedidos seguidos. Espere um minuto.", headers);
   }
 
-  if (!(request.headers.get("Content-Type") ?? "").toLowerCase().startsWith("application/json")) {
-    return error(415, "INVALID_REQUEST", "Envie JSON.", cors);
-  }
-  const body = await readBody(request, MAX_BODY_BYTES);
-  if (body === null) {
-    return error(413, "PAYLOAD_TOO_LARGE", "Avaliação grande demais.", cors);
-  }
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(body);
-  } catch {
-    return error(400, "INVALID_REQUEST", "JSON inválido.", cors);
-  }
-  const feedback = parseFeedback(parsed);
-  if (feedback === null) {
-    return error(400, "INVALID_REQUEST", "Avaliação inválida.", cors);
-  }
-
-  let stored: boolean;
-  try {
-    stored = await store(env, feedback, clientKey(ip, 48), now);
-  } catch (cause) {
-    // Never the payload: only what failed.
-    console.error("FEEDBACK_STORE_FAILED", cause instanceof Error ? cause.name : typeof cause);
-    if (!env.CLIENT_KEY) console.error("CLIENT_KEY is not set: wrangler secret put CLIENT_KEY");
-    return error(503, "UNAVAILABLE", "Não deu para guardar agora.", {
-      ...cors,
-      "Retry-After": "60",
-    });
-  }
-  if (!stored) {
-    return error(429, "DAILY_LIMIT", "Limite diário de avaliações atingido.", {
-      ...cors,
-      "Retry-After": String(secondsUntilUtcMidnight(now)),
-    });
-  }
-  return new Response(null, { status: 204, headers: { ...cors, "Cache-Control": "no-store" } });
+  if (id !== null) return getShare(id, env, cors);
+  if (pathname === SHARE) return postShare(request, env, now, cors);
+  return postFeedback(request, env, ip, now, cors);
 }
 
 export default {

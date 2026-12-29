@@ -1,8 +1,8 @@
 # CLAUDE.md — cblolz
 
-cblolz is a pocket CBLOL analyst: the user asks in Portuguese, an LLM writes SQL, the SQL runs on a read-only DuckDB, and `POST /api/ask` returns `{answer, items, assumptions, data, notes, chart, games}` (the SQL stays on the server); `GET /api/games/{id}/replay` replays a game an answer names.
+cblolz is a pocket CBLOL analyst: the user asks in Portuguese, an LLM writes SQL, the SQL runs on a read-only DuckDB, and `POST /api/ask` returns `{answer, items, assumptions, data, notes, chart, games, share}` (the SQL stays on the server); `GET /api/games/{id}/replay` replays a game.
 
-Folders: `api/` backend (Java, Maven, Dockerfile, scripts, evals, data; Render, Root Directory `api`), `web/` front end (Vite + TypeScript; Netlify, `netlify.toml` at the root, base `web`), `feedback/` Cloudflare Worker + D1 (right/wrong on answers). `docs/SECURITY.md` is the public security summary. **Backend commands and paths are relative to `api/`.** History and the reasons behind past changes are in `git log`.
+Folders: `api/` backend (Java, Maven, Dockerfile, scripts, evals, data; Render, Root Directory `api`), `web/` front end (Vite + TypeScript; Netlify, `netlify.toml` at the root, base `web`), `feedback/` Cloudflare Worker + D1 (right/wrong on answers, and the answers people share). `docs/SECURITY.md` is the public security summary. **Backend commands and paths are relative to `api/`.** History and the reasons behind past changes are in `git log`.
 
 ## Status (2026-12-28)
 
@@ -42,9 +42,9 @@ Backend (in `api/`):
 - `docker build -t cblolz:dev --build-context release=dist .`; `scripts/docker-check.sh cblolz:dev` (~74 checks under Render's restrictions from `scripts/render-like.sh`, the one place to change if Render changes; `CHECK_CPUS=0.1`); `scripts/red-team-run.sh <attacks.sql>` (`RED_TEAM_IMAGE=cblolz:dev` runs inside the image); `scripts/fake-llm.py [port]` (returns the question as SQL: a perfect injection, free; point the app with `LLM_BASE_URL`, `LLM_API_KEY=x`).
 - Live tests, off by default: `./mvnw verify -Dllm.live=true -Dit.test=AnalystLiveIT -Dtest=NoUnitTests -Dsurefire.failIfNoSpecifiedTests=false -Djacoco.skip=true` (same with `leaguepedia.live` and the Leaguepedia ITs).
 
-Front end (in `web/`): `pnpm dev` (`localhost:5173`, proxies `/api` to :8080 and `/feedback` to :8787, stripping `Origin`; `CBLOLZ_DEV_API`/`CBLOLZ_DEV_FEEDBACK`), `pnpm run verify`, `pnpm run format`.
+Front end (in `web/`): `pnpm dev` (`localhost:5173`, proxies `/api` to :8080, `/feedback` and `/share` to :8787, stripping `Origin`; `CBLOLZ_DEV_API`/`CBLOLZ_DEV_FEEDBACK`), `pnpm run verify`, `pnpm run format`.
 
-Feedback (in `feedback/`): `pnpm dev` (local D1), `pnpm run verify`, `pnpm run deploy` (migrations + deploy; `pnpm wrangler login` once), `pnpm run export` (last 200 rows).
+Feedback (in `feedback/`): `pnpm dev` (local D1; to share answers locally, run the API with `SHARE_KEY=local-share-key-with-32-characters`), `pnpm run verify`, `pnpm run deploy` (migrations + deploy; `pnpm wrangler login` once), `pnpm run export` (last 200 rows).
 
 ## Conventions
 

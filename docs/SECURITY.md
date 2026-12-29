@@ -126,6 +126,23 @@ feedback itself. The codes of a day are deleted when the day ends (UTC).
 
 The Worker logs only the kind of a failure, never the payload.
 
+### Shared answers
+
+Any answer can be shared, a wrong one too. The API signs each answer (HMAC-SHA256, over the question
+and the answer), and the same Worker stores only what carries that signature: a shared link shows
+something the API did answer, never a text made up by someone else. The page says that the answer
+was shared, that an AI wrote it and that it may be wrong, and shows it as text only.
+
+Nothing about who shared it is stored. The question is part of it, as the person wrote it, and
+everyone with the link can read it. The link's id has 96 bits and cannot be guessed. Shared answers
+are kept until the maintainer deletes them.
+
+| Limit | Value |
+| --- | --- |
+| Sharing, per client | 5 per minute, per Cloudflare location (approximate) |
+| Opening, per client | 60 per minute, per Cloudflare location (approximate) |
+| New shared answers, across everyone | 300 per UTC day |
+
 ## The data
 
 The data comes from Leaguepedia, a wiki anyone can edit. Before a new version of it reaches the site:
@@ -160,9 +177,9 @@ The data comes from Leaguepedia, a wiki anyone can edit. Before a new version of
   that DuckDB expects to be small (each replacement takes ~6 s with 0.1 CPU).
   Other users wait or get `BUSY`, but the API does not stop.
 - A question can make the model add text about something else to its own answer (up to 280
-  characters, a list no longer than the result, and 3 assumptions of 200; no links, no numbers that are not in the rows). Only the person who asked sees it.
+  characters, a list no longer than the result, and 3 assumptions of 200; no links, no numbers that are not in the rows). The same goes for a shared one.
 - A question can make the SQL itself write a short false table (constants instead of data, up to 200
-  characters). Only the person who asked sees it: there are no shared links to answers.
+  characters). A shared link shows such an answer to others, marked as written by an AI and possibly wrong (accepted).
 - With native code running in the worker (only through a DuckDB flaw), it could still write to
   `/tmp` and read what the app's user can read (the code and the database, which are public; not
   the key).

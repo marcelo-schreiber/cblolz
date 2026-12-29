@@ -78,6 +78,13 @@ export default defineConfig({
           proxy.on("proxyReq", (request) => request.removeHeader("origin"));
         },
       },
+      // The feedback Worker again: answers people share.
+      "/share": {
+        target: process.env.CBLOLZ_DEV_FEEDBACK ?? "http://localhost:8787",
+        configure: (proxy) => {
+          proxy.on("proxyReq", (request) => request.removeHeader("origin"));
+        },
+      },
       "/feedback": {
         target: process.env.CBLOLZ_DEV_FEEDBACK ?? "http://localhost:8787",
         configure: (proxy) => {

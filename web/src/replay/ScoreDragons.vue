@@ -26,6 +26,10 @@ defineProps<{ taken: (string | null)[] }>();
   width: calc(var(--drakes, 0) * 25px);
   height: 22px;
 }
+/* Mirrored: they start from the gold, or from the bar's edge under it. */
+.red .drakes {
+  justify-content: flex-end;
+}
 /* Closer together: the names need the width. */
 @media (max-width: 1279px) {
   .drakes {

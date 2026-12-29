@@ -3,11 +3,14 @@
 import { useDocumentVisibility, useIntervalFn } from "@vueuse/core";
 import { computed, onMounted, ref, shallowReactive, shallowRef, watch } from "vue";
 import type { AskResponse } from "../answer";
-import { ask, type AskError, type ServerStatus } from "../api";
+import { ask, fetchShared, type AskError, type ServerStatus } from "../api";
 import { MAX_QUESTION_LENGTH } from "../config";
 import { clearHistory, loadHistory, MAX_SAVED, saveAnswer, type SavedAnswer } from "../history";
+import { readAddress } from "../links";
 import { useServer } from "../server";
-import { usePlaces } from "./use-places";
+import { EXAMPLES } from "./examples";
+import { readyAnswer, type ReadyAnswer } from "./ready";
+import { resultOf, usePlaces, type Target } from "./use-places";
 
 export interface PageOptions {
   baseUrl: string;
@@ -31,10 +34,19 @@ export interface PageOptions {
 
 /** What the result area shows. */
 export type View =
-  | { is: "loading"; question: string; phase: "waking" | "asking" }
+  | { is: "loading"; question: string; phase: "waking" | "asking" | "shared" }
   | { is: "error"; error: AskError }
-  /** `saved`: from this browser's history, not from the API just now. */
-  | { is: "answer"; question: string; response: AskResponse; saved: boolean };
+  | { is: "answer"; question: string; response: AskResponse; from: Source };
+
+/** Where an answer on screen came from: only "api" was asked just now. */
+export type Source =
+  | { is: "api" }
+  /** This browser's history. */
+  | { is: "browser" }
+  /** An example's, made ahead. */
+  | { is: "ready"; date: string }
+  /** Someone's link. */
+  | { is: "shared"; id: string };
 
 const DELAYS: Record<ServerStatus, number> = {
   ready: 0,
@@ -51,17 +63,17 @@ export function useAsking(options: PageOptions) {
   /** The question being asked, if any. */
   const asking = ref<string | null>(null);
   const saved = shallowRef<SavedAnswer[]>([]);
-  const places = usePlaces();
+  const places = usePlaces(linked);
   const { place } = places;
   /**
-   * What each question asked or opened led to. One that is still running when the visitor goes back
+   * What each question asked or opened led to, and each shared answer (by resultOf). One that is still running when the visitor goes back
    * leaves its answer here, without taking the screen.
    */
   const views = shallowReactive(new Map<string, View>());
   /** What is in the box cannot be asked: said over whatever is on screen, until the next step. */
   const invalid = shallowRef<View | null>(null);
   const view = computed<View | null>(
-    () => invalid.value ?? views.get(place.value.question ?? "") ?? null,
+    () => invalid.value ?? views.get(resultOf(place.value)) ?? null,
   );
   const busy = computed(() => asking.value !== null);
 
@@ -77,14 +89,46 @@ export function useAsking(options: PageOptions) {
 
   watch(place, (now, before) => {
     invalid.value = null;
-    if (now.question === before.question) return;
-    question.value = now.question ?? sharedQuestion();
-    // After a reload, what this browser saved is all there is.
-    const entry = saved.value.find((s) => s.question === now.question);
-    if (entry && !views.has(entry.question)) {
-      views.set(entry.question, { is: "answer", ...entry, saved: true });
-    }
+    const key = resultOf(now);
+    if (key === resultOf(before)) return;
+    const seen = views.get(key);
+    question.value =
+      now.question ??
+      (seen?.is === "answer" ? seen.question : now.shared ? "" : (readAddress().question ?? ""));
+    if (seen) return;
+    if (now.shared !== null) void openShared(now.shared, key);
+    else if (now.question !== null) void restore(now.question);
   });
+
+  /** After a reload: what this browser saved, or an example's answer. Nothing is asked again. */
+  async function restore(text: string) {
+    const entry = saved.value.find((s) => s.question === text);
+    if (entry) views.set(text, { is: "answer", ...entry, from: { is: "browser" } });
+    else {
+      const ready = await readyAnswer(text);
+      if (ready && !views.has(text)) showReady(text, ready);
+    }
+  }
+
+  function showReady(text: string, { response, date }: ReadyAnswer) {
+    views.set(text, { is: "answer", question: text, response, from: { is: "ready", date } });
+  }
+
+  async function openShared(id: string, key: string) {
+    views.set(key, { is: "loading", question: "", phase: "shared" });
+    const outcome = await fetchShared(id, { ...options, baseUrl: options.feedbackUrl ?? "" });
+    if (!outcome.ok) {
+      // Its wait is not the questions' own.
+      const { retryAfterSeconds: _, ...error } = outcome.error;
+      views.set(key, { is: "error", error });
+      return;
+    }
+    views.set(key, { is: "answer", ...outcome.shared, from: { is: "shared", id } });
+    // Asking it again is one click away, unless the visitor is typing already.
+    if (resultOf(place.value) === key && question.value === "") {
+      question.value = outcome.shared.question;
+    }
+  }
 
   /* ---------- the server ---------- */
 
@@ -152,7 +196,7 @@ export function useAsking(options: PageOptions) {
     }
     asking.value = text;
     views.set(text, { is: "loading", question: text, phase: "asking" });
-    places.go(text);
+    places.go({ question: text });
     // The answer may bring a chart: its code arrives while the question runs.
     void import("../chart/AnswerChart.vue").catch(() => {});
     try {
@@ -166,7 +210,7 @@ export function useAsking(options: PageOptions) {
       if (outcome.ok) {
         saved.value = saveAnswer(text, outcome.response);
         const { response } = outcome;
-        views.set(text, { is: "answer", question: text, response, saved: false });
+        views.set(text, { is: "answer", question: text, response, from: { is: "api" } });
       } else fail(text, outcome.error);
     } finally {
       asking.value = null;
@@ -179,8 +223,21 @@ export function useAsking(options: PageOptions) {
     const entry = saved.value.find((s) => s.question === text);
     if (!entry || busy.value) return;
     question.value = text;
-    views.set(text, { is: "answer", ...entry, saved: true });
-    places.go(text);
+    views.set(text, { is: "answer", ...entry, from: { is: "browser" } });
+    places.go({ question: text });
+  }
+
+  /** Shows an example's ready answer; without one, the question is asked. */
+  async function example(text: string) {
+    if (busy.value) return;
+    const ready = await readyAnswer(text);
+    question.value = text;
+    if (!ready) {
+      await submit();
+      return;
+    }
+    showReady(text, ready);
+    places.go({ question: text });
   }
 
   function forget() {
@@ -191,7 +248,7 @@ export function useAsking(options: PageOptions) {
   onMounted(() => {
     saved.value = loadHistory();
     // A shared link (?q=...) fills the box but never asks by itself: each question spends the budget.
-    question.value = sharedQuestion() || question.value;
+    question.value = readAddress().question ?? question.value;
     // The first request wakes Render up while the visitor is still typing.
     void server.poll(backgroundPollMs);
     refresher.resume();
@@ -207,6 +264,7 @@ export function useAsking(options: PageOptions) {
     asked,
     submit,
     open,
+    example,
     forget,
   };
 }
@@ -217,8 +275,13 @@ function typedAlready(): string {
   return document.querySelector<HTMLTextAreaElement>("#question")?.value ?? "";
 }
 
-/** The question of a shared link. */
-function sharedQuestion(): string {
-  const shared = new URLSearchParams(window.location.search).get("q") ?? "";
-  return shared.slice(0, MAX_QUESTION_LENGTH);
+/**
+ * Where a link leads: a replay, a shared answer or an example, which cost nothing. Any other question
+ * only fills the box: each one asked spends the budget.
+ */
+function linked(): Target | null {
+  const { question, shared, game } = readAddress();
+  if (game) return { game };
+  if (shared) return { shared };
+  return EXAMPLES.some(([, example]) => example === question) ? { question } : null;
 }

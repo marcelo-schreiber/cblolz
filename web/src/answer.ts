@@ -58,6 +58,8 @@ const Fields = v.object({
   /** What a limit cut from the result, in Portuguese. */
   notes: v.fallback(Strings, []),
   chart: v.fallback(v.nullable(Chart), null),
+  /** What to send to share the answer (api: ShareTokens); null where sharing is off. */
+  share: v.fallback(v.nullable(v.string()), null),
   /** Which game each row is about, when the rows name games (the replay opens from them). */
   games: v.fallback(v.nullable(Games), null),
 });

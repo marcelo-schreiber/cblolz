@@ -59,8 +59,7 @@ b {
 .red .total {
   flex-direction: row-reverse;
 }
-.red .counts,
-.red .drakes {
+.red .counts {
   justify-content: flex-end;
 }
 /* Each count has its own column: a new digit moves no neighbor. */
@@ -127,16 +126,21 @@ b {
     height: 18px;
   }
 }
-/* Half a phone does not hold the gold and every dragon side by side. */
+/* Phones: half the bar does not hold the gold and six dragons side by side, so they have a line of
+   their own, from the start of the game. */
 @media (max-width: 480px) {
-  .total {
+  .total,
+  .red .total {
     flex-direction: column;
     align-items: flex-start;
     gap: 2px;
   }
   .red .total {
-    flex-direction: column;
     align-items: flex-end;
+  }
+  .counts {
+    flex-wrap: wrap;
+    gap: 0;
   }
 }
 </style>

@@ -236,6 +236,9 @@ api:
   # Replays per client per minute (/api/games/{id}/replay): a file read each, no LLM and no worker.
   # Someone going through answers opens a few a minute.
   replay-per-minute: 20
+  # Signs the answers so that the Worker (feedback/) stores only real ones to share: the same
+  # SHARE_KEY in both. Never in the repository. Empty: the site offers no sharing.
+  share-key: ${SHARE_KEY:}
   cors:
     # Sites that may call the API from a browser, comma-separated (the front-end on Netlify; add
     # its own domain here when it has one). Exact origins only, never *.

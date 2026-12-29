@@ -11,8 +11,6 @@ const { asked, current } = defineProps<{
   current: string | null;
   /** A question is running. */
   busy: boolean;
-  /** The API asked to wait: a saved answer still opens, as it costs nothing. */
-  waiting: boolean;
   /** The examples are on screen already, in a refusal. */
   refused?: boolean;
 }>();
@@ -28,7 +26,7 @@ const emit = defineEmits<{ ask: [question: string]; open: [question: string]; cl
 <template>
   <div id="examples" :hidden="asked.length > 0 || refused">
     <h2 id="examples-title" class="section-title examples-title">Exemplos</h2>
-    <Examples :disabled="busy || waiting" @ask="emit('ask', $event)" />
+    <Examples :current :disabled="busy" @ask="emit('ask', $event)" />
   </div>
   <div id="history" :hidden="asked.length === 0">
     <div v-if="!alone" class="history-head">
@@ -62,7 +60,7 @@ const emit = defineEmits<{ ask: [question: string]; open: [question: string]; cl
     <!-- Under an answer, the way on. -->
     <template v-if="current !== null && !refused">
       <h2 class="section-title examples-title">Exemplos</h2>
-      <Examples :current :disabled="busy || waiting" @ask="emit('ask', $event)" />
+      <Examples :current :disabled="busy" @ask="emit('ask', $event)" />
     </template>
   </div>
 </template>

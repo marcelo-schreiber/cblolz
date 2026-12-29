@@ -16,10 +16,11 @@ import StatusBadge from "./StatusBadge.vue";
 import WhatWorks from "./WhatWorks.vue";
 import Suggestions from "./Suggestions.vue";
 import { useAsking, type PageOptions } from "./use-asking";
+import { resultOf } from "./use-places";
 
 const { options } = defineProps<{ options: PageOptions }>();
 
-const { question, view, places, status, busy, cooldown, asked, submit, open, forget } =
+const { question, view, places, status, busy, cooldown, asked, submit, open, example, forget } =
   useAsking(options);
 const { place } = places;
 const title = useTemplateRef("title");
@@ -35,7 +36,7 @@ const shown = computed(() => {
 });
 /** The question on screen. */
 const current = computed(() =>
-  view.value && "question" in view.value ? view.value.question : null,
+  view.value && "question" in view.value ? view.value.question || null : null,
 );
 /** Nothing in the data answers it: what does work is the way on. */
 const refused = computed(() => {
@@ -45,8 +46,7 @@ const refused = computed(() => {
   return data === null && items.length === 0;
 });
 
-async function ask(text = question.value) {
-  question.value = text;
+async function ask() {
   if (!(await submit())) form.value?.focus();
 }
 
@@ -72,7 +72,8 @@ let opener: HTMLElement | null = null;
 
 function watchGame(game: GameRef, button: HTMLElement) {
   opener = button;
-  places.go(place.value.question!, game);
+  const { question, shared } = place.value;
+  places.go({ question, shared, game });
 }
 
 watch(place, async (now, before) => {
@@ -80,9 +81,11 @@ watch(place, async (now, before) => {
   if (now.scroll !== null) {
     // Seen before: the page is where it was left.
     window.scrollTo(0, now.scroll);
-    if (before.game && now.question === before.question) opener?.focus({ preventScroll: true });
+    if (before.game && opener?.isConnected && resultOf(now) === resultOf(before)) {
+      opener.focus({ preventScroll: true });
+    }
     // The button that led here is gone.
-    else if (before.question !== null && now.question === null) {
+    else if ((before.game || resultOf(before) !== "") && resultOf(now) === "") {
       title.value?.focus({ preventScroll: true });
     }
   } else if (now.game) window.scrollTo(0, 0);
@@ -129,8 +132,7 @@ watch(place, async (now, before) => {
         :asked
         :current
         :busy
-        :waiting="cooldown > 0"
-        @ask="ask"
+        @ask="example"
         @open="open"
         @clear="forget"
       />
@@ -153,33 +155,20 @@ watch(place, async (now, before) => {
         <!-- A new answer is a new element: its tab and its feedback start over. -->
         <Answer
           v-else-if="view?.is === 'answer'"
-          :key="view.question + view.saved"
+          :key="view.question + view.from.is"
           v-bind="view"
           :options
           @watch-game="watchGame"
           :refused
         >
-          <WhatWorks v-if="refused" :disabled="busy || cooldown > 0" @ask="ask" />
+          <WhatWorks v-if="refused" :disabled="busy" @ask="example" />
         </Answer>
-        <WhatWorks
-          v-if="refused && view?.is === 'error'"
-          :disabled="busy || cooldown > 0"
-          @ask="ask"
-        />
+        <WhatWorks v-if="refused && view?.is === 'error'" :disabled="busy" @ask="example" />
       </div>
     </section>
     <!-- With a result on screen, the ways on are under it. -->
     <section v-if="view !== null" class="next" aria-label="Perguntas">
-      <Suggestions
-        :asked
-        :current
-        :busy
-        :waiting="cooldown > 0"
-        :refused
-        @ask="ask"
-        @open="open"
-        @clear="forget"
-      />
+      <Suggestions :asked :current :busy :refused @ask="example" @open="open" @clear="forget" />
     </section>
     <Faq :folded="view !== null" />
     <!-- Here before the answer is: screen readers only tell what changes in a region they know. -->
@@ -189,6 +178,12 @@ watch(place, async (now, before) => {
   </main>
   <!-- A replay takes the screen on its own (three columns and a map need the whole width). -->
   <main v-if="place.game" id="replay-screen" class="replay-screen" tabindex="-1">
-    <ReplayScreen :key="place.depth" :game="place.game" :options @back="places.back()" />
+    <ReplayScreen
+      :key="place.depth"
+      :game="place.game"
+      :over-answer="view !== null"
+      :options
+      @back="places.back()"
+    />
   </main>
 </template>

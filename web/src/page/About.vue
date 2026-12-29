@@ -6,10 +6,12 @@ import { GITHUB_URL } from "../config";
 import { ABOUT_FAQ } from "./faq";
 import FaqList from "./FaqList.vue";
 
-/** The questions behind the pictures. The link only fills the box, and so does a tap on the picture:
-    its buttons look real. */
+/** The questions behind the pictures. A tap on a picture opens what it shows, as its buttons look
+    real: the chart's question is an example, with its answer ready, and the replay has its own link. */
 const CHART_QUESTION = "Quantos títulos cada time ganhou desde 2022?";
 const REPLAY_QUESTION = "Qual foi o jogo mais longo de 2026?";
+/** A link to a play opens 5 s before it: this is the moment of the picture. */
+const REPLAY = "/?jogo=LOLTMNT01_335992&t=1926";
 const ask = (question: string) => `/?q=${encodeURIComponent(question)}`;
 </script>
 
@@ -37,7 +39,7 @@ const ask = (question: string) => `/?q=${encodeURIComponent(question)}`;
       <h2 id="graficos" class="section-title">Comparações viram gráfico</h2>
       <p>
         O gráfico vem junto com a resposta e pode ser baixado como imagem. A tabela fica na aba
-        “Dados”.
+        “Dados”, e “Compartilhar” cria um link para a resposta.
       </p>
       <figure>
         <figcaption>
@@ -47,22 +49,22 @@ const ask = (question: string) => `/?q=${encodeURIComponent(question)}`;
         <a
           :href="ask(CHART_QUESTION)"
           tabindex="-1"
-          :aria-label="`Fazer a pergunta: ${CHART_QUESTION}`"
+          aria-label="Abrir esta resposta"
           aria-describedby="imagem-grafico"
           ><picture>
             <source
               media="(max-width: 760px)"
               srcset="/sobre-grafico-celular.webp"
               width="724"
-              height="1168"
+              height="1134"
             />
             <img
               id="imagem-grafico"
               class="about-shot"
               src="/sobre-grafico.webp"
               width="1840"
-              height="1164"
-              alt="Resposta do site: LOUD lidera com 5 títulos desde 2022, seguida por FURIA com 2. RED Canids, LØS, Vivo Keyd Stars e paiN Gaming têm 1 cada. Abaixo, um gráfico de barras com esses números."
+              height="1165"
+              alt="Resposta do site: a LOUD tem 5 títulos desde 2022 e a FURIA tem 2. RED Canids, LØS, Vivo Keyd Stars e paiN Gaming têm 1 cada. Abaixo, um gráfico de barras com esses números."
             /> </picture
         ></a>
       </figure>
@@ -84,9 +86,9 @@ const ask = (question: string) => `/?q=${encodeURIComponent(question)}`;
           >”
         </figcaption>
         <a
-          :href="ask(REPLAY_QUESTION)"
+          :href="REPLAY"
           tabindex="-1"
-          :aria-label="`Fazer a pergunta: ${REPLAY_QUESTION}`"
+          aria-label="Assistir a este replay"
           aria-describedby="imagem-replay"
           ><picture>
             <source

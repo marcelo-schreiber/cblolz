@@ -7,7 +7,7 @@
 set -eu
 umask 077
 secrets=$(mktemp -d /tmp/cblolz-secrets.XXXXXXXX)
-for name in EMPIRIOLABS_API_KEY LLM_API_KEY; do
+for name in EMPIRIOLABS_API_KEY LLM_API_KEY SHARE_KEY; do
   eval "value=\${$name:-}"
   if [ -n "$value" ]; then
     printf '%s' "$value" >"$secrets/$name"

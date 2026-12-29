@@ -84,6 +84,8 @@ lives in `src/styles/tokens.css`; `src/styles/main.css` uses only tokens.
 - **Replay button** (`.btn-replay`): opens a game's replay. Outlined in teal, tracked capitals: under
   the answer when it is about one game ("Assistir ao jogo", "Assistir ao lance (m:ss)", with the
   game's name beside it), or a "Replay" column of the table when each row is a game (button and game's name).
+- **Share** (`ShareButton.vue`): a quiet `.btn-link` at the right of "Resposta" and of the replay's
+  head; its own words say what happened ("Link copiado"). The link itself shows only if it cannot be copied.
 - **Replay** (`replay/`, Vue, PixiJS map + uPlot gold chart): the score bar, both rosters with
   Data Dragon icons, the map, the controls (play, previous/next event, minute slider, speed, the
   YouTube link) and the gold lead with objective markers. It has its own screen

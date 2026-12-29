@@ -13,7 +13,8 @@ import java.util.List;
  * answer the question ({@code answer} then says what is missing). {@code notes} says, in
  * Portuguese, what a limit cut from the result. {@code chart} names columns of the rows to draw;
  * {@code games} says which game each row is about (from the rows, never from the LLM), so the site
- * can open its replay. The SQL, cost and tokens stay on the server.
+ * can open its replay. {@code share} is what the site sends to share the answer ({@link
+ * ShareTokens}), null when sharing is off. The SQL, cost and tokens stay on the server.
  */
 public record AskResponse(
     String answer,
@@ -22,7 +23,8 @@ public record AskResponse(
     Data data,
     List<String> notes,
     Chart chart,
-    AnswerGames games) {
+    AnswerGames games,
+    String share) {
 
   /** The rows of the query, with the column names. */
   public record Data(List<String> columns, List<List<Object>> rows) {}
@@ -31,7 +33,7 @@ public record AskResponse(
     QueryResult result = answer.data();
     if (result == null) {
       return new AskResponse(
-          answer.answer(), answer.items(), answer.assumptions(), null, List.of(), null, null);
+          answer.answer(), answer.items(), answer.assumptions(), null, List.of(), null, null, null);
     }
     return new AskResponse(
         answer.answer(),
@@ -40,6 +42,11 @@ public record AskResponse(
         new Data(result.columns().stream().map(QueryResult.Column::name).toList(), result.rows()),
         result.truncations().stream().sorted().map(QueryFeedback::note).toList(),
         answer.chart(),
-        games);
+        games,
+        null);
+  }
+
+  AskResponse withShare(String token) {
+    return new AskResponse(answer, items, assumptions, data, notes, chart, games, token);
   }
 }

@@ -1,6 +1,7 @@
 package com.cblolz.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -22,12 +23,16 @@ import com.cblolz.api.ApiProperties.ClientIpSource;
 import com.cblolz.query.QueryResult;
 import com.cblolz.replay.GameCatalog;
 import com.cblolz.replay.GameCatalogTest;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.ByteArrayInputStream;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Base64;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
@@ -35,6 +40,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.zip.GZIPInputStream;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -66,11 +74,13 @@ class AskControllerTest {
           20);
   private final RateLimiter limiter = new RateLimiter(properties);
   private final GameCatalog games = new GameCatalog(GameCatalogTest.executor());
+  private static final String SHARE_KEY = "a share key of the tests, 32+ chars";
+  private final ShareTokens tokens = new ShareTokens(SHARE_KEY, new ObjectMapper());
   private final ApiMetrics metrics =
       new ApiMetrics(new DailyBudget(new BigDecimal("0.11"), Clock.systemUTC()), false);
   private final MockMvc mvc =
       MockMvcBuilders.standaloneSetup(
-              new AskController(analyst, limiter, properties, metrics, games))
+              new AskController(analyst, limiter, properties, metrics, games, tokens))
           .setControllerAdvice(
               new ApiExceptionHandler(
                   Clock.fixed(Instant.parse("2026-12-09T23:00:00Z"), ZoneOffset.UTC)))
@@ -140,6 +150,43 @@ class AskControllerTest {
         .andExpect(jsonPath("$.notes[0]").value(QueryFeedback.note(QueryResult.Truncation.ROWS)))
         // Cost and tokens stay in the log.
         .andExpect(jsonPath("$.usage").doesNotExist());
+  }
+
+  /** The Worker's own test (feedback/test/share.test.ts) reads a token of the same shape. */
+  @Test
+  void signsTheQuestionAndTheAnswerToShareThem() throws Exception {
+    when(analyst.ask(any(), any(BigDecimal.class))).thenReturn(answer(0));
+
+    String body =
+        ask("1.1.1.1", "{\"question\": \" Quantos jogos? \"}")
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String[] token = new ObjectMapper().readTree(body).get("share").asText().split("\\.");
+
+    Mac mac = Mac.getInstance("HmacSHA256");
+    mac.init(new SecretKeySpec(SHARE_KEY.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+    assertThat(Base64.getUrlDecoder().decode(token[1]))
+        .isEqualTo(mac.doFinal(token[0].getBytes(StandardCharsets.US_ASCII)));
+    try (GZIPInputStream json =
+        new GZIPInputStream(new ByteArrayInputStream(Base64.getUrlDecoder().decode(token[0])))) {
+      JsonNode shared = new ObjectMapper().readTree(json);
+      assertThat(shared.get("question").asText()).isEqualTo("Quantos jogos?");
+      assertThat(shared.at("/response/answer").asText())
+          .isEqualTo("A LTA South 2025 teve 194 jogos.");
+      assertThat(shared.at("/response/data/rows/0/0").asInt()).isEqualTo(194);
+    }
+  }
+
+  @Test
+  void offersNoSharingWithoutAKeyAndRefusesAShortOne() {
+    AskResponse response = AskResponse.of(answer(0), null);
+
+    assertThat(new ShareTokens("", new ObjectMapper()).sign("Quantos?", response))
+        .isSameAs(response);
+    assertThatThrownBy(() -> new ShareTokens("short", new ObjectMapper()))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageNotContaining("short");
   }
 
   /** Rows that name a game carry it, with its name from the data, so the site can replay it. */

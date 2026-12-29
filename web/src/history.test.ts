@@ -10,6 +10,7 @@ const answer = (text: string): AskResponse => ({
   notes: [],
   chart: null,
   games: null,
+  share: null,
 });
 
 beforeEach(() => localStorage.clear());
