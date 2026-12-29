@@ -20,7 +20,8 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * {@code GET /api/games/{id}/replay}: everything the site needs to replay one game, from a file
  * made with the database (no LLM, no budget and no worker), under its own per-client limit ({@code
- * api.replay-per-minute}). The site opens it only from an answer whose rows name the game.
+ * api.replay-per-minute}). The site opens it from an answer whose rows name the game, or from a
+ * link to it.
  */
 @RestController
 @ServesApi

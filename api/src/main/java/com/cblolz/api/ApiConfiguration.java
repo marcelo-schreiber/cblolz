@@ -6,6 +6,7 @@ import com.cblolz.analyst.SpendingSeed;
 import com.cblolz.query.QueryProperties;
 import com.cblolz.replay.ReplayFiles;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.tomcat.servlet.TomcatServletWebServerFactory;
@@ -43,6 +44,12 @@ class ApiConfiguration {
   @Bean
   RateLimiter rateLimiter(ApiProperties properties) {
     return new RateLimiter(properties);
+  }
+
+  /** Off without the key, which the Worker of {@code feedback/} also has. */
+  @Bean
+  ShareTokens shareTokens(@Value("${api.share-key}") String key, ObjectMapper json) {
+    return new ShareTokens(key, json);
   }
 
   /** First of all filters: every answer of the API, refusals included, carries the CORS headers. */

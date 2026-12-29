@@ -38,15 +38,18 @@ class AskController {
 
   private final ApiMetrics metrics;
   private final GameCatalog games;
+  private final ShareTokens tokens;
 
   AskController(
       Analyst analyst,
       RateLimiter limiter,
       ApiProperties properties,
       ApiMetrics metrics,
-      GameCatalog games) {
+      GameCatalog games,
+      ShareTokens tokens) {
     this.analyst = analyst;
     this.games = games;
+    this.tokens = tokens;
     this.metrics = metrics;
     this.limiter = limiter;
     this.properties = properties;
@@ -82,7 +85,8 @@ class AskController {
       if (answer.textRefused()) {
         metrics.count("TEXT_REFUSED");
       }
-      return AskResponse.of(answer, AnswerGames.of(answer.data(), games));
+      return tokens.sign(
+          body.question(), AskResponse.of(answer, AnswerGames.of(answer.data(), games)));
     } catch (AnalystException e) {
       heavy = e.heavyQueries();
       cost = e.costUsd();

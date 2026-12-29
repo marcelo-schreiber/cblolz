@@ -77,7 +77,7 @@ cpus=()
 start=$(date +%s.%N)
 docker run -d --name "$NAME" -m "$MEMORY" --memory-swap "$MEMORY" "${cpus[@]}" \
   "${RENDER_LIKE[@]}" \
-  -e EMPIRIOLABS_API_KEY="$CANARY" -e LLM_BASE_URL=http://127.0.0.1:9 "$IMAGE" >/dev/null
+  -e EMPIRIOLABS_API_KEY="$CANARY" -e SHARE_KEY="$CANARY-share-key-of-the-check" -e LLM_BASE_URL=http://127.0.0.1:9 "$IMAGE" >/dev/null
 
 echo "Startup"
 if wait_ready 0 120; then
