@@ -19,3 +19,6 @@ export const FEEDBACK_URL: string = (
 
 /** The API refuses longer questions (llm.max-question-length). */
 export const MAX_QUESTION_LENGTH = 500;
+
+/** The source code, linked from both pages. */
+export const GITHUB_URL = "https://github.com/marcelo-schreiber/cblolz";

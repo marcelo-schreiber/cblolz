@@ -4,11 +4,22 @@ import { renderToString } from "vue/server-renderer";
 import { createServer, type Plugin } from "vite";
 import { defineConfig } from "vitest/config";
 
-/** Writes the page into index.html: search engines and the first paint do not wait for its code. */
+/** The page each HTML file holds. */
+const PAGES: Record<string, string> = {
+  "/index.html": "/src/page/App.vue",
+  "/sobre.html": "/src/page/About.vue",
+};
+
+/**
+ * Writes the pages into their HTML: search engines and the first paint do not wait for code. Only
+ * index.html is then taken over by the browser (main.ts); /sobre and the footer stay as written.
+ */
 function prerender(): Plugin {
   return {
     name: "prerender",
-    async transformIndexHtml(html) {
+    async transformIndexHtml(html, { path }) {
+      const page = PAGES[path];
+      if (!page) throw new Error(`No page for ${path}`);
       const vite = await createServer({
         configFile: false,
         plugins: [vue()],
@@ -17,10 +28,15 @@ function prerender(): Plugin {
         appType: "custom",
         logLevel: "error",
       });
+      const render = async (file: string, props = {}) => {
+        const { default: component } = await vite.ssrLoadModule(file);
+        return renderToString(createSSRApp(component, props));
+      };
       try {
-        const { default: App } = await vite.ssrLoadModule("/src/page/App.vue");
-        const body = await renderToString(createSSRApp(App, { options: { baseUrl: "" } }));
-        return html.replace("<!--app-->", () => body);
+        const props = page.endsWith("App.vue") ? { options: { baseUrl: "" } } : {};
+        const body = await render(page, props);
+        const footer = await render("/src/page/Footer.vue");
+        return html.replace("<!--app-->", () => body).replace("<!--footer-->", () => footer);
       } finally {
         await vite.close();
       }
@@ -72,6 +88,7 @@ export default defineConfig({
   },
   build: {
     target: "es2022",
+    rolldownOptions: { input: ["index.html", "sobre.html"] },
     // Small app: one CSS and one JS file, fonts hashed in assets/.
     assetsInlineLimit: 0,
   },
