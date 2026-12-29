@@ -11,6 +11,7 @@ const RESPONSE: AskResponse = {
   notes: [],
   chart: null,
   games: null,
+  share: null,
 };
 
 describe("right or wrong", () => {

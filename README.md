@@ -31,7 +31,7 @@ flowchart LR
   API -->|4. rows| LLM
   LLM -->|answer| API
   API -->|answer + data| Web
-  Web -->|right or wrong| Feedback[Feedback Worker on Cloudflare]
+  Web -->|right or wrong, shared answers| Feedback[Feedback Worker on Cloudflare]
   Feedback --> D1[(D1 SQLite)]
 ```
 
@@ -177,7 +177,7 @@ scripts/docker-check.sh cblolz:dev
 | --- | --- |
 | [`api/`](api/) | Java 25 and Spring Boot, with ingestion, transform, query worker, API, evals, Dockerfile |
 | [`web/`](web/) | Vue 3 and TypeScript, with Chart.js for the charts and PixiJS for the replay's map |
-| [`feedback/`](feedback/) | Cloudflare Worker and D1 for the votes on answers |
+| [`feedback/`](feedback/) | Cloudflare Worker and D1 for the votes on answers and the answers people share |
 | [`docs/SECURITY.md`](docs/SECURITY.md) | Sandbox, API limits, what gets logged and known risks |
 | [`CLAUDE.md`](CLAUDE.md) and [`.claude/rules/`](.claude/rules/) | Every design decision and command |
 

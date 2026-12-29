@@ -24,6 +24,7 @@ function answer(overrides: Partial<AskResponse> = {}): AskResponse {
     notes: [],
     chart: null,
     games: null,
+    share: null,
     ...overrides,
   };
 }
@@ -32,7 +33,7 @@ let app: App | undefined;
 afterEach(() => app?.unmount());
 
 function show(question: string, response: AskResponse): HTMLElement {
-  app = createApp(Answer, { question, response, saved: false, options: { baseUrl: "" } });
+  app = createApp(Answer, { question, response, from: { is: "api" }, options: { baseUrl: "" } });
   const holder = document.createElement("div");
   app.mount(holder);
   return holder;

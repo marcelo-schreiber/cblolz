@@ -4,6 +4,8 @@
  */
 import * as v from "valibot";
 import { GameId, parseAskResponse, type AskResponse } from "./answer";
+import { Saved, type SavedAnswer } from "./history";
+import { ShareId } from "./links";
 import { parseReplay, type Replay } from "./replay/parse";
 
 export interface AskError {
@@ -20,6 +22,7 @@ export interface AskError {
 
 type Failure = { ok: false; error: AskError };
 export type AskOutcome = { ok: true; response: AskResponse } | Failure;
+export type SharedOutcome = { ok: true; shared: SavedAnswer } | Failure;
 export type ReplayOutcome = { ok: true; replay: Replay } | Failure;
 
 /** What GET /api/status says, plus "offline" when it could not be read at all. */
@@ -34,6 +37,8 @@ export interface CallOptions {
 const ASK_TIMEOUT_MS = 75_000;
 /** A sleeping Render instance holds the first request while it boots (~40 s). */
 const TIMEOUT_MS = 60_000;
+/** The feedback Worker never sleeps. */
+const WORKER_TIMEOUT_MS = 15_000;
 /** Never wait longer than a day, whatever a header says. */
 const MAX_RETRY_AFTER_SECONDS = 86_400;
 
@@ -111,6 +116,27 @@ export async function fetchReplay(id: string, options: CallOptions): Promise<Rep
   if (!outcome.ok) return outcome;
   const replay = parseReplay(outcome.body);
   return replay ? { ok: true, replay } : failure("network", "BAD_RESPONSE", { status: 200 });
+}
+
+/** Stores an answer to share (in the feedback Worker) and gives its id, or null. */
+export async function shareAnswer(token: string, options: CallOptions): Promise<string | null> {
+  const init = {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token }),
+  };
+  const outcome = await call("/share", options, init, WORKER_TIMEOUT_MS);
+  const body = v.safeParse(v.object({ id: ShareId }), outcome.ok ? outcome.body : null);
+  return body.success ? body.output.id : null;
+}
+
+/** An answer someone shared, from the feedback Worker. */
+export async function fetchShared(id: string, options: CallOptions): Promise<SharedOutcome> {
+  const outcome = await call(`/share/${id}`, options, {}, WORKER_TIMEOUT_MS);
+  if (!outcome.ok) return outcome;
+  const shared = v.safeParse(Saved, outcome.body);
+  if (!shared.success) return failure("network", "BAD_RESPONSE", { status: 200 });
+  return { ok: true, shared: shared.output };
 }
 
 export async function fetchStatus(options: CallOptions): Promise<ServerStatus> {

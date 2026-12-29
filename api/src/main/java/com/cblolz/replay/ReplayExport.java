@@ -153,7 +153,18 @@ public final class ReplayExport {
     rows(connection, GAME, ids)
         .forEach((id, games) -> {
           Map<String, Object> document = new LinkedHashMap<>();
-          document.put("game", games.getFirst());
+          Map<String, Object> game = games.getFirst();
+          // As an answer names it: the site also opens a replay from a link, without an answer.
+          game.put(
+              "label",
+              GameCatalog.label(
+                  (String) game.get("blue_team"),
+                  (String) game.get("red_team"),
+                  (String) game.get("tournament"),
+                  (String) game.get("round_name"),
+                  ((Number) game.get("game_in_series")).intValue(),
+                  game.get("best_of") instanceof Number n ? n.intValue() : 1));
+          document.put("game", game);
           documents.put(id, document);
         });
     for (Map.Entry<String, String> part : PARTS.entrySet()) {

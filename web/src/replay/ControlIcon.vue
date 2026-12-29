@@ -1,6 +1,6 @@
 <!-- The controls' icons as SVG paths, never text glyphs: those look different on every system. `back`
-     is Material's arrow_back (Apache 2.0; MdArrowBack in react-icons) and `external` the League
-     client's own. The client's play, pause and skip buttons exist only as 30 px pictures with a
+     is Material's arrow_back (Apache 2.0; MdArrowBack in react-icons) `share`
+     its share, and `external` the League client's own. The client's play, pause and skip buttons exist only as 30 px pictures with a
      frame, so the same shapes are drawn here. Decorative: the button's words or label say what it
      does. -->
 <script setup lang="ts">
@@ -28,6 +28,10 @@ const CONTROL = {
   download: {
     box: 16,
     d: "M7 1h2v7l2.500-2.500 1.400 1.400L8 11.800 3.100 6.900l1.400-1.400L7 8zM2 13h12v2H2z",
+  },
+  share: {
+    box: 24,
+    d: "M18 16.080c-.76 0-1.440.3-1.960.770L8.910 12.700a3.300 3.300 0 0 0 0-1.400l7.050-4.110A3 3 0 1 0 15 5c0 .24.040.470.090.7L8.040 9.810a3 3 0 1 0 0 4.380l7.120 4.160a2.820 2.820 0 0 0-.08.650 2.920 2.920 0 1 0 2.920-2.920z",
   },
   external: {
     box: 20,

@@ -126,4 +126,21 @@ b {
     height: 18px;
   }
 }
+/* Phones: half the bar does not hold the gold and six dragons side by side, so they have a line of
+   their own, from the start of the game. */
+@media (max-width: 480px) {
+  .total,
+  .red .total {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+  .red .total {
+    align-items: flex-end;
+  }
+  .counts {
+    flex-wrap: wrap;
+    gap: 0;
+  }
+}
 </style>

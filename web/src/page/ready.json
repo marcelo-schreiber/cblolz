@@ -1,0 +1,154 @@
+{
+  "date": "29/12/2026",
+  "answers": {
+    "Quantos títulos cada time ganhou desde 2022?": {
+      "answer": "A LOUD é a equipe com mais títulos desde 2022, com 5. FURIA tem 2 e quatro equipes têm 1 cada.",
+      "items": [
+        {
+          "label": "LOUD",
+          "value": "5 títulos"
+        },
+        {
+          "label": "FURIA",
+          "value": "2 títulos"
+        },
+        {
+          "label": "RED Canids",
+          "value": "1 título"
+        },
+        {
+          "label": "LØS",
+          "value": "1 título"
+        },
+        {
+          "label": "Vivo Keyd Stars",
+          "value": "1 título"
+        },
+        {
+          "label": "paiN Gaming",
+          "value": "1 título"
+        }
+      ],
+      "assumptions": [],
+      "data": {
+        "columns": ["Clube", "Títulos"],
+        "rows": [
+          ["LOUD", 5],
+          ["FURIA", 2],
+          ["RED Canids", 1],
+          ["LØS", 1],
+          ["Vivo Keyd Stars", 1],
+          ["paiN Gaming", 1]
+        ]
+      },
+      "notes": [],
+      "chart": {
+        "type": "bar",
+        "x": "Clube",
+        "y": ["Títulos"],
+        "series": null
+      },
+      "games": null
+    },
+    "Qual foi o jogo mais longo entre 2022 e 2026?": {
+      "answer": "O jogo mais longo entre 2022 e 2026 foi paiN Gaming x LOUD · CBLOL 2023 Split 1 Playoffs, semifinal · jogo 4, com 3314 segundos de duração (cerca de 55 minutos), disputado no CBLOL 2023 Split 1 Playoffs.",
+      "items": [],
+      "assumptions": [],
+      "data": {
+        "columns": ["Jogo", "Duração (segundos)", "Torneio", "Ano"],
+        "rows": [["ESPORTSTMNT01_3340115", 3314, "CBLOL 2023 Split 1 Playoffs", 2023]]
+      },
+      "notes": [],
+      "chart": null,
+      "games": {
+        "column": "Jogo",
+        "rows": [
+          {
+            "id": "ESPORTSTMNT01_3340115",
+            "label": "paiN Gaming x LOUD · CBLOL 2023 Split 1 Playoffs, semifinal · jogo 4",
+            "t": null,
+            "vod": false
+          }
+        ]
+      }
+    },
+    "Qual foi a duração média dos jogos, em minutos, em cada ano de 2022 a 2026?": {
+      "answer": "A duração média dos jogos variou entre 32,65 e 33,67 minutos de 2022 a 2026.",
+      "items": [
+        {
+          "label": "2022",
+          "value": "32,9 min"
+        },
+        {
+          "label": "2023",
+          "value": "33,67 min"
+        },
+        {
+          "label": "2024",
+          "value": "33,17 min"
+        },
+        {
+          "label": "2025",
+          "value": "33,14 min"
+        },
+        {
+          "label": "2026",
+          "value": "32,65 min"
+        }
+      ],
+      "assumptions": [],
+      "data": {
+        "columns": ["Ano", "Duração média (min)"],
+        "rows": [
+          [2022, 32.9],
+          [2023, 33.67],
+          [2024, 33.17],
+          [2025, 33.14],
+          [2026, 32.65]
+        ]
+      },
+      "notes": [],
+      "chart": {
+        "type": "line",
+        "x": "Ano",
+        "y": ["Duração média (min)"],
+        "series": null
+      },
+      "games": null
+    },
+    "Quem comprou o Gume do Infinito mais rápido em 2024?": {
+      "answer": "Smiley comprou o Gume do Infinito mais rápido em 2024, em 622 segundos (10 min e 22 s), no jogo 1 da Vivo Keyd Stars x RED Canids pelo CBLOL 2024 Split 2 Playoffs, rodada 2.",
+      "items": [],
+      "assumptions": [],
+      "data": {
+        "columns": ["Jogador", "Segundos", "Jogo"],
+        "rows": [["Smiley", 622, "LOLTMNT02_154475"]]
+      },
+      "notes": [],
+      "chart": null,
+      "games": {
+        "column": "Jogo",
+        "rows": [
+          {
+            "id": "LOLTMNT02_154475",
+            "label": "Vivo Keyd Stars x RED Canids · CBLOL 2024 Split 2 Playoffs, rodada 2 · jogo 1",
+            "t": null,
+            "vod": false
+          }
+        ]
+      }
+    },
+    "Qual a taxa de vitória, em porcentagem, de quem tinha 5 mil de ouro de vantagem aos 15 minutos em 2026?": {
+      "answer": "A taxa de vitória de quem tinha 5 mil de ouro de vantagem aos 15 minutos em 2026 foi de 94,12%.",
+      "items": [],
+      "assumptions": [],
+      "data": {
+        "columns": ["Taxa de vitória (%)"],
+        "rows": [[94.12]]
+      },
+      "notes": [],
+      "chart": null,
+      "games": null
+    }
+  }
+}

@@ -1,10 +1,12 @@
-// Where the visitor is, as entries of the browser's history: the start, a question's result, the
-// replay of a game of it. The browser's own back and forward then work as the page's buttons do.
+// Where the visitor is, as entries of the browser's history: the start, a question's result, an
+// answer someone shared, the replay of a game. The browser's own back and forward then work as the
+// page's buttons do, and the address of each place is a link to it.
 import { useEventListener } from "@vueuse/core";
 import * as v from "valibot";
 import { onMounted, shallowRef } from "vue";
-import { Game, type GameRef } from "../answer";
+import { Game } from "../answer";
 import { MAX_QUESTION_LENGTH } from "../config";
+import { addressOf, ShareId } from "../links";
 
 /** Kept in history.state, so it survives a reload. */
 const Place = v.object({
@@ -12,28 +14,37 @@ const Place = v.object({
   depth: v.pipe(v.number(), v.integer(), v.minValue(0)),
   /** The question whose result is on screen; null at the start. */
   question: v.nullable(v.pipe(v.string(), v.maxLength(MAX_QUESTION_LENGTH))),
-  /** The replay over that result. */
+  /** The id of the shared answer on screen, in place of a question of this visitor. */
+  shared: v.nullish(ShareId, null),
+  /** The replay over that result, or over the start if a link led to it. */
   game: v.nullable(Game),
   /** Where the page was, for a place seen before; null in a new one. */
   scroll: v.nullable(v.number()),
 });
 export type Place = v.InferOutput<typeof Place>;
+/** Somewhere to go: what is left out is null. */
+export type Target = Partial<Pick<Place, "question" | "shared" | "game">>;
 
-const START: Place = { depth: 0, question: null, game: null, scroll: null };
+const START: Place = { depth: 0, question: null, shared: null, game: null, scroll: null };
 
-export function usePlaces() {
+/** Which result a place shows ("" for none). A question is trimmed, so it is never a shared one's. */
+export const resultOf = ({ question, shared }: Place): string =>
+  shared === null ? (question ?? "") : ` ${shared}`;
+
+/** `linked`: where the address leads, for who arrives by a link. */
+export function usePlaces(linked: () => Target | null) {
   const place = shallowRef(START);
   const scrolls = new Map<number, number>();
 
   /** A new entry; asking again what is on screen stays on the same one. */
-  function go(question: string, game: GameRef | null = null) {
-    const { depth, question: current } = place.value;
-    const again = question === current && game === null;
-    const next: Place = { depth: again ? depth : depth + 1, question, game, scroll: null };
+  function go(target: Target) {
+    const { depth } = place.value;
+    const next: Place = { ...START, ...target };
+    const again = next.game === null && resultOf(next) === resultOf(place.value);
+    next.depth = again ? depth : depth + 1;
     scrolls.set(depth, window.scrollY);
     try {
-      const url = new URL(window.location.href);
-      url.searchParams.set("q", question);
+      const url = addressOf(next);
       if (again) window.history.replaceState(next, "", url);
       else window.history.pushState(next, "", url);
     } catch {
@@ -64,7 +75,15 @@ export function usePlaces() {
     // The browser would scroll before the place is drawn.
     window.history.scrollRestoration = "manual";
     const state = v.safeParse(Place, window.history.state);
-    if (state.success) place.value = { ...state.output, scroll: state.output.scroll ?? 0 };
+    if (state.success) {
+      place.value = { ...state.output, scroll: state.output.scroll ?? 0 };
+      return;
+    }
+    const target = linked();
+    if (!target) return;
+    // The start goes under it, so the ways back lead there and not out of the site.
+    window.history.replaceState(START, "", "/");
+    go(target);
   });
 
   return { place, go, back, home };

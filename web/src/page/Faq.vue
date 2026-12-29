@@ -76,6 +76,7 @@ const open = ref(false);
         <div class="disclosure-body">
           <p>
             O servidor registra sua pergunta e o IP cifrado. O histórico fica só neste navegador.
+            Uma resposta que você compartilha fica guardada para quem tem o link.
           </p>
         </div>
       </details>

@@ -29,6 +29,7 @@ const OK = {
   notes: [],
   chart: null,
   games: null,
+  share: null,
 };
 
 describe("ask", () => {
