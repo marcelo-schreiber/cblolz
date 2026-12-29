@@ -59,7 +59,8 @@ b {
 .red .total {
   flex-direction: row-reverse;
 }
-.red .counts {
+.red .counts,
+.red .drakes {
   justify-content: flex-end;
 }
 /* Each count has its own column: a new digit moves no neighbor. */
@@ -136,9 +137,6 @@ b {
   .red .total {
     flex-direction: column;
     align-items: flex-end;
-  }
-  .red .drakes {
-    justify-content: flex-end;
   }
 }
 </style>

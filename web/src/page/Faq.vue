@@ -23,7 +23,7 @@ const open = ref(false);
       </button>
       <template v-else>Perguntas frequentes</template>
     </h2>
-    <div v-show="!folded || open">
+    <div :hidden="folded && !open">
       <FaqList :items="HOME_FAQ" />
       <p class="faq-more"><a href="/sobre#perguntas">Privacidade e mais perguntas</a></p>
     </div>

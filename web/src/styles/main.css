@@ -739,6 +739,10 @@ textarea:focus {
   #history .examples-list:not(.examples-five) {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
+  /* Half the panel each, or the end of a question (often its year) would be cut. */
+  .hero #history .examples-list:not(.examples-five) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 /* Examples are one-line chips, to tell them from the questions asked. */
 .examples-five {
@@ -881,7 +885,7 @@ summary::after {
 .about p {
   max-width: 68ch;
 }
-.about section p:not(li p) {
+.about section p:not(li p, .disclosure-body p) {
   margin: 0 0 var(--space-4);
   font-size: var(--text-lg);
   color: var(--color-ink-2);
@@ -910,6 +914,15 @@ a.btn-hex {
 @media (max-width: 999px) {
   .wide .about-shot {
     max-width: 390px;
+  }
+}
+/* Beside its text, as the column is twice as wide. */
+@media (min-width: 761px) and (max-width: 999px) {
+  .about > .wide {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 390px;
+    gap: var(--space-6);
+    align-items: start;
   }
 }
 @media (min-width: 1000px) {
@@ -1352,12 +1365,11 @@ details.result-data > summary {
     white-space: nowrap;
   }
   .btn-ghost,
+  .btn-link,
   .btn-link.new-question,
   .example,
   .feedback-row,
   .tabs [role="tab"],
-  .tabs-row .btn-link,
-  #history-clear,
   summary {
     min-height: var(--target-min);
   }

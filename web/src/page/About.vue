@@ -35,7 +35,10 @@ const ask = (question: string) => `/?q=${encodeURIComponent(question)}`;
 
     <section aria-labelledby="graficos">
       <h2 id="graficos" class="section-title">Comparações viram gráfico</h2>
-      <p>A tabela fica na aba ao lado, e o gráfico pode ser baixado como imagem.</p>
+      <p>
+        O gráfico vem junto com a resposta e pode ser baixado como imagem. A tabela fica na aba
+        “Dados”.
+      </p>
       <figure>
         <figcaption>
           Exemplo de resposta para “<a :href="ask(CHART_QUESTION)">{{ CHART_QUESTION }}</a
@@ -81,7 +84,7 @@ const ask = (question: string) => `/?q=${encodeURIComponent(question)}`;
               media="(max-width: 999px)"
               srcset="/sobre-replay-celular.webp"
               width="744"
-              height="1488"
+              height="1648"
             />
             <img
               class="about-shot"
@@ -89,7 +92,7 @@ const ask = (question: string) => `/?q=${encodeURIComponent(question)}`;
               width="1848"
               height="1385"
               loading="lazy"
-              alt="Replay de Leviatan contra paiN Gaming na Copa CBLOL 2026: placar no alto, o mapa com os jogadores no centro, os dois times dos lados e o gráfico de vantagem de ouro embaixo."
+              alt="Replay de Leviatan contra paiN Gaming na Copa CBLOL 2026: placar no alto, mapa com os jogadores, lista de abates e controles."
             /> </picture
         ></a>
       </figure>
@@ -104,7 +107,7 @@ const ask = (question: string) => `/?q=${encodeURIComponent(question)}`;
         </li>
         <li>
           <h3>O banco responde</h3>
-          <p>O site confere se a consulta só lê dados e a roda no banco.</p>
+          <p>O site confere se a consulta só lê dados e depois a executa no banco.</p>
         </li>
         <li>
           <h3>A IA escreve</h3>
