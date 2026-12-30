@@ -107,9 +107,10 @@ public record HeatMap(int size, List<Integer> cells) {
         IntStream.range(0, SIZE)
             .mapToObj(square -> "count_if(col = " + square + ")")
             .collect(Collectors.joining(", "));
-    return "SELECT line, %s FROM (SELECT %s AS line, %s AS col FROM (%s\n) AS plays) AS squares"
+    return "SELECT line, %s FROM (SELECT %s AS line, %s AS col FROM (%s\n) AS plays"
             .formatted(counts, square(y, HEIGHT), square(x, WIDTH), bare(sql))
-        + " WHERE line IS NOT NULL AND col IS NOT NULL GROUP BY line";
+        // Checked here: greatest() skips a NULL, so a play without a place would count in a corner.
+        + " WHERE %s IS NOT NULL AND %s IS NOT NULL) AS squares GROUP BY line".formatted(x, y);
   }
 
   private static String square(String column, int length) {
