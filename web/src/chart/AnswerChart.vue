@@ -4,15 +4,16 @@
 import { useElementSize } from "@vueuse/core";
 import Chart from "chart.js/auto";
 import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from "vue";
+import { t } from "../i18n";
 import { columnLabel } from "../format";
-import { CREDIT, save, titleLines } from "./card";
+import { credit, save, titleLines } from "./card";
 import { COLORS, drawing } from "./options";
 import type { ResolvedChart } from "./resolve";
 
 const { chart, answer } = defineProps<{ chart: ResolvedChart; answer: string }>();
 
 const title = (column: number) => columnLabel(chart.columns[column]!);
-const summary = `${chart.y.map(title).join(", ")} por ${title(chart.x)}`;
+const summary = t("chart.by", { y: chart.y.map(title).join(", "), x: title(chart.x) });
 
 const box = useTemplateRef("box");
 const canvas = useTemplateRef("canvas");
@@ -130,7 +131,7 @@ async function download(question: string) {
             ctx.fillStyle = COLORS.muted;
             ctx.font = "600 14px Rajdhani, sans-serif";
             ctx.textAlign = "left";
-            ctx.fillText(CREDIT, 40, height - 28);
+            ctx.fillText(credit(), 40, height - 28);
           },
         },
       ],
@@ -150,14 +151,14 @@ defineExpose({ download });
     :style="{ height: `${drawn.height}px` }"
     tabindex="0"
     role="group"
-    aria-roledescription="gráfico"
-    :aria-label="`Gráfico: ${summary}`"
+    :aria-roledescription="t('chart.role')"
+    :aria-label="t('chart.label', { summary })"
     aria-describedby="chart-help"
     @keydown="onKeydown"
     @blur="onBlur"
   >
     <canvas ref="canvas" aria-hidden="true"></canvas>
   </div>
-  <p id="chart-help" class="visually-hidden">Use as setas para ouvir cada valor.</p>
+  <p id="chart-help" class="visually-hidden">{{ t("chart.help") }}</p>
   <p class="visually-hidden" aria-live="polite">{{ spoken }}</p>
 </template>

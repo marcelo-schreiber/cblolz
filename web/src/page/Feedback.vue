@@ -3,6 +3,7 @@
      Render), with the question and the answer as shown: a candidate for the eval dataset. -->
 <script setup lang="ts">
 import { nextTick, ref, useTemplateRef } from "vue";
+import { t } from "../i18n";
 import type { AskResponse } from "../answer";
 import type { PageOptions } from "./use-asking";
 
@@ -19,12 +20,6 @@ const MAX_COMMENT_LENGTH = 500;
 const MAX_PAYLOAD_BYTES = 30_000;
 
 const state = ref<"idle" | "sending" | "sent" | "failed">("idle");
-const STATUS = {
-  idle: "",
-  sending: "Enviando…",
-  sent: "Obrigado.",
-  failed: "Não deu para enviar.",
-};
 
 const wrong = ref(false);
 const comment = ref("");
@@ -63,7 +58,7 @@ async function send(verdict: "right" | "wrong") {
   <div class="feedback">
     <div class="feedback-row">
       <span class="feedback-question">{{
-        refused ? "Deveria ter resposta?" : "A resposta está certa?"
+        t(refused ? "feedback.refusedQuestion" : "feedback.question")
       }}</span>
       <div class="feedback-choices" :class="{ refused }" :hidden="state === 'sent'">
         <button
@@ -73,7 +68,7 @@ async function send(verdict: "right" | "wrong") {
           :disabled="state === 'sending'"
           @click="send('right')"
         >
-          {{ refused ? "Não" : "Certa" }}
+          {{ t(refused ? "feedback.refusedRight" : "feedback.right") }}
         </button>
         <button
           class="btn-ghost"
@@ -83,10 +78,12 @@ async function send(verdict: "right" | "wrong") {
           :disabled="state === 'sending'"
           @click="openComment"
         >
-          {{ refused ? "Sim" : "Errada" }}
+          {{ t(refused ? "feedback.refusedWrong" : "feedback.wrong") }}
         </button>
       </div>
-      <p class="feedback-status" role="status">{{ STATUS[state] }}</p>
+      <p class="feedback-status" role="status">
+        {{ state === "idle" ? "" : t(`feedback.${state}`) }}
+      </p>
     </div>
     <form
       class="feedback-form"
@@ -98,11 +95,13 @@ async function send(verdict: "right" | "wrong") {
         v-model="comment"
         rows="2"
         :maxlength="MAX_COMMENT_LENGTH"
-        :placeholder="refused ? 'O que faltou? (opcional)' : 'O que está errado? (opcional)'"
-        aria-label="O que está errado"
+        :placeholder="t(refused ? 'feedback.whatMissing' : 'feedback.whatWrong')"
+        :aria-label="t('feedback.what')"
         :disabled="state === 'sending'"
       ></textarea>
-      <button class="btn-ghost" type="submit" :disabled="state === 'sending'">Enviar</button>
+      <button class="btn-ghost" type="submit" :disabled="state === 'sending'">
+        {{ t("feedback.send") }}
+      </button>
     </form>
   </div>
 </template>

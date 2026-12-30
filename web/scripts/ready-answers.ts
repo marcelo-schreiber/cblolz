@@ -1,6 +1,8 @@
 // Asks the examples and writes their answers to src/page/ready.json, which the site shows without
 // asking. Run it when an example changes or when new data changes an answer, and check each answer
 // against the database before committing. Spends six questions of the API it asks:
+// ready.en.json is not written here: the API only answers in Portuguese, so change it by hand with
+// the same data.
 //   node scripts/ready-answers.ts [http://localhost:8080]
 import { writeFile } from "node:fs/promises";
 import { setTimeout } from "node:timers/promises";
@@ -24,7 +26,7 @@ async function ask(question: string): Promise<Response> {
 }
 
 const answers: Record<string, unknown> = {};
-for (const [, question] of EXAMPLES) {
+for (const [, question] of EXAMPLES["pt-BR"]) {
   const response = await ask(question);
   // An example is shared by its own link: no token.
   const { share: _, ...answer } = (await response.json()) as Record<string, unknown>;

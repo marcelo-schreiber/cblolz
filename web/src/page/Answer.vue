@@ -2,8 +2,9 @@
      An LLM wrote all of it, so it only ever reaches the page as text: never v-html here. -->
 <script setup lang="ts">
 import { computed, ref } from "vue";
+import { t } from "../i18n";
 import { shareAnswer } from "../api";
-import { localName } from "../format";
+import { gameName } from "../format";
 import { addressOf } from "../links";
 import type { AskResponse, GameRef } from "../answer";
 import { chartOfList } from "../chart/from-list";
@@ -28,11 +29,9 @@ const emit = defineEmits<{ watchGame: [game: GameRef, button: HTMLElement] }>();
 
 /** Where it came from, when it was not asked just now. */
 const origin = computed(() => {
-  if (from.is === "browser") {
-    return "Resposta guardada neste navegador. Pergunte de novo para atualizar.";
-  }
-  if (from.is === "ready") return `Resposta de ${from.date}. Pergunte de novo para atualizar.`;
-  if (from.is === "shared") return "Resposta compartilhada, escrita por uma IA. Pode estar errada.";
+  if (from.is === "browser") return t("answer.fromBrowser");
+  if (from.is === "ready") return t("answer.fromReady", { date: from.date });
+  if (from.is === "shared") return t("answer.fromShared");
   return null;
 });
 
@@ -94,7 +93,7 @@ const open = (game: GameRef, button: HTMLElement) => emit("watchGame", game, but
 <template>
   <article class="result">
     <div class="result-head">
-      <h2 class="section-title">Resposta</h2>
+      <h2 class="section-title">{{ t("answer.title") }}</h2>
       <ShareButton v-if="shareable" :link :title="question" />
     </div>
     <p class="result-question">{{ question }}</p>
@@ -102,17 +101,17 @@ const open = (game: GameRef, button: HTMLElement) => emit("watchGame", game, but
     <p class="result-answer">{{ response.answer }}</p>
     <p v-if="single" class="replay-open">
       <ReplayButton :game="single" @open="open" />
-      <span class="replay-game">{{ localName(single.label) }}</span>
+      <span class="replay-game">{{ gameName(single.label) }}</span>
     </p>
     <AnswerList v-if="response.items.length > 0 && !chart" :items="response.items" />
     <section v-if="response.assumptions.length > 0" class="result-block">
-      <h3 class="result-sub">Suposições</h3>
+      <h3 class="result-sub">{{ t("answer.assumptions") }}</h3>
       <ul class="assumptions">
         <li v-for="(line, i) in response.assumptions" :key="i">{{ line }}</li>
       </ul>
     </section>
     <section v-if="response.notes.length > 0" class="result-block">
-      <h3 class="result-sub">Observações</h3>
+      <h3 class="result-sub">{{ t("answer.notes") }}</h3>
       <ul class="result-notes">
         <li v-for="(line, i) in response.notes" :key="i">{{ line }}</li>
       </ul>
@@ -129,11 +128,11 @@ const open = (game: GameRef, button: HTMLElement) => emit("watchGame", game, but
         <AnswerTable :data :games="rowGames" @open="open" />
       </ChartTabs>
       <details v-else-if="said" class="result-block result-data">
-        <summary class="result-sub">Dados ({{ data.rows.length }})</summary>
+        <summary class="result-sub">{{ t("answer.dataCount", { n: data.rows.length }) }}</summary>
         <AnswerTable :data :games="rowGames" @open="open" />
       </details>
       <section v-else class="result-block result-data">
-        <h3 class="result-sub">Dados ({{ data.rows.length }})</h3>
+        <h3 class="result-sub">{{ t("answer.dataCount", { n: data.rows.length }) }}</h3>
         <AnswerTable :data :games="rowGames" @open="open" />
       </section>
     </template>

@@ -1,17 +1,8 @@
 // The answer's chart as Chart.js draws it: its data, its options and how tall it is.
 import DataLabels from "chartjs-plugin-datalabels";
 import Chart, { type ChartConfiguration, type Point, type Scale } from "chart.js/auto";
-import {
-  clock,
-  columnLabel,
-  compact,
-  decimalsOf,
-  dragonNames,
-  formatCell,
-  isTimeColumn,
-  num,
-  roleNames,
-} from "../format";
+import { clock, columnLabel, compact, decimalsOf, formatCell, isTimeColumn, num } from "../format";
+import { lookup, MESSAGES } from "../i18n";
 import { asNumber, asText, type Cell, type ResolvedChart } from "./resolve";
 
 /** A canvas cannot use CSS variables: the values of styles/tokens.css. */
@@ -22,20 +13,28 @@ const SERIES = ["#0ac8b9", "#c8aa6e", "#b48cff", "#f0e6d2", "#e879f9", "#fb923c"
 const SHAPES = ["circle", "rect", "rectRot", "triangle", "rectRounded"] as const;
 /** A dragon keeps its color. */
 const DRAGONS: Record<string, string> = {
-  [dragonNames.Mountain!]: "#c08a4a",
-  [dragonNames.Cloud!]: "#b9d8f0",
-  [dragonNames.Infernal!]: "#ff6a2f",
-  [dragonNames.Ocean!]: "#2fb5ff",
-  [dragonNames.Hextech!]: "#4fe0d0",
-  [dragonNames.Chemtech!]: "#8ad13b",
-  [dragonNames.Elder!]: "#c9b6ff",
+  Mountain: "#c08a4a",
+  Cloud: "#b9d8f0",
+  Infernal: "#ff6a2f",
+  Ocean: "#2fb5ff",
+  Hextech: "#4fe0d0",
+  Chemtech: "#8ad13b",
+  Elder: "#c9b6ff",
 };
+for (const [element, name] of Object.entries(MESSAGES["pt-BR"].dragons)) {
+  DRAGONS[name] = DRAGONS[element]!;
+}
 /** So do the two sides. */
-const SIDES: Record<string, string> = { azul: "#3aa0ff", vermelho: "#ff4655" };
+const SIDES: Record<string, string> = {
+  azul: "#3aa0ff",
+  blue: "#3aa0ff",
+  vermelho: "#ff4655",
+  red: "#ff4655",
+};
 /** Large areas of them are quieter. */
 const PIE_SIDES: Record<string, string> = { "#3aa0ff": "#2f7fc4", "#ff4655": "#c93a4a" };
 const ownColor = (name: string) =>
-  DRAGONS[name] ?? SIDES[name.toLowerCase().replace(/^(lado|time) /, "")];
+  DRAGONS[name] ?? SIDES[name.toLowerCase().replace(/^(lado|time) | (side|team)$/, "")];
 const color = (i: number) => SERIES[i % SERIES.length]!;
 
 Chart.register(DataLabels);
@@ -144,9 +143,7 @@ export function drawing(
   // Years and splits along x are names more than amounts: no thousands separator.
   const place = (v: number, places = 0) =>
     isTime(x) ? clock(v) : places > 0 ? num(v, places) : formatCell(v);
-  // hasOwn: a cell may say "constructor", which every object has.
-  const name = (v: Cell | undefined) =>
-    Object.hasOwn(roleNames, asText(v)) ? roleNames[asText(v)]! : asText(v);
+  const name = (v: Cell | undefined) => lookup("roles", asText(v)) ?? asText(v);
   const names = rows.map((row) => name(row[x]));
   const amount = (row: Cell[] | undefined, column: number) =>
     row?.[column] == null ? null : asNumber(row[column]);

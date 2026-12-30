@@ -1,6 +1,7 @@
 <!-- The score bar in team colors: gold, objectives, dragons and names around the kills and the clock. -->
 <script setup lang="ts">
 import { computed } from "vue";
+import { t as say } from "../i18n";
 import { clock, signedK } from "../format";
 import type { Timeline } from "./timeline";
 import { goldLead } from "./words";
@@ -24,7 +25,7 @@ const lead = computed(() => goldLead(timeline, t));
   <div
     class="hud-top"
     role="group"
-    aria-label="Placar"
+    :aria-label="say('replay.score')"
     :style="{ '--drakes': timeline.mostDragons() }"
   >
     <div class="team blue">
@@ -36,11 +37,12 @@ const lead = computed(() => goldLead(timeline, t));
         <span class="b">{{ tally.blue.count("kill") }}</span>
         <span
           ><EventIcon type="kill" :size="24" /><span class="visually-hidden"
-            >&nbsp;a&nbsp;</span
+            >&nbsp;{{ say("replay.scoreTo") }}&nbsp;</span
           ></span
         >
         <span class="r"
-          >{{ tally.red.count("kill") }}<span class="visually-hidden">&nbsp;em abates</span></span
+          >{{ tally.red.count("kill")
+          }}<span class="visually-hidden">&nbsp;{{ say("replay.inKills") }}</span></span
         >
       </div>
       <div class="clock"><Digits :text="clock(t)" /></div>
@@ -53,12 +55,13 @@ const lead = computed(() => goldLead(timeline, t));
             class="to"
             >&nbsp;<ControlIcon name="right" :size="11" /></span
         ></span>
-        <span v-else>ouro igual</span>
+        <span v-else>{{ say("replay.even") }}</span>
         <!-- The widest the lead gets, per side: it holds the score's width. -->
-        <span class="ghost" aria-hidden="true">ouro igual</span>
+        <span class="ghost" aria-hidden="true">{{ say("replay.even") }}</span>
         <span v-for="side in SIDES" :key="side" class="ghost" aria-hidden="true"
           ><span class="to"><ControlIcon name="left" :size="11" />&nbsp;</span
-          ><span class="who">{{ timeline.teamName(side) }}&nbsp;</span><Digits text="+88,8k"
+          ><span class="who">{{ timeline.teamName(side) }}&nbsp;</span
+          ><Digits :text="signedK(88_800)"
         /></span>
       </div>
     </div>

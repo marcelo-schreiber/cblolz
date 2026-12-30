@@ -1,8 +1,9 @@
-// The addresses of the site: ?q= a question, ?r= a shared answer, ?jogo= a replay (&t= a play of it,
+// The addresses of the site, after / (Portuguese) or /en: ?q= a question, ?r= a shared answer, ?jogo= a replay (&t= a play of it,
 // in seconds). What comes in one was written by anyone, so it is checked before use.
 import * as v from "valibot";
 import { GameId, type GameRef } from "./answer";
 import { MAX_QUESTION_LENGTH } from "./config";
+import { locale } from "./i18n";
 
 /** The Worker's id of a shared answer (feedback/src/share.ts). */
 export const ShareId = v.pipe(v.string(), v.regex(/^[A-Za-z0-9_-]{16}$/));
@@ -13,9 +14,12 @@ export interface Address {
   game?: GameRef | null;
 }
 
+/** The start, in the page's language: each one has its own page. */
+export const home = () => (locale.value === "en" ? "/en" : "/");
+
 /** The link to a place: the replay if there is one, over whatever led to it. */
 export function addressOf({ question, shared, game }: Address): URL {
-  const url = new URL("/", window.location.href);
+  const url = new URL(home(), window.location.href);
   if (game) {
     url.searchParams.set("jogo", game.id);
     if (game.t !== null) url.searchParams.set("t", String(game.t));

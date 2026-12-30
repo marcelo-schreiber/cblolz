@@ -3,11 +3,13 @@
 <script setup lang="ts">
 import { useMediaQuery } from "@vueuse/core";
 import { computed, onMounted, ref, shallowRef, useTemplateRef, watch } from "vue";
+import { locale } from "../i18n";
 import { clock } from "../format";
 import type { GameRef } from "../answer";
 import type { GameEvent, Replay } from "./parse";
 import type { KeyAction } from "./keys";
 import { fitMap, WIDE } from "./layout";
+import { englishItems } from "./items";
 import { Timeline } from "./timeline";
 import { describe } from "./words";
 import Feed from "./Feed.vue";
@@ -22,6 +24,8 @@ const { replay, game } = defineProps<{ replay: Replay; game: GameRef }>();
 
 // One replay per mount: the props never change after it.
 const timeline = new Timeline(replay);
+// The game's file has them in Portuguese.
+if (locale.value === "en") void englishItems(timeline);
 /** A play opens a few seconds before it, so it is seen coming. */
 const playback = usePlayback(timeline, game.t === null ? 0 : game.t - 5);
 const wide = useMediaQuery(WIDE);

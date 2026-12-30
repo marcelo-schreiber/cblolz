@@ -2,12 +2,15 @@
      each region beside it. Loaded only when an answer has one. -->
 <script setup lang="ts">
 import { computed, onMounted, ref, shallowRef, useTemplateRef, watch } from "vue";
+import { t } from "../i18n";
 import type { AnswerData, AnswerHeatMap } from "../answer";
 import { num } from "../format";
-import { CREDIT, save, titleLines } from "./card";
+import { credit, save, titleLines } from "./card";
 import { around, BANDS, MAP_IMAGE, paint, REACH, total } from "./heat";
 import { COLORS } from "./options";
 
+/** The row with the total, as the API and the English examples name it. */
+const WHOLE = ["Mapa todo", "Whole map"];
 const { heat, data } = defineProps<{ heat: AnswerHeatMap; data: AnswerData }>();
 
 const all = total(heat);
@@ -15,7 +18,7 @@ const all = total(heat);
 const regions = computed(() =>
   data.rows.flatMap(([name, count, part]) =>
     typeof name === "string" && typeof count === "number" && typeof part === "number"
-      ? name === "Mapa todo"
+      ? WHOLE.includes(name)
         ? []
         : [{ name, count: num(count), part }]
       : [],
@@ -81,9 +84,9 @@ async function download(question: string) {
   };
   lines.forEach((line, i) => write(line, 40, 56 + i * 38, 30, COLORS.text, 700));
   paint(ctx, heat, map.value, [40, top, side]);
-  write("Base azul", 48, top + side - 10, 16, COLORS.text);
+  write(t("heat.blueBase"), 48, top + side - 10, 16, COLORS.text);
   ctx.textAlign = "right";
-  write("Base vermelha", 40 + side - 8, top + 20, 16, COLORS.text);
+  write(t("heat.redBase"), 40 + side - 8, top + 20, 16, COLORS.text);
   ctx.textAlign = "left";
   const [left, right] = [40 + side + 40, width - 40];
   regions.value.forEach(({ name, count, part }, i) => {
@@ -97,7 +100,7 @@ async function download(question: string) {
     ctx.fillStyle = BANDS[2]!;
     ctx.fillRect(left, y + 12, ((right - left) * part) / most.value, 8);
   });
-  write(CREDIT, 40, height - 28, 14, COLORS.muted);
+  write(credit(), 40, height - 28, 14, COLORS.muted);
   save(card.toDataURL());
 }
 defineExpose({ download });
@@ -112,17 +115,17 @@ defineExpose({ download });
           :width="SIDE"
           :height="SIDE"
           role="img"
-          aria-label="Mapa de calor. A lista das regiões diz o mesmo em números."
+          :aria-label="t('heat.label')"
         ></canvas>
-        <span class="corner blue">Base azul</span>
-        <span class="corner red">Base vermelha</span>
+        <span class="corner blue">{{ t("heat.blueBase") }}</span>
+        <span class="corner red">{{ t("heat.redBase") }}</span>
         <svg v-if="spot" class="spot" viewBox="0 0 100 100" aria-hidden="true">
           <circle :cx="spot.x * 100" :cy="spot.y * 100" :r="REACH * 100" />
         </svg>
       </div>
       <figcaption>
         <span class="scale">
-          Menos
+          {{ t("heat.less") }}
           <svg viewBox="0 0 100 10" aria-hidden="true">
             <rect
               v-for="(color, i) in BANDS"
@@ -133,14 +136,16 @@ defineExpose({ download });
               :fill="color"
             />
           </svg>
-          Mais
+          {{ t("heat.more") }}
         </span>
         <span class="here">{{
-          spot ? `${num(spot.count)} de ${num(all)} no círculo` : `${num(all)} no total`
+          spot
+            ? t("heat.here", { n: num(spot.count), all: num(all) })
+            : t("heat.total", { all: num(all) })
         }}</span>
       </figcaption>
     </figure>
-    <ol aria-label="Por região do mapa">
+    <ol :aria-label="t('heat.regions')">
       <li v-for="{ name, count, part } in regions" :key="name">
         <span class="name">{{ name }}</span>
         <span class="count"

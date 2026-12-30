@@ -1,6 +1,7 @@
 <!-- The draft in its order, as it is drawn on the broadcast: three bans a side and six picks, then two
      bans and four picks. The side shows as in the event list (blue left, red right). -->
 <script setup lang="ts">
+import { t } from "../i18n";
 import type { DraftStep } from "./parse";
 import type { Side, Timeline } from "./timeline";
 
@@ -13,7 +14,7 @@ const phases = [draft.slice(0, 12), draft.slice(12)].map((steps) => ({
   bans: (side: Side) => steps.filter((s) => s.action === "ban" && s.side === side),
   picks: steps.filter((s) => s.action === "pick"),
 }));
-const banned = (step: DraftStep) => step.champion ?? "ban perdido";
+const banned = (step: DraftStep) => step.champion ?? t("replay.lostBan");
 </script>
 
 <template>
@@ -35,7 +36,7 @@ const banned = (step: DraftStep) => step.champion ?? "ban perdido";
           <span v-if="side === 'blue'" aria-hidden="true">Bans</span>
         </template>
       </div>
-      <ol :start="picks.indexOf(phase.picks[0]!) + 1" :aria-label="`Picks, ${i + 1}ª fase`">
+      <ol :start="picks.indexOf(phase.picks[0]!) + 1" :aria-label="t('replay.picks', { n: i + 1 })">
         <li v-for="step in phase.picks" :key="picks.indexOf(step)" class="pick" :class="step.side">
           <span class="n">{{ picks.indexOf(step) + 1 }}</span>
           <img :src="timeline.championImage(step)" alt="" />

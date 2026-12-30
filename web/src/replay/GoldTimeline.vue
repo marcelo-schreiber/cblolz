@@ -1,6 +1,7 @@
 <!-- The gold-difference chart, which is also the scrubber, with its legend. -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, useTemplateRef, watch } from "vue";
+import { lookup, t as say } from "../i18n";
 import type { GameEvent } from "./parse";
 import { GoldChart } from "./gold-chart";
 import { keyAction, type KeyAction } from "./keys";
@@ -35,9 +36,7 @@ watch(
   (now) => chart?.setTime(now),
 );
 
-const legend = computed(() =>
-  Object.entries(EVENTS).filter(([type]) => timeline.objectives.has(type)),
-);
+const legend = computed(() => Object.keys(EVENTS).filter((type) => timeline.objectives.has(type)));
 /** The dragons this game had, as they are drawn on the chart. */
 const elements = computed(() => [
   ...new Set(timeline.markers.filter((e) => e.event_type === "dragon").map((e) => e.subtype)),
@@ -53,13 +52,13 @@ function onKeydown(e: KeyboardEvent) {
 
 <template>
   <section class="timeline" aria-labelledby="gold-title">
-    <h2 id="gold-title">Vantagem de ouro</h2>
+    <h2 id="gold-title">{{ say("replay.goldTitle") }}</h2>
     <div
       ref="host"
       class="gold"
       tabindex="0"
       role="slider"
-      aria-label="Vantagem de ouro por minuto"
+      :aria-label="say('replay.goldByMinute')"
       aria-valuemin="0"
       :aria-valuemax="timeline.duration"
       :aria-valuenow="Math.round(t)"
@@ -67,22 +66,19 @@ function onKeydown(e: KeyboardEvent) {
       aria-describedby="gold-help gold-sum"
       @keydown="onKeydown"
     ></div>
-    <p id="gold-help" class="visually-hidden">
-      Espaço assiste ou pausa; setas vão ao evento anterior ou seguinte; Home e End, ao início e ao
-      fim.
-    </p>
+    <p id="gold-help" class="visually-hidden">{{ say("replay.goldHelp") }}</p>
     <p id="gold-sum" class="visually-hidden">{{ goldSummary(timeline) }}</p>
-    <ul class="legend" aria-label="Legenda">
-      <li v-for="[type, { name }] in legend" :key="type" :class="type">
+    <ul class="legend" :aria-label="say('replay.legend')">
+      <li v-for="type in legend" :key="type" :class="type">
         <template v-if="type === 'dragon'">
           <EventIcon v-for="subtype in elements" :key="String(subtype)" :type :subtype />
         </template>
         <i v-else-if="type === 'kill'" class="tick"></i>
         <EventIcon v-else :type />
-        {{ name }}
+        {{ lookup("legend", type) }}
       </li>
     </ul>
-    <p class="rest">Torres, inibidores e larvas estão em Eventos.</p>
+    <p class="rest">{{ say("replay.rest") }}</p>
   </section>
 </template>
 

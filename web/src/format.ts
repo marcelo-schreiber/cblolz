@@ -1,11 +1,14 @@
-/** Numbers, times and names in Portuguese: how values reach the screen, always as plain text. */
+/** Numbers, times and names in the page's language: how values reach the screen, always as plain
+    text. */
+import { locale, t } from "./i18n";
 
-const NUMBER = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2, useGrouping: false });
+const plain = (value: number) =>
+  value.toLocaleString(locale.value, { maximumFractionDigits: 2, useGrouping: false });
 
 /** How many decimals a column needs (at most 2): all its numbers show as many, so they line up. */
 export function decimalsOf(values: unknown[]): number {
   const places = values.map((v) =>
-    typeof v === "number" ? (NUMBER.format(v).split(",")[1]?.length ?? 0) : 0,
+    typeof v === "number" ? (plain(v).split(/[.,]/)[1]?.length ?? 0) : 0,
   );
   return Math.max(0, ...places);
 }
@@ -17,14 +20,34 @@ const LOCAL: Record<string, string> = {
   Round: "Rodada",
 };
 export function localName(name: string): string {
+  if (locale.value === "en") return name;
   return name.replace(/LTA South|CBLOL Cup|\bRound(?= \d)/g, (found) => LOCAL[found]!);
+}
+
+/** The API's words in a game's name ("LOUD x FURIA · CBLOL 2023, rodada 2 · jogo 1"). */
+const ENGLISH: Record<string, string> = {
+  semana: "week",
+  dia: "day",
+  rodada: "round",
+  jogo: "game",
+  "quartas de final": "quarterfinals",
+  desempate: "tiebreaker",
+};
+export function gameName(label: string): string {
+  if (locale.value !== "en") return localName(label);
+  return label
+    .replace(" x ", ` ${t("format.versus")} `)
+    .replace(
+      /(?<=[,·] )(semana|dia|rodada|jogo|quartas de final|desempate)(?= \d| ·|$)/g,
+      (found) => ENGLISH[found]!,
+    );
 }
 
 /** A cell of the result table. Years and ids stay without thousands separators. */
 export function formatCell(value: unknown): string {
   if (value === null || value === undefined) return "—";
-  if (typeof value === "number") return NUMBER.format(value);
-  if (typeof value === "boolean") return value ? "sim" : "não";
+  if (typeof value === "number") return plain(value);
+  if (typeof value === "boolean") return t(value ? "format.yes" : "format.no");
   if (typeof value === "string") return localName(value);
   return Array.isArray(value) ? value.map(formatCell).join(", ") : JSON.stringify(value);
 }
@@ -43,7 +66,7 @@ export function formatValue(column: string, value: unknown, decimals = 0): strin
   if (typeof value !== "number") return formatCell(value);
   if (!isTimeColumn(column)) {
     const minimumFractionDigits = decimals;
-    return value.toLocaleString("pt-BR", {
+    return value.toLocaleString(locale.value, {
       minimumFractionDigits,
       maximumFractionDigits: 2,
       useGrouping: false,
@@ -52,14 +75,14 @@ export function formatValue(column: string, value: unknown, decimals = 0): strin
   return `${value < 0 ? "−" : ""}${clock(Math.abs(value))}`;
 }
 
-/** A column name as a header: the model is asked for Portuguese names, this covers snake_case. A
+/** A column name as a header: the model names it, this covers snake_case. A
     column of seconds is shown as m:ss, so its header does not say seconds. */
 export function columnLabel(name: string): string {
   const label = name.replace(/_+/g, " ").trim() || name;
   if (!isTimeColumn(name)) return label;
   return label
-    .replace(/\s*\((em )?segundos\)|\s+em segundos/i, "")
-    .replace(/^segundos?(?= d[aeo]s?\b|$)/i, "Tempo");
+    .replace(/\s*\((em |in )?(segundos|seconds)\)|\s+(em segundos|in seconds)/i, "")
+    .replace(/^(segundos?(?= d[aeo]s?\b|$)|seconds$)/i, t("format.time"));
 }
 
 /** A column whose every value is a number (nulls aside) is aligned to the right. */
@@ -77,16 +100,17 @@ export function formatWait(seconds: number): string {
 }
 
 export const num = (v: number, decimals = 0): string =>
-  v.toLocaleString("pt-BR", { minimumFractionDigits: decimals, maximumFractionDigits: 2 });
+  v.toLocaleString(locale.value, { minimumFractionDigits: decimals, maximumFractionDigits: 2 });
 
-/** 12500 → "12,5 mil". */
+/** 12500 → "12,5 mil" ("12.5k" in English). */
 export function compact(v: number, decimals?: number): string {
   if (Math.abs(v) < 1000) return num(v, decimals);
-  return `${(v / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} mil`;
+  const n = (v / 1000).toLocaleString(locale.value, { maximumFractionDigits: 1 });
+  return t("format.thousand", { n });
 }
 
 export function signedK(v: number): string {
-  const s = (Math.abs(v) / 1000).toLocaleString("pt-BR", {
+  const s = (Math.abs(v) / 1000).toLocaleString(locale.value, {
     minimumFractionDigits: 1,
     maximumFractionDigits: 1,
   });
@@ -97,21 +121,3 @@ export function clock(seconds: number): string {
   const s = Math.max(0, Math.floor(seconds));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
-
-export const dragonNames: Record<string, string> = {
-  Cloud: "Nuvem",
-  Mountain: "Montanha",
-  Infernal: "Infernal",
-  Ocean: "Oceano",
-  Hextech: "Hextec",
-  Chemtech: "Quimtec",
-  Elder: "Ancião",
-};
-
-export const roleNames: Record<string, string> = {
-  top: "Topo",
-  jungle: "Selva",
-  mid: "Meio",
-  adc: "Atirador",
-  support: "Suporte",
-};

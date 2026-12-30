@@ -3,8 +3,9 @@
 <script setup lang="ts">
 import { useMediaQuery } from "@vueuse/core";
 import { computed, ref } from "vue";
+import { t } from "../i18n";
 import type { AnswerData, GameRef } from "../answer";
-import { columnLabel, decimalsOf, formatValue, isNumericColumn, localName } from "../format";
+import { columnLabel, decimalsOf, formatValue, gameName, isNumericColumn } from "../format";
 import ReplayButton from "./ReplayButton.vue";
 
 const { data, games } = defineProps<{ data: AnswerData; games: GameRef[] | null }>();
@@ -46,7 +47,7 @@ const named = computed(() => rows.value.map((row, r) => teamCells(row, games?.[r
 
 <template>
   <!-- The roles keep it a table for screen readers when phones show the rows as cards. -->
-  <div class="table-wrap" tabindex="0" role="region" aria-label="Dados">
+  <div class="table-wrap" tabindex="0" role="region" :aria-label="t('answer.data')">
     <table class="data-table" :class="shape" role="table">
       <thead role="rowgroup">
         <tr role="row">
@@ -69,10 +70,10 @@ const named = computed(() => rows.value.map((row, r) => teamCells(row, games?.[r
               <ReplayButton :game="games[r]" short @open="(...of) => emit('open', ...of)" />
               <span v-if="named[r]!.length > 0" class="replay-game told"
                 ><span class="of-blue">{{ row[named[r]![0]!] }}</span
-                ><span class="x"> x </span
+                ><span class="x"> {{ t("format.versus") }} </span
                 ><span class="of-red">{{ row[named[r]![1]!] }}</span></span
               >
-              <span v-else class="replay-game">{{ localName(games[r].label) }}</span>
+              <span v-else class="replay-game">{{ gameName(games[r].label) }}</span>
             </span>
           </td>
           <td
@@ -91,6 +92,6 @@ const named = computed(() => rows.value.map((row, r) => teamCells(row, games?.[r
     </table>
   </div>
   <button v-if="data.rows.length > rows.length" class="btn-link" type="button" @click="all = true">
-    Mostrar todas as {{ data.rows.length }} linhas
+    {{ t("answer.allRows", { n: data.rows.length }) }}
   </button>
 </template>

@@ -1,8 +1,9 @@
 <!-- The screen a replay takes: its title, the way back and the game, once it loads. -->
 <script setup lang="ts">
 import { computed, onMounted, shallowRef, useTemplateRef } from "vue";
+import { t } from "../i18n";
 import type { GameRef } from "../answer";
-import { localName } from "../format";
+import { gameName } from "../format";
 import { fetchReplay, type AskError } from "../api";
 import { addressOf } from "../links";
 import ControlIcon from "../replay/ControlIcon.vue";
@@ -30,7 +31,7 @@ const loaded = shallowRef<{
 const label = computed(() => {
   const loadedGame = loaded.value?.replay.game;
   const teams = loadedGame ? `${loadedGame.blue_team} x ${loadedGame.red_team}` : "";
-  return localName(game.label || loadedGame?.label || teams);
+  return gameName(game.label || loadedGame?.label || teams);
 });
 const link = async () => addressOf({ game });
 
@@ -45,7 +46,7 @@ onMounted(async () => {
   if (!outcome.ok) error.value = outcome.error;
   else if (code) loaded.value = { Replay: code.default, replay: outcome.replay };
   else {
-    const message = "Não consegui abrir o jogo.";
+    const message = t("error.replay");
     error.value = { kind: "network", code: "BAD_RESPONSE", message };
   }
 });
@@ -56,9 +57,8 @@ onMounted(async () => {
     <h1 id="replay-title" class="visually-hidden">Replay: {{ label }}</h1>
     <div class="replay-head">
       <button ref="back" class="back-link" type="button" data-back @click="emit('back')">
-        <ControlIcon name="back" :size="20" /> Voltar<span class="word"
-          >&nbsp;{{ overAnswer ? "à resposta" : "ao início" }}</span
-        >
+        <ControlIcon name="back" :size="20" /> {{ t("page.back")
+        }}<span class="word">&nbsp;{{ t(overAnswer ? "page.toAnswer" : "page.toStart") }}</span>
       </button>
       <p class="replay-name" aria-hidden="true">
         <!-- Phones leave the teams to the score. -->

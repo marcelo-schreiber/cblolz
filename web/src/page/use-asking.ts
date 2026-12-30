@@ -6,6 +6,7 @@ import type { AskResponse } from "../answer";
 import { ask, fetchShared, type AskError, type ServerStatus } from "../api";
 import { MAX_QUESTION_LENGTH } from "../config";
 import { clearHistory, loadHistory, MAX_SAVED, saveAnswer, type SavedAnswer } from "../history";
+import { locale, t } from "../i18n";
 import { readAddress } from "../links";
 import { useServer } from "../server";
 import { EXAMPLES } from "./examples";
@@ -189,8 +190,7 @@ export function useAsking(options: PageOptions) {
     if (busy.value || cooldown.value > 0) return true;
     const text = question.value.trim();
     if (text === "" || text.length > MAX_QUESTION_LENGTH) {
-      const message =
-        text === "" ? "Escreva uma pergunta." : `Use até ${MAX_QUESTION_LENGTH} caracteres.`;
+      const message = text === "" ? t("ask.empty") : t("ask.long", { n: MAX_QUESTION_LENGTH });
       invalid.value = { is: "error", error: { kind: "api", code: "INVALID_QUESTION", message } };
       return false;
     }
@@ -201,7 +201,7 @@ export function useAsking(options: PageOptions) {
     void import("../chart/AnswerChart.vue").catch(() => {});
     try {
       if (!(await awake(text))) {
-        const message = "O servidor não acordou a tempo.";
+        const message = t("error.asleep");
         fail(text, { kind: "network", code: "NETWORK", message });
         return true;
       }
@@ -283,5 +283,5 @@ function linked(): Target | null {
   const { question, shared, game } = readAddress();
   if (game) return { game };
   if (shared) return { shared };
-  return EXAMPLES.some(([, example]) => example === question) ? { question } : null;
+  return EXAMPLES[locale.value].some(([, example]) => example === question) ? { question } : null;
 }

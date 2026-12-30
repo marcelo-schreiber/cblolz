@@ -1,6 +1,7 @@
 <!-- The question box and its button. -->
 <script setup lang="ts">
 import { computed, useTemplateRef } from "vue";
+import { t } from "../i18n";
 import { MAX_QUESTION_LENGTH } from "../config";
 import { formatWait } from "../format";
 import ControlIcon from "../replay/ControlIcon.vue";
@@ -19,8 +20,8 @@ const box = useTemplateRef("box");
 defineExpose({ focus: () => box.value?.focus() });
 
 const label = computed(() => {
-  if (busy) return "Perguntando…";
-  return cooldown > 0 ? `Aguarde ${formatWait(cooldown)}` : "Perguntar";
+  if (busy) return t("ask.asking");
+  return cooldown > 0 ? t("ask.wait", { time: formatWait(cooldown) }) : t("ask.ask");
 });
 
 // Not v-model on the textarea: it waits for the end of a composition, and on Android every word
@@ -42,7 +43,7 @@ function onEnter(event: KeyboardEvent) {
 
 <template>
   <form id="ask-form" class="ask-form" novalidate @submit.prevent="emit('submit')">
-    <label class="visually-hidden" for="question">Pergunta</label>
+    <label class="visually-hidden" for="question">{{ t("ask.label") }}</label>
     <div class="ask-input">
       <textarea
         id="question"
@@ -50,7 +51,7 @@ function onEnter(event: KeyboardEvent) {
         name="question"
         rows="2"
         maxlength="2000"
-        placeholder="Ex.: Quem mais morreu antes dos 10 minutos em 2024?"
+        :placeholder="t('ask.placeholder')"
         autocomplete="off"
         :value="question"
         @input="onInput"
@@ -60,7 +61,7 @@ function onEnter(event: KeyboardEvent) {
         v-if="answered !== null && question !== '' && !busy"
         class="ask-clear"
         type="button"
-        aria-label="Limpar a pergunta"
+        :aria-label="t('ask.clear')"
         @click="clear"
       >
         <ControlIcon name="close" />
@@ -89,5 +90,6 @@ function onEnter(event: KeyboardEvent) {
         {{ label }}
       </button>
     </div>
+    <p v-if="t('ask.note')" class="ask-note">{{ t("ask.note") }}</p>
   </form>
 </template>

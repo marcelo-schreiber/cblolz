@@ -3,6 +3,7 @@
      depend on the browser. -->
 <script setup lang="ts">
 import { computed, nextTick, useTemplateRef, watch } from "vue";
+import { locale, t } from "../i18n";
 import type { GameRef } from "../answer";
 import { GITHUB_URL } from "../config";
 import ControlIcon from "../replay/ControlIcon.vue";
@@ -15,6 +16,8 @@ import ReplayScreen from "./ReplayScreen.vue";
 import StatusBadge from "./StatusBadge.vue";
 import WhatWorks from "./WhatWorks.vue";
 import Suggestions from "./Suggestions.vue";
+import { home } from "../links";
+import LanguageLink from "./LanguageLink.vue";
 import { useAsking, type PageOptions } from "./use-asking";
 import { resultOf } from "./use-places";
 
@@ -98,16 +101,19 @@ watch(place, async (now, before) => {
 <template>
   <!-- A replay needs the height: its own head takes the bar's place. -->
   <header v-if="!place.game" class="topbar">
-    <nav class="nav" aria-label="Principal">
+    <nav class="nav" :aria-label="t('page.main')">
       <button v-if="view !== null" class="back-link" type="button" data-home @click="places.home()">
-        <ControlIcon name="back" :size="20" /> Voltar<span class="word">&nbsp;ao início</span>
+        <ControlIcon name="back" :size="20" /> {{ t("page.back")
+        }}<span class="word">&nbsp;{{ t("page.toStart") }}</span>
       </button>
-      <a class="wordmark" href="/" @click.exact.prevent="places.home()">cblolz</a>
+      <a class="wordmark" :href="home()" @click.exact.prevent="places.home()">cblolz</a>
       <button v-if="view !== null" class="btn-link new-question" type="button" @click="askAnother">
-        Nova pergunta
+        {{ t("page.newQuestion") }}
       </button>
       <span v-if="view === null" class="nav-links">
-        <a href="/sobre">Sobre</a>
+        <!-- Only in Portuguese so far. -->
+        <a v-if="locale === 'pt-BR'" href="/sobre">{{ t("page.about") }}</a>
+        <LanguageLink />
         <a class="nav-github" :href="GITHUB_URL" rel="noopener">GitHub</a>
       </span>
       <StatusBadge :status="shown" />
@@ -115,10 +121,8 @@ watch(place, async (now, before) => {
   </header>
   <main class="page" :class="{ answering: view !== null }" :hidden="place.game !== null">
     <section class="frame hero" aria-labelledby="hero-title">
-      <h1 id="hero-title" ref="title" class="hero-title" tabindex="-1">Pergunte sobre o CBLOL</h1>
-      <p class="hero-lead">
-        Splits, playoffs e séries de promoção de 2018 a 2026, com gráficos e replays.
-      </p>
+      <h1 id="hero-title" ref="title" class="hero-title" tabindex="-1">{{ t("page.title") }}</h1>
+      <p class="hero-lead">{{ t("page.lead") }}</p>
       <AskForm
         ref="form"
         v-model="question"
@@ -142,7 +146,7 @@ watch(place, async (now, before) => {
       ref="band"
       class="frame result-band"
       :hidden="view === null"
-      aria-label="Resultado"
+      :aria-label="t('page.result')"
     >
       <div id="result" ref="result">
         <LoadingState
@@ -167,7 +171,7 @@ watch(place, async (now, before) => {
       </div>
     </section>
     <!-- With a result on screen, the ways on are under it. -->
-    <section v-if="view !== null" class="next" aria-label="Perguntas">
+    <section v-if="view !== null" class="next" :aria-label="t('page.questions')">
       <Suggestions :asked :current :busy :refused @ask="example" @open="open" @clear="forget" />
     </section>
     <Faq :folded="view !== null" />

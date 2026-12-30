@@ -6,7 +6,7 @@ import * as v from "valibot";
 import { onMounted, shallowRef } from "vue";
 import { Game } from "../answer";
 import { MAX_QUESTION_LENGTH } from "../config";
-import { addressOf, ShareId } from "../links";
+import { addressOf, home as start, ShareId } from "../links";
 
 /** Kept in history.state, so it survives a reload. */
 const Place = v.object({
@@ -82,7 +82,7 @@ export function usePlaces(linked: () => Target | null) {
     const target = linked();
     if (!target) return;
     // The start goes under it, so the ways back lead there and not out of the site.
-    window.history.replaceState(START, "", "/");
+    window.history.replaceState(START, "", start());
     go(target);
   });
 

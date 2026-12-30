@@ -2,6 +2,7 @@
 <script setup lang="ts">
 import { useResizeObserver } from "@vueuse/core";
 import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from "vue";
+import { t as say } from "../i18n";
 import { clock } from "../format";
 import { revealMap } from "./layout";
 import { PixiRift } from "./rift";
@@ -41,13 +42,15 @@ function point(e: PointerEvent) {
 <template>
   <div class="map-cell">
     <div class="map-box">
-      <p v-if="t >= timeline.duration" class="winner">{{ timeline.game.winner }} venceu</p>
+      <p v-if="t >= timeline.duration" class="winner">
+        {{ say("replay.won", { team: timeline.game.winner }) }}
+      </p>
       <div
         ref="host"
         class="map"
         tabindex="-1"
         role="img"
-        :aria-label="`Mapa aos ${clock(t)}`"
+        :aria-label="say('replay.mapAt', { time: clock(t) })"
         aria-describedby="where"
         @pointermove="point"
         @pointerdown="point"

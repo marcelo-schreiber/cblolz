@@ -1,5 +1,6 @@
 <!-- A team's gold and objectives in the score bar: League's icons with how many of each. -->
 <script setup lang="ts">
+import { t } from "../i18n";
 import { num } from "../format";
 import type { TeamTally, Timeline } from "./timeline";
 import { counters } from "./words";
@@ -13,7 +14,7 @@ defineProps<{ timeline: Timeline; tally: TeamTally }>();
   <span class="stat">
     <span class="total"
       ><span
-        ><b>{{ num(tally.gold) }}</b> ouro</span
+        ><b>{{ num(tally.gold) }}</b> {{ t("replay.gold") }}</span
       >
       <ScoreDragons :taken="tally.dragons"
     /></span>

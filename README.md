@@ -1,8 +1,8 @@
 # cblolz
 
-A site that answers questions about CBLOL, the Brazilian League of Legends league. Ask in Portuguese and it writes a short answer with the data behind it. Comparisons come with a chart, questions about places come with a heat map, and answers about one game come with a replay.
+A site that answers questions about CBLOL, the Brazilian League of Legends league. Ask a question and it writes a short answer with the data behind it. Answers are in Portuguese for now, and the examples at `/en` are in English. Comparisons come with a chart, questions about places come with a heat map, and answers about one game come with a replay.
 
-**[cblolz.netlify.app](https://cblolz.netlify.app/)**
+**[cblolz.netlify.app/en](https://cblolz.netlify.app/en)** in English, **[cblolz.netlify.app](https://cblolz.netlify.app/)** in Portuguese
 
 ![Three questions asked on the site. The first is titles per team since 2022, answered with a bar chart. The second is where Robo died the most in 2024, answered with a heat map. The third is the longest game, whose replay opens on the draft, plays on a map with the gold lead below and lists what a player bought](docs/demo.gif)
 

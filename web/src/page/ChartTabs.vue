@@ -2,6 +2,7 @@
      The chart draws the rows; the slot is the same rows as a table. -->
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef } from "vue";
+import { t } from "../i18n";
 import ControlIcon from "../replay/ControlIcon.vue";
 import type { AnswerData, AnswerHeatMap } from "../answer";
 import type { ResolvedChart } from "../chart/resolve";
@@ -16,7 +17,6 @@ const { chart } = defineProps<{
 }>();
 const emit = defineEmits<{ failed: [] }>();
 
-const NAMES = { bar: "barras", line: "linha", pie: "pizza", scatter: "dispersão" };
 const map = computed(() => (chart.type === "map" ? chart : null));
 const plain = computed(() => (chart.type === "map" ? null : chart));
 
@@ -55,7 +55,13 @@ async function onKeydown(event: KeyboardEvent) {
 <template>
   <section class="result-block result-tabs">
     <div class="tabs-row">
-      <div ref="tabs" class="tabs" role="tablist" aria-label="Ver como" @keydown="onKeydown">
+      <div
+        ref="tabs"
+        class="tabs"
+        role="tablist"
+        :aria-label="t('chart.seeAs')"
+        @keydown="onKeydown"
+      >
         <button
           v-for="which in ['chart', 'data'] as const"
           :id="`tab-${which}`"
@@ -68,11 +74,10 @@ async function onKeydown(event: KeyboardEvent) {
           @click="tab = which"
         >
           <template v-if="which === 'chart'"
-            ><template v-if="plain"
-              >Gráfico <span class="chart-kind">de {{ NAMES[plain.type] }}</span></template
-            ><template v-else>Mapa <span class="chart-kind">de calor</span></template></template
+            >{{ t(plain ? "chart.chart" : "chart.map") }}
+            <span class="chart-kind">{{ t(`chartKind.${chart.type}`) }}</span></template
           >
-          <template v-else>Dados ({{ count }})</template>
+          <template v-else>{{ t("answer.dataCount", { n: count }) }}</template>
         </button>
       </div>
       <button
@@ -82,7 +87,7 @@ async function onKeydown(event: KeyboardEvent) {
         :hidden="tab !== 'chart'"
         @click="plot?.download(title)"
       >
-        <ControlIcon name="download" /> Baixar imagem
+        <ControlIcon name="download" /> {{ t("chart.download") }}
       </button>
     </div>
     <div id="panel-chart" role="tabpanel" aria-labelledby="tab-chart" :hidden="tab !== 'chart'">
