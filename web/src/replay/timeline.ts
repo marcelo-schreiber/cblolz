@@ -46,6 +46,30 @@ const SAME_STOP = 20;
  */
 const DDRAGON = "https://ddragon.leagueoflegends.com/cdn";
 
+/** Items that turn into others without a purchase: as bought, then what they may end as. */
+const BECOMES = [
+  // The tear's.
+  [3004, 3042],
+  [3003, 3040],
+  [3119, 3121],
+  // The support's, before and since 2024.
+  [3850, 3851, 3853],
+  [3854, 3855, 3857],
+  [3858, 3859, 3860],
+  [3862, 3863, 3864],
+  [3865, 3866, 3867, 3869, 3870, 3871, 3876, 3877],
+  // Boots (2026).
+  [3009, 3170],
+  [3158, 3171],
+  [3006, 3172],
+  [3111, 3173],
+  [3047, 3174],
+  [3020, 3175],
+];
+const BOUGHT_AS = new Map(
+  BECOMES.flatMap(([bought, ...ends]) => ends.map((id) => [id, bought!] as const)),
+);
+
 /** Data Dragon only has images of Ornn's upgraded items (ids 7000 and up) from 12.7 on: games of
     earlier patches use that version's. */
 function itemArtVersion(id: number, version: string): string {
@@ -115,10 +139,11 @@ export class Timeline {
 
   /** The latest purchase of each item of the final build: earlier ones went into others. */
   private markKept(player: Player) {
-    const held = [...player.items];
-    for (const bought of this.shopping(player)
-      .flatMap((stop) => stop.items)
-      .reverse()) {
+    const purchases = this.shopping(player).flatMap((stop) => stop.items);
+    const held = player.items.map((id) =>
+      purchases.some((bought) => bought.id === id) ? id : (BOUGHT_AS.get(id) ?? id),
+    );
+    for (const bought of purchases.reverse()) {
       const i = held.indexOf(bought.id);
       if (i < 0) continue;
       bought.kept = true;
