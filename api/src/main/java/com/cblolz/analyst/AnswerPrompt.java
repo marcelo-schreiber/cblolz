@@ -39,6 +39,12 @@ final class AnswerPrompt {
   /** Where something was cut. */
   static final String CUT = "…";
 
+  /** What the rows are when the site draws a heat map. */
+  private static final String HEAT_MAP =
+      "As linhas já são a contagem do SQL por região do mapa, e o site desenha o mapa de calor"
+          + " delas. Escreva só text (items null): onde mais acontece, quantas vezes (com a"
+          + " palavra da pergunta: quem morreu tem mortes, não abates) e quanto isso é do total.";
+
   /** Bytes of notes on what was cut, at most (a few short sentences). */
   static final int MAX_NOTES_BYTES = 400;
 
@@ -98,7 +104,11 @@ final class AnswerPrompt {
     return new Shown(text(names, json), text(rows, json), count, cut);
   }
 
-  static List<Message> messages(String question, SqlPlan plan, QueryResult result, Shown shown) {
+  /**
+   * @param heatMap whether the rows are the counts by region of a {@link HeatMap}, not the SQL's
+   */
+  static List<Message> messages(
+      String question, SqlPlan plan, QueryResult result, Shown shown, boolean heatMap) {
     Set<Truncation> truncations = EnumSet.noneOf(Truncation.class);
     truncations.addAll(result.truncations());
     if (shown.cut()) {
@@ -110,6 +120,9 @@ final class AnswerPrompt {
       notes.add(
           "Aqui aparecem só as primeiras %d de %d linhas do resultado."
               .formatted(shown.count(), result.rows().size()));
+    }
+    if (heatMap) {
+      notes.add(HEAT_MAP);
     }
     StringBuilder text = new StringBuilder(SqlPrompt.question(question)).append('\n');
     if (!plan.assumptions().isEmpty()) {

@@ -112,6 +112,32 @@ class AnalystTest {
     return new DailyBudget(new BigDecimal(limit), Clock.systemUTC());
   }
 
+  @Test
+  void positionsBecomeTheCountsByRegionAndTheGridOfTheHeatMap() {
+    long kills =
+        (long)
+            engine
+                .run("SELECT count(position_x) FROM game_events WHERE event_type = 'kill'")
+                .rows()
+                .getFirst()
+                .getFirst();
+    // As models end it: a semicolon would close the subquery early.
+    llm.thenSql(
+            "SELECT position_x AS \"Posição X\", position_y AS \"Posição Y\" FROM game_events"
+                + " WHERE event_type = 'kill';")
+        .then("Foram " + kills + " abates.");
+
+    Answer answer = analyst().ask("Onde no mapa saem os abates?");
+
+    assertThat(answer.heatMap().cells().stream().mapToLong(Integer::longValue).sum())
+        .isEqualTo(kills);
+    assertThat(answer.data().columns().getFirst().name()).isEqualTo("Região do mapa");
+    assertThat(answer.data().rows().getLast().subList(0, 2))
+        .isEqualTo(List.of("Mapa todo", (int) kills));
+    assertThat(answer.answer()).isEqualTo("Foram " + kills + " abates.");
+    assertThat(answer.chart()).isNull();
+  }
+
   /** The user wrote "tinows" and read that there was no data (2026-12-22). */
   @Test
   void aMisspelledNameIsFixedBeforeTheSqlRunsAndTheAnswerSaysSo() {

@@ -232,15 +232,33 @@ public final class Analyst implements AutoCloseable {
       try {
         QueryResult result = withoutEmptyRow(runSql(corrected.sql(), run));
         WebAddress.check(result, executor);
+        HeatMap heatMap = null;
+        String counting = HeatMap.countingSql(corrected.sql(), result);
+        if (counting != null) {
+          heatMap = HeatMap.of(runSql(counting, run));
+          result = heatMap.regions();
+        }
         QueryResult seen = forWriter.apply(result);
         AnswerPrompt.Shown shown = AnswerPrompt.shown(seen, executor.maxRows(), json);
         AnswerCheck check = new AnswerCheck(corrected.sql(), seen, shown.count());
         plan = plan.checked(corrected, check);
         if (!writeAnswer) {
-          return new Answer(null, plan.sql(), plan.assumptions(), result, run.usage());
+          return new Answer(
+              null,
+              List.of(),
+              plan.sql(),
+              plan.assumptions(),
+              result,
+              run.usage(),
+              null,
+              heatMap,
+              false);
         }
         LlmReply written =
-            llm.call(AnswerPrompt.messages(question, plan, seen, shown), Mode.ANSWER, run);
+            llm.call(
+                AnswerPrompt.messages(question, plan, seen, shown, heatMap != null),
+                Mode.ANSWER,
+                run);
         WrittenAnswer text =
             WrittenAnswer.parse(written.content(), json, executor.maxRows(), result, check);
         // A list longer than the result is not about its rows (PI-002). Cutting it would leave
@@ -257,7 +275,8 @@ public final class Analyst implements AutoCloseable {
             plan.assumptions(),
             result,
             run.usage(),
-            text.chart(),
+            heatMap == null ? text.chart() : null,
+            heatMap,
             text.textRefused());
       } catch (QueryException e) {
         lastUserMessage = QueryFeedback.forUser(e);

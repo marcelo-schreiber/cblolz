@@ -6,7 +6,7 @@ Folders: `api/` backend (Java, Maven, Dockerfile, scripts, evals, data; Render, 
 
 ## Status (2026-12-30)
 
-Live and complete: data pipeline (Leaguepedia → raw JSON → DuckDB), sandboxed SQL, analyst loop, API, evals in CI, Docker on Render, feedback Worker, the HUD front end (Vue), charts in answers and the game replay. Data: Release `data-cblol-v6` (CBLOL 2018–2024, LTA South 2025, CBLOL 2026, promotions for 2018–2020, 2026 and 2027). Evals: 65 items, `dev` 91%, `test` 97% (2026-12-30, one round). Next steps: **Roadmap**.
+Live and complete: data pipeline (Leaguepedia → raw JSON → DuckDB), sandboxed SQL, analyst loop, API, evals in CI, Docker on Render, feedback Worker, the HUD front end (Vue), charts and heat maps in answers and the game replay. Data: Release `data-cblol-v6` (CBLOL 2018–2024, LTA South 2025, CBLOL 2026, promotions for 2018–2020, 2026 and 2027). Evals: 68 items, `dev` 97%, `test` 97% (2026-12-30, one round). Next steps: **Roadmap**.
 
 ## Language (user decision)
 
@@ -91,7 +91,7 @@ The details of each area are in `.claude/rules/`. Claude Code loads a file when 
 
 ## Roadmap
 
-**Done**: 0–13 (pipeline, safe SQL, analyst, API, evals, Docker, Render, front end, feedback); 14.1 survey of older years; 14.2 untied from 2025; 14.3 2022–2024, 2026 and promotions; 14.4 titles, awards, tenures; 14.6 first batch (sales, level-ups, positions, spell casts, `team_frames`, `kill_participants`); VOD links (`data-cblol-v4`); 15 HUD redesign; 16.1 charts in answers; 16.2–16.4 replay (gold timeline with markers, minimap, kill feed, YouTube link); draft and item purchases in the replay (2026-12-30).
+**Done**: 0–13 (pipeline, safe SQL, analyst, API, evals, Docker, Render, front end, feedback); 14.1 survey of older years; 14.2 untied from 2025; 14.3 2022–2024, 2026 and promotions; 14.4 titles, awards, tenures; 14.6 first batch (sales, level-ups, positions, spell casts, `team_frames`, `kill_participants`); VOD links (`data-cblol-v4`); 15 HUD redesign; 16.1 charts in answers; 16.2–16.4 replay (gold timeline with markers, minimap, kill feed, YouTube link); draft and item purchases in the replay (2026-12-30); heat maps in answers (2026-12-30).
 
 **Next**:
 
@@ -100,5 +100,5 @@ The details of each area are in `.claude/rules/`. Claude Code loads a file when 
 - **14.7** Evals for every period: 2018–2021, renames and Cup vs split done on 2026-12-27; bo2 draws come with 14.5.
 - **Security**: nothing planned; what is open is in `api/security/open-findings.md` (local).
 - **14.6** more Riot fields (not chosen yet): `challenges` subset, skill order, surrenders, special kills.
-- **16** later: kill/death heatmaps across games (rows carry x, y), grouped/stacked bars, player radar.
+- **16** later: player radar (next), grouped/stacked bars.
 - Later: Brazilians at Worlds/MSI; Turnstile on feedback; paid Render plan once the site is in use. Not now: games without Riot JSON.

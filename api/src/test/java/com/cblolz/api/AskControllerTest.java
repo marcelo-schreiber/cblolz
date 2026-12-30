@@ -319,7 +319,15 @@ class AskControllerTest {
     when(analyst.ask(eq("a"), any(BigDecimal.class)))
         .thenReturn(
             new Answer(
-                a.answer(), a.items(), a.sql(), a.assumptions(), a.data(), a.usage(), null, true));
+                a.answer(),
+                a.items(),
+                a.sql(),
+                a.assumptions(),
+                a.data(),
+                a.usage(),
+                null,
+                null,
+                true));
 
     ask("3.0.0.3", "{\"question\": \"a\"}")
         .andExpect(status().isOk())

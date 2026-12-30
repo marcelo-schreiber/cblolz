@@ -9,6 +9,7 @@ const answer = (text: string): AskResponse => ({
   data: { columns: ["n"], rows: [[1]] },
   notes: [],
   chart: null,
+  heatMap: null,
   games: null,
   share: null,
 });

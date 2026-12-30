@@ -9,6 +9,8 @@ import java.util.List;
  * answer} says what the list is and {@code items} holds up to 50 label/value pairs. When the data
  * cannot answer it, {@code sql} and {@code data} are null and {@code answer} says what is missing.
  *
+ * @param heatMap where on the map the plays of the question happened, or null; {@code data} then
+ *     has how many in each region
  * @param textRefused whether the model wrote something that is not from the rows, so its text or
  *     its list was left out (for the API's counts; the response does not say it)
  */
@@ -20,6 +22,7 @@ public record Answer(
     QueryResult data,
     Usage usage,
     Chart chart,
+    HeatMap heatMap,
     boolean textRefused) {
 
   public Answer {
@@ -36,7 +39,7 @@ public record Answer(
       QueryResult data,
       Usage usage,
       Chart chart) {
-    this(answer, items, sql, assumptions, data, usage, chart, false);
+    this(answer, items, sql, assumptions, data, usage, chart, null, false);
   }
 
   /** An answer without a chart. */

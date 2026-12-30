@@ -26,8 +26,8 @@ final class SqlPrompt {
       Responda só com JSON: {"cannot_answer": null, "rows": "leader", "sql": "SELECT ...", \
       "assumptions": []}
       cannot_answer: se o banco não tem o dado (outro ano ou liga, coluna "desde" um ano depois \
-      do pedido, sentinelas por momento: comprar não é colocar, opinião), não invente: diga o \
-      que falta, em português, com sql null. \
+      do pedido, sentinelas por momento ou no mapa: comprar não é colocar, opinião), não \
+      invente: diga o que falta, em português, com sql null. \
       O banco tem só os torneios em "Torneios no banco" (tabela games); "CBLOL 2025" é a LTA \
       South 2025, e Isurus e Leviatan não jogaram antes de 2025.
       rows: "leader" (singular com mais, menos, maior, menor ou melhor: "quem teve mais", "qual \
@@ -81,6 +81,10 @@ final class SqlPrompt {
       rápido" e viradas: game_time_seconds < N * 60 nos eventos (game_events, \
       kill_participants, item_purchases, item_sales, level_ups) ou minute em player_frames e \
       team_frames, com JOIN games para year e split. KDA até um minuto: kill_participants.
+      - Onde no mapa ("onde mais morre", "mapa de calor"; wards/sentinelas não têm posição: \
+      cannot_answer): uma linha por lance, sem contar: SELECT e.position_x AS "Posição X", \
+      e.position_y AS "Posição Y" FROM game_events e JOIN games g ON g.id = e.game_id (morte: \
+      victim_player_id; abate: player_id; por onde anda: player_frames).
       - Torneio: filtre por year, split, competition e playoffs (também em \
       tournament_results), nunca pelo nome do torneio ou da rodada, e não restrinja além da \
       pergunta ("split 2" inclui os playoffs dele).

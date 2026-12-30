@@ -1,10 +1,10 @@
 # cblolz
 
-A site that answers questions about CBLOL, the Brazilian League of Legends league. Ask in Portuguese and it writes a short answer with the data behind it. Comparisons come with a chart, and answers about one game come with a replay.
+A site that answers questions about CBLOL, the Brazilian League of Legends league. Ask in Portuguese and it writes a short answer with the data behind it. Comparisons come with a chart, questions about places come with a heat map, and answers about one game come with a replay.
 
 **[cblolz.netlify.app](https://cblolz.netlify.app/)**
 
-![Two questions asked on the site. The first is titles per team since 2022, answered with a bar chart. The second is the longest game, whose replay opens on the draft, plays on a map with the gold lead below and lists what a player bought](docs/demo.gif)
+![Three questions asked on the site. The first is titles per team since 2022, answered with a bar chart. The second is where Robo died the most in 2024, answered with a heat map. The third is the longest game, whose replay opens on the draft, plays on a map with the gold lead below and lists what a player bought](docs/demo.gif)
 
 An LLM writes SQL for each question, and the SQL runs on a read-only DuckDB file with 2,075 games. The data goes inside the games. It has who killed whom and at what second, when each item was bought and where all ten players stood every minute.
 
@@ -12,9 +12,10 @@ Here are some questions it can answer.
 
 - Qual foi o first blood mais rápido de 2026? (*What was the fastest first blood of 2026?*)
 - Quem comprou o Gume do Infinito mais rápido em 2024? (*Who bought Infinity Edge the fastest in 2024?*)
+- Onde o Robo mais morreu no mapa em 2024? (*Where on the map did Robo die the most in 2024?*)
 - Qual a taxa de vitória de quem tinha 5 mil de ouro de vantagem aos 15 minutos em 2026? (*How often did a team with a 5k gold lead at 15 minutes win in 2026?*)
 
-It gets about 94% of its 65 eval questions right, and 97% of the 30 that never shaped the prompt. A question costs about US$ 0.0001, and the API runs on Render's free plan, with 512 MB of RAM and a tenth of a CPU.
+It gets about 97% of its 68 eval questions right, and 97% of the 32 that never shaped the prompt. A question costs about US$ 0.0001, and the API runs on Render's free plan, with 512 MB of RAM and a tenth of a CPU.
 
 ## How it works
 
@@ -81,14 +82,14 @@ Visitors can mark an answer right or wrong. After a manual review, a useful vote
 
 ## Accuracy
 
-Most eval questions have a reference SQL and pass when the rows match it. The others check that the app refuses what it should, or says it has no data. No LLM grades another. Of the 57 reference answers with data, 35 were checked against another site, usually [gol.gg](https://gol.gg).
+Most eval questions have a reference SQL and pass when the rows match it. The others check that the app refuses what it should, or says it has no data. No LLM grades another. Of the 59 reference answers with data, 35 were checked against another site, usually [gol.gg](https://gol.gg).
 
 | Questions | Accuracy | What it says |
 | --- | --- | --- |
-| 35 `dev` | 91% | The prompt was tuned on these. The three misses are questions it gets right on some runs only |
-| 30 `test` | 97% | These only measure. Expect something near this on a new question |
+| 36 `dev` | 97% | The prompt was tuned on these. The one miss is a question it gets right on some runs only |
+| 32 `test` | 97% | These only measure. Expect something near this on a new question |
 
-Measured on 2026-12-30, with each question asked once. Runs vary by a few points. The miss in `test` got the number of series between two teams wrong. CI reruns the evals when the prompt, schema or data code changes, and fails below 82.5%.
+Measured on 2026-12-30, with each question asked once. Runs vary by a few points. The miss in `test` listed every team when asked for the one that improved the most. CI reruns the evals when the prompt, schema or data code changes, and fails below 82.5%.
 
 The default model came from an earlier comparison, on 25 questions × 2 runs with only the 2025 data.
 
