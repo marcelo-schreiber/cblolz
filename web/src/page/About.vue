@@ -74,8 +74,8 @@ const ask = (question: string) => `/?q=${encodeURIComponent(question)}`;
       <div>
         <h2 id="replays" class="section-title">Assista ao jogo no mapa</h2>
         <p>
-          Respostas sobre um jogo ou lance abrem o replay: as posições dos dez jogadores, os abates,
-          os objetivos e a vantagem de ouro ao longo da partida.
+          Respostas sobre um jogo ou lance abrem o replay: o draft, as posições dos dez jogadores,
+          os abates, os objetivos, os itens e a vantagem de ouro ao longo da partida.
         </p>
       </div>
       <figure>
@@ -102,7 +102,7 @@ const ask = (question: string) => `/?q=${encodeURIComponent(question)}`;
               class="about-shot"
               src="/sobre-replay.webp"
               width="1848"
-              height="1385"
+              height="1384"
               loading="lazy"
               alt="Replay de Leviatan contra paiN Gaming na Copa CBLOL 2026: placar no alto, mapa com os jogadores, lista de abates e controles."
             /> </picture

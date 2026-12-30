@@ -92,9 +92,11 @@ lives in `src/styles/tokens.css`; `src/styles/main.css` uses only tokens.
   (`#replay-screen`, up to `--replay-max` wide) in place of the page, so it never scrolls
   sideways; it opens on the click, with the wait inside it, and "Voltar à resposta" brings the
   page back where it was, focus on the button that opened it. Beside the map, "Abates" and
-  "Eventos" are two tabs of the same list (`EventList.vue`): newest first under "Agora · m:ss", what
+  "Eventos" are tabs of the same list (`EventList.vue`): newest first under "Agora · m:ss", what
   is to come behind "Ver próximos". Each event is one line, its thick edge on the left for the blue
-  side and on the right for the red.
+  side and on the right for the red. "Itens" and "Draft" are two more tabs there: the draft's picks
+  keep the same edges, numbered in order, with the bans in grey over each phase; all ten fit beside
+  the map, one line each.
   On the gold chart objectives are badges ringed in the side's color, neighbors of a kind one badge
   with a count, and kills are ticks; the handle sits on the line. It is the slider on desktops; the
   controls have their own below 1280 px, with a tick for each play. Each team's name is in the

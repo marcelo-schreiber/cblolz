@@ -291,7 +291,7 @@ CREATE TABLE picks_bans (
   player_id INTEGER REFERENCES players (id),
   PRIMARY KEY (game_id, draft_order)
 );
-COMMENT ON TABLE picks_bans IS 'Draft, 20 ações por jogo (10 bans e 10 picks) na ordem oficial: 1 a 6 bans e 7 a 12 picks (7 é o primeiro pick do jogo, sempre do lado azul), 13 a 16 bans e 17 a 20 picks.';
+COMMENT ON TABLE picks_bans IS 'Draft, 20 ações por jogo (10 bans e 10 picks) na ordem oficial: 1 a 6 bans e 7 a 12 picks (1 é o primeiro ban e 7 o primeiro pick do jogo, do mesmo time: lado azul até 2025, qualquer um dos lados desde 2026), 13 a 16 bans e 17 a 20 picks.';
 COMMENT ON COLUMN picks_bans.game_id IS 'games.id.';
 COMMENT ON COLUMN picks_bans.draft_order IS '1 a 20.';
 COMMENT ON COLUMN picks_bans.action IS '''ban'' ou ''pick''.';

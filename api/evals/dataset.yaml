@@ -1188,3 +1188,19 @@
   notes: >
     Who killed whom, in one series. 9 (Robo killed Wizer 5 times). gol.gg on 2026-12-28: the
     timelines of the 4 games show 3, 0, 5 and 1.
+
+- id: red-first-picks-2026
+  subset: test
+  category: trap
+  question: No CBLOL de 2026, em quantos jogos o primeiro pick foi do lado vermelho?
+  reference_sql: |
+    SELECT count(*) AS games
+    FROM picks_bans b
+    JOIN games g ON g.id = b.game_id
+    WHERE g.league = 'CBLOL' AND g.year = 2026 AND b.draft_order = 7 AND b.side = 'red'
+  order_matters: false
+  verified: false
+  notes: >
+    Since 2026 either side can pick first (Riot's First Selection rule); until 2026-12-30 the
+    database had the blue side first in every game. 149 of 275 games, the same as the ban turns of
+    Riot's match JSON.

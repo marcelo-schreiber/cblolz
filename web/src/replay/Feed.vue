@@ -1,24 +1,33 @@
-<!-- What happened, beside the map: the kills, or every event of the game, as tabs. On phones, under
-     the map, the gold chart and the players (slots) are two more: all of it one tap from the map. -->
+<!-- Beside the map, as tabs: the kills, every event of the game, what each player bought and the
+     draft. On phones, under the map, the gold chart and the players (slots) are two more: all of it
+     one tap from the map. -->
 <script setup lang="ts">
 import { useElementSize } from "@vueuse/core";
-import { computed, ref, useTemplateRef } from "vue";
+import { computed, ref, shallowRef, useTemplateRef } from "vue";
 import type { GameEvent } from "./parse";
 import type { Timeline } from "./timeline";
+import DraftBoard from "./DraftBoard.vue";
 import EventList from "./EventList.vue";
+import ItemList from "./ItemList.vue";
 
 const { timeline, t } = defineProps<{ timeline: Timeline; t: number }>();
-const emit = defineEmits<{ show: [event: GameEvent] }>();
+const emit = defineEmits<{ show: [event: GameEvent]; seek: [t: number] }>();
 
 const kills = timeline.markers.filter((e) => e.event_type === "kill");
 const slots = defineSlots<{ gold?(): unknown; players?(): unknown }>();
-const tabs = computed(() => ({
-  kills: `Abates (${timeline.killsUntil(t).length})`,
-  all: `Eventos (${timeline.markers.filter((e) => e.t <= t).length})`,
+const tabs = {
+  kills: "Abates",
+  all: "Eventos",
+  items: "Itens",
+  ...(timeline.draft.length > 0 ? { draft: "Draft" } : {}),
   ...(slots.gold ? { gold: "Ouro", players: "Jogadores" } : {}),
-}));
-type Tab = "kills" | "all" | "gold" | "players";
-const tab = ref<Tab>("kills");
+};
+type Tab = "kills" | "all" | "items" | "draft" | "gold" | "players";
+const chosen = ref<Tab | null>(null);
+/** Until one is chosen: the draft before the game starts, then the kills. */
+const tab = computed<Tab>(() => chosen.value ?? (t === 0 && "draft" in tabs ? "draft" : "kills"));
+/** Whose items are shown: kept here while another tab is open. */
+const buyer = shallowRef(timeline.players[0]!);
 
 /** Beside the map, whole rows that fill its height: as many as fit at 34 px and a gap of 4 px. */
 const lists = useTemplateRef("lists");
@@ -36,7 +45,7 @@ const row = computed(() => {
         v-for="(label, which) in tabs"
         :key="which"
         :aria-pressed="tab === which"
-        @click="tab = which"
+        @click="chosen = which"
       >
         {{ label }}
       </button>
@@ -63,6 +72,8 @@ const row = computed(() => {
         :events="timeline.markers"
         @show="emit('show', $event)"
       />
+      <ItemList v-if="tab === 'items'" v-model="buyer" :timeline :t @seek="emit('seek', $event)" />
+      <DraftBoard v-if="tab === 'draft'" :timeline />
       <slot v-if="tab === 'gold'" name="gold"></slot>
       <slot v-if="tab === 'players'" name="players"></slot>
     </div>
@@ -102,8 +113,9 @@ button[aria-pressed="true"] {
 }
 @media (max-width: 760px) {
   .feed-tabs {
+    flex-wrap: wrap;
     justify-content: space-between;
-    gap: 8px;
+    gap: 0 8px;
     margin: 0 0 6px;
   }
   button {

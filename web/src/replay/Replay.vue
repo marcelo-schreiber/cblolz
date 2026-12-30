@@ -84,7 +84,7 @@ function act(action: KeyAction) {
     <!-- The page's order follows the layout, so focus follows the screen. -->
     <Roster v-if="wide" :timeline :t="playback.t" side="blue" />
     <RiftMap ref="map" :timeline :t="playback.t" />
-    <Feed v-if="phone" :timeline :t="playback.t" @show="show">
+    <Feed v-if="phone" :timeline :t="playback.t" @show="show" @seek="seek">
       <template #gold>
         <GoldTimeline :timeline :t="playback.t" @seek="seek" @action="act" />
       </template>
@@ -95,7 +95,7 @@ function act(action: KeyAction) {
         </div>
       </template>
     </Feed>
-    <Feed v-else :timeline :t="playback.t" @show="show" />
+    <Feed v-else :timeline :t="playback.t" @show="show" @seek="seek" />
     <Transport :timeline :playback :named :spoken @seek="seek" @action="act" />
     <template v-if="!phone">
       <GoldTimeline

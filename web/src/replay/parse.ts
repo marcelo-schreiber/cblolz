@@ -39,17 +39,29 @@ const Game = v.object({
   ddragon_version: v.pipe(v.string(), v.regex(/^\d{1,2}\.\d{1,2}\.\d{1,2}$/)),
 });
 
+/** Data Dragon's key: letters and digits ("MonkeyKing"), or nothing. */
+const DdragonKey = v.fallback(v.pipe(v.string(), v.regex(/^[A-Za-z0-9]{1,40}$/)), "");
+const ItemId = v.pipe(v.number(), v.integer(), v.minValue(1));
+
 const Player = v.object({
   nickname: v.string(),
   side: v.picklist(["blue", "red"]),
   role: v.string(),
   champion: v.string(),
-  /** Data Dragon's key: letters and digits ("MonkeyKing"), or nothing. */
-  ddragon_key: v.fallback(v.pipe(v.string(), v.regex(/^[A-Za-z0-9]{1,40}$/)), ""),
+  ddragon_key: DdragonKey,
   kills: v.number(),
   deaths: v.number(),
   assists: v.number(),
-  items: v.array(v.pipe(v.number(), v.integer(), v.minValue(1))),
+  items: v.array(ItemId),
+});
+
+/** A ban or a pick; `champion` is null in a missed ban, `nickname` in every ban. */
+const DraftStep = v.object({
+  action: v.picklist(["ban", "pick"]),
+  side: v.picklist(["blue", "red"]),
+  champion: Text,
+  ddragon_key: DdragonKey,
+  nickname: Text,
 });
 
 const GameEvent = v.object({
@@ -84,21 +96,24 @@ const PlayerFrame = v.object({
 const ItemPurchase = v.object({
   t: v.number(),
   nickname: v.string(),
-  item_id: v.number(),
+  item_id: ItemId,
   item: Text,
 });
 
 const Replay = v.object({
   game: Game,
   players: v.pipe(v.array(Player), v.length(10)),
+  /** In the draft's order; empty in replays made before it existed. */
+  draft: v.fallback(v.pipe(v.array(DraftStep), v.length(20)), []),
   events: v.pipe(v.array(GameEvent), v.maxLength(2_000)),
   team_frames: v.pipe(v.array(TeamFrame), v.minLength(1)),
   player_frames: v.array(PlayerFrame),
-  item_purchases: v.array(ItemPurchase),
+  item_purchases: v.pipe(v.array(ItemPurchase), v.maxLength(2_000)),
 });
 
 export type Replay = v.InferOutput<typeof Replay>;
 export type Player = v.InferOutput<typeof Player>;
+export type DraftStep = v.InferOutput<typeof DraftStep>;
 export type GameEvent = v.InferOutput<typeof GameEvent>;
 export type PlayerFrame = v.InferOutput<typeof PlayerFrame>;
 
