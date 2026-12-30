@@ -1,5 +1,6 @@
 <!-- A team's name in the score bar, with the winner's tag. -->
 <script setup lang="ts">
+import { t } from "../i18n";
 import type { Side, Timeline } from "./timeline";
 
 defineProps<{ timeline: Timeline; side: Side }>();
@@ -9,7 +10,7 @@ defineProps<{ timeline: Timeline; side: Side }>();
   <span class="side" :class="side">
     <span class="name">{{ timeline.teamName(side) }}</span>
     <span v-if="timeline.teamName(side) === timeline.game.winner" class="won"
-      ><span class="visually-hidden">, </span>Vitória</span
+      ><span class="visually-hidden">, </span>{{ t("replay.victory") }}</span
     >
   </span>
 </template>

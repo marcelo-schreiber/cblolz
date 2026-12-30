@@ -1,7 +1,8 @@
 // What the images people save have in common ("Baixar imagem").
+import { t } from "../i18n";
 
 /** The data's license asks for it. */
-export const CREDIT = "cblolz · Dados do Leaguepedia, CC BY-SA 3.0";
+export const credit = () => t("chart.credit");
 
 /** At most two lines of the question. */
 export function titleLines(text: string): string[] {
@@ -12,6 +13,6 @@ export function titleLines(text: string): string[] {
 export function save(image: string) {
   const link = document.createElement("a");
   link.href = image;
-  link.download = "cblolz-grafico.png";
+  link.download = t("chart.file");
   link.click();
 }

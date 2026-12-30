@@ -1,5 +1,6 @@
 <!-- Questions to start from. Their answers are ready (ready.ts). -->
 <script setup lang="ts">
+import { locale, t } from "../i18n";
 import { EXAMPLES } from "./examples";
 
 const { current = null } = defineProps<{
@@ -11,9 +12,11 @@ const emit = defineEmits<{ ask: [question: string] }>();
 </script>
 
 <template>
-  <ul class="examples-list examples-five" aria-label="Exemplos">
+  <ul class="examples-list examples-five" :aria-label="t('page.examples')">
     <li
-      v-for="[label, question, opens] in EXAMPLES.filter((example) => example[1] !== current)"
+      v-for="[label, question, opens] in EXAMPLES[locale].filter(
+        (example) => example[1] !== current,
+      )"
       :key="label"
     >
       <button
@@ -24,7 +27,7 @@ const emit = defineEmits<{ ask: [question: string] }>();
         @click="emit('ask', question)"
       >
         {{ label }}
-        <span v-if="opens" class="example-opens">{{ opens }}</span>
+        <span v-if="opens" class="example-opens">{{ t(`opens.${opens}`) }}</span>
       </button>
     </li>
   </ul>

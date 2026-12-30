@@ -4,6 +4,7 @@
 <script setup lang="ts">
 import { useElementSize } from "@vueuse/core";
 import { computed, ref, shallowRef, useTemplateRef } from "vue";
+import { t as say } from "../i18n";
 import type { GameEvent } from "./parse";
 import type { Timeline } from "./timeline";
 import DraftBoard from "./DraftBoard.vue";
@@ -15,17 +16,15 @@ const emit = defineEmits<{ show: [event: GameEvent]; seek: [t: number] }>();
 
 const kills = timeline.markers.filter((e) => e.event_type === "kill");
 const slots = defineSlots<{ gold?(): unknown; players?(): unknown }>();
-const tabs = {
-  kills: "Abates",
-  all: "Eventos",
-  items: "Itens",
-  ...(timeline.draft.length > 0 ? { draft: "Draft" } : {}),
-  ...(slots.gold ? { gold: "Ouro", players: "Jogadores" } : {}),
-};
 type Tab = "kills" | "all" | "items" | "draft" | "gold" | "players";
+const tabs: Tab[] = ["kills", "all", "items"];
+if (timeline.draft.length > 0) tabs.push("draft");
+if (slots.gold) tabs.push("gold", "players");
 const chosen = ref<Tab | null>(null);
 /** Until one is chosen: the draft before the game starts, then the kills. */
-const tab = computed<Tab>(() => chosen.value ?? (t === 0 && "draft" in tabs ? "draft" : "kills"));
+const tab = computed<Tab>(
+  () => chosen.value ?? (t === 0 && tabs.includes("draft") ? "draft" : "kills"),
+);
 /** Whose items are shown: kept here while another tab is open. */
 const buyer = shallowRef(timeline.players[0]!);
 
@@ -40,22 +39,22 @@ const row = computed(() => {
 
 <template>
   <div class="feed-col">
-    <div class="feed-tabs" role="group" aria-label="O que mostrar">
+    <div class="feed-tabs" role="group" :aria-label="say('replay.show')">
       <button
-        v-for="(label, which) in tabs"
+        v-for="which in tabs"
         :key="which"
         :aria-pressed="tab === which"
         @click="chosen = which"
       >
-        {{ label }}
+        {{ say(`tabs.${which}`) }}
       </button>
     </div>
     <div ref="lists" class="lists" :style="{ '--beside': `${row}px` }">
       <EventList
         v-show="tab === 'kills'"
         class="feed"
-        aria-label="Abates"
-        none="Nenhum abate ainda."
+        :aria-label="say('tabs.kills')"
+        :none="say('replay.noKills')"
         kills
         :timeline
         :t
@@ -65,8 +64,8 @@ const row = computed(() => {
       <EventList
         v-show="tab === 'all'"
         class="ev-list"
-        aria-label="Eventos"
-        none="Nenhum evento ainda."
+        :aria-label="say('tabs.all')"
+        :none="say('replay.noEvents')"
         :timeline
         :t
         :events="timeline.markers"

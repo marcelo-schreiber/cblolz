@@ -5,6 +5,7 @@
 import * as v from "valibot";
 import { GameId, parseAskResponse, type AskResponse } from "./answer";
 import { Saved, type SavedAnswer } from "./history";
+import { locale, lookup, t } from "./i18n";
 import { ShareId } from "./links";
 import { parseReplay, type Replay } from "./replay/parse";
 
@@ -13,7 +14,7 @@ export interface AskError {
   kind: "api" | "network" | "timeout";
   /** The API's code (RATE_LIMITED, BUSY...) or one of ours (NETWORK, TIMEOUT, BAD_RESPONSE). */
   code: string;
-  /** Portuguese, for the user. */
+  /** For the user, in the page's language. */
   message: string;
   status?: number;
   /** How long the API asked to wait before trying again. */
@@ -42,17 +43,13 @@ const WORKER_TIMEOUT_MS = 15_000;
 /** Never wait longer than a day, whatever a header says. */
 const MAX_RETRY_AFTER_SECONDS = 86_400;
 
-const MESSAGES: Record<string, string> = {
-  NETWORK: "Não deu para falar com o servidor.",
-  TIMEOUT: "O servidor demorou demais. Tente de novo.",
-  BAD_RESPONSE: "O servidor respondeu algo inesperado.",
-};
-
 const ApiError = v.object({ error: v.string(), message: v.fallback(v.string(), "") });
 const Status = v.object({ status: v.picklist(["ready", "starting", "unavailable"]) });
 
 function failure(kind: AskError["kind"], code: string, more: Partial<AskError> = {}): Failure {
-  const message = more.message || MESSAGES[code] || "Erro interno. Tente de novo em instantes.";
+  // The API only writes in Portuguese: elsewhere its code picks the words.
+  const theirs = locale.value === "pt-BR" ? more.message : "";
+  const message = theirs || lookup("error", code) || t("error.other");
   return { ok: false, error: { ...more, kind, code, message } };
 }
 
@@ -111,7 +108,7 @@ export async function ask(question: string, options: CallOptions): Promise<AskOu
 
 /** One game to replay. */
 export async function fetchReplay(id: string, options: CallOptions): Promise<ReplayOutcome> {
-  if (!v.is(GameId, id)) return failure("api", "NOT_FOUND", { message: "Jogo não encontrado." });
+  if (!v.is(GameId, id)) return failure("api", "NOT_FOUND");
   const outcome = await call(`/api/games/${id}/replay`, options);
   if (!outcome.ok) return outcome;
   const replay = parseReplay(outcome.body);

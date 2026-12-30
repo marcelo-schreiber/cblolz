@@ -3,6 +3,7 @@
  * checked it; anything that still does not fit gives no chart, never a guess.
  */
 import type { AnswerChart, AnswerData } from "../answer";
+import { t } from "../i18n";
 
 export type Cell = string | number | boolean | null;
 type ChartType = AnswerChart["type"];
@@ -71,7 +72,7 @@ function nameEachRow(
       .join("\n");
   return {
     x: data.columns.length,
-    columns: [...data.columns, used.map((i) => data.columns[i]).join(" e ")],
+    columns: [...data.columns, used.map((i) => data.columns[i]).join(` ${t("format.and")} `)],
     rows: rows.map((row) => [...row, name(row)]),
   };
 }

@@ -1,5 +1,6 @@
 // One game being replayed, and what follows from it at any game time (seconds). Plain data and
 // plain functions of `t`: no framework, no DOM, no globals.
+import { shallowReactive } from "vue";
 import { DDRAGON } from "../config";
 import type { DraftStep, GameEvent, Player, PlayerFrame, Replay } from "./parse";
 
@@ -93,7 +94,8 @@ export class Timeline {
   private readonly playerByNick: Map<string, Player>;
   private readonly framesByNick = new Map<string, PlayerFrame[]>();
   private readonly firstBuy = new Map<string, number>();
-  private readonly itemNames = new Map<number, string>();
+  /** Reactive: English names arrive after the replay opens (items.ts). */
+  readonly itemNames = shallowReactive(new Map<number, string>());
   private readonly shoppingByNick = new Map<string, Shopping[]>();
 
   constructor(replay: Replay) {

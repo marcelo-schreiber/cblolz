@@ -1,6 +1,7 @@
 <!-- What one player bought, stop by stop, from the start of the game: each stop is a way to its
      moment. The items of the final build stand out. -->
 <script setup lang="ts">
+import { t as say } from "../i18n";
 import { clock } from "../format";
 import type { Player } from "./parse";
 import type { Timeline } from "./timeline";
@@ -12,7 +13,7 @@ const player = defineModel<Player>({ required: true });
 
 <template>
   <div class="items">
-    <div class="players" role="group" aria-label="Itens de quem">
+    <div class="players" role="group" :aria-label="say('replay.itemsOf')">
       <button
         v-for="p in timeline.players"
         :key="p.nickname"
@@ -26,9 +27,9 @@ const player = defineModel<Player>({ required: true });
     </div>
     <p class="who">
       {{ player.nickname }} <small>{{ player.champion }}</small>
-      <small class="key"><i></i> build final</small>
+      <small class="key"><i></i> {{ say("replay.finalBuild") }}</small>
     </p>
-    <ol :aria-label="`Compras de ${player.nickname}`">
+    <ol :aria-label="say('replay.purchases', { name: player.nickname })">
       <li v-for="stop in timeline.shopping(player)" :key="stop.t">
         <button class="stop" :class="{ later: stop.t > t }" @click="emit('seek', stop.t)">
           <span class="when">{{ clock(stop.t) }}</span>

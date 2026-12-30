@@ -2,6 +2,7 @@
      readers too). What is still to come waits behind a button on that line. -->
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef } from "vue";
+import { t as say } from "../i18n";
 import { clock } from "../format";
 import type { GameEvent } from "./parse";
 import type { Timeline } from "./timeline";
@@ -45,7 +46,9 @@ async function toggle() {
   <ol ref="list" class="list">
     <template v-for="e in rows" :key="e ? events.indexOf(e) : 'now'">
       <li v-if="e" :class="[timeline.sideOf(e.team_id), { next: e === coming.at(-1) }]">
-        <span v-if="early && e === coming.at(-1)" class="soon">{{ none }} A seguir:</span>
+        <span v-if="early && e === coming.at(-1)" class="soon"
+          >{{ none }} {{ say("replay.next") }}:</span
+        >
         <button
           class="row"
           :class="{ kills, later: e.t > t }"
@@ -58,10 +61,10 @@ async function toggle() {
             >{{ timeline.teamName(timeline.sideOf(e.team_id)) }}:&nbsp;</span
           >
           <template v-if="kills">
-            <KillFeedName :timeline :nickname="e.killer" otherwise="execução" />
+            <KillFeedName :timeline :nickname="e.killer" :otherwise="say('replay.execution')" />
             <span class="x"
               ><EventIcon type="kill" :size="12" /><span class="visually-hidden"
-                >&nbsp;abateu&nbsp;</span
+                >&nbsp;{{ say("replay.killed") }}&nbsp;</span
               ></span
             >
             <KillFeedName :timeline :nickname="e.victim" otherwise="" />
@@ -75,9 +78,9 @@ async function toggle() {
         </button>
       </li>
       <li v-else class="now">
-        <span>Agora · {{ clock(t) }}</span>
+        <span>{{ say("replay.now") }} · {{ clock(t) }}</span>
         <button v-if="coming.length > 0" class="more" :aria-expanded="all" @click="toggle">
-          {{ all ? "Esconder" : "Ver" }} próximos ({{ coming.length }})
+          {{ say(all ? "replay.hideComing" : "replay.showComing", { n: coming.length }) }}
         </button>
       </li>
     </template>

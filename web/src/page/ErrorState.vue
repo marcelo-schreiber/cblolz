@@ -1,6 +1,7 @@
 <!-- What went wrong, and how long to wait if the API said so. -->
 <script setup lang="ts">
 import { computed } from "vue";
+import { lookup, t } from "../i18n";
 import type { AskError } from "../api";
 import { formatWait } from "../format";
 
@@ -10,18 +11,7 @@ const { error, cooldown = null } = defineProps<{
   cooldown?: number | null;
 }>();
 
-const TITLES: Record<string, string> = {
-  RATE_LIMITED: "Muitas perguntas seguidas",
-  DAILY_LIMIT: "Limite diário atingido",
-  NO_VALID_SQL: "Não consegui responder",
-  BUSY: "Servidor ocupado",
-  UNAVAILABLE: "Indisponível",
-  TIMEOUT: "Demorou demais",
-  NETWORK: "Sem conexão",
-  BAD_RESPONSE: "Resposta inesperada",
-  INVALID_QUESTION: "Pergunta inválida",
-};
-const title = computed(() => TITLES[error.code] ?? "Algo deu errado");
+const title = computed(() => lookup("errorTitle", error.code) ?? t("errorTitle.other"));
 /** Some messages of the API start with what the title already says. */
 const message = computed(() =>
   error.message.startsWith(`${title.value}. `)
@@ -44,7 +34,7 @@ const left = computed(() => cooldown ?? error.retryAfterSeconds ?? 0);
       <template v-if="left > 0"
         ><span class="timer">{{ formatWait(left) }}</span></template
       >
-      <template v-else>Já dá para perguntar.</template>
+      <template v-else>{{ t("error.askNow") }}</template>
     </p>
   </article>
 </template>

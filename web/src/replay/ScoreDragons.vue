@@ -1,5 +1,6 @@
 <!-- The dragons a team has, as icons. -->
 <script setup lang="ts">
+import { t } from "../i18n";
 import { dragonName } from "./event-icons";
 import EventIcon from "./EventIcon.vue";
 
@@ -12,7 +13,7 @@ defineProps<{ taken: (string | null)[] }>();
       ><EventIcon type="dragon" :subtype :size="22"
     /></span>
     <span class="visually-hidden">{{
-      taken.length ? `, dragões: ${taken.map(dragonName).join(", ")}` : ""
+      taken.length ? `, ${t("replay.dragons")}: ${taken.map(dragonName).join(", ")}` : ""
     }}</span>
   </span>
 </template>

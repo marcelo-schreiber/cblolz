@@ -2,6 +2,7 @@
      Fixed to the bottom edge on stacked layouts, with the clock and the lead. -->
 <script setup lang="ts">
 import { computed } from "vue";
+import { t as say } from "../i18n";
 import { clock } from "../format";
 import type { GameEvent } from "./parse";
 import { keyAction, type KeyAction } from "./keys";
@@ -31,7 +32,7 @@ function onKeydown(e: KeyboardEvent) {
 </script>
 
 <template>
-  <div class="transport" role="group" aria-label="Controles do replay">
+  <div class="transport" role="group" :aria-label="say('replay.controls')">
     <div class="bar">
       <!-- One line: the clock and the event have their room from the start. -->
       <p class="now" aria-hidden="true">
@@ -39,23 +40,29 @@ function onKeydown(e: KeyboardEvent) {
           ><b><Digits :text="clock(t)" /></b> / {{ clock(timeline.duration) }}</span
         >
         <span v-if="named" class="event"
-          ><small>{{ named.t > t ? "A seguir" : "Lance" }}</small> {{ clock(named.t) }} ·
-          {{ describe(timeline, named) }}</span
+          ><small>{{ say(named.t > t ? "replay.next" : "replay.play") }}</small>
+          {{ clock(named.t) }} · {{ describe(timeline, named) }}</span
         >
       </p>
       <button class="play" @click="playback.toggle()">
         <span :class="{ off: playback.playing }"
-          ><ControlIcon name="play" :size="12" /> Assistir</span
+          ><ControlIcon name="play" :size="12" /> {{ say("replay.watch") }}</span
         >
         <span :class="{ off: !playback.playing }"
-          ><ControlIcon name="pause" :size="12" /> Pausar</span
+          ><ControlIcon name="pause" :size="12" /> {{ say("replay.pause") }}</span
         >
       </button>
-      <button class="step" aria-label="Evento anterior" @click="emit('action', 'previous')">
-        <ControlIcon name="previous" /><span class="word">&nbsp;Anterior</span>
+      <button
+        class="step"
+        :aria-label="say('replay.previousEvent')"
+        @click="emit('action', 'previous')"
+      >
+        <ControlIcon name="previous" /><span class="word"
+          >&nbsp;{{ say("replay.previousWord") }}</span
+        >
       </button>
-      <button class="step" aria-label="Próximo evento" @click="emit('action', 'next')">
-        <span class="word">Próximo&nbsp;</span><ControlIcon name="next" />
+      <button class="step" :aria-label="say('replay.nextEvent')" @click="emit('action', 'next')">
+        <span class="word">{{ say("replay.nextWord") }}&nbsp;</span><ControlIcon name="next" />
       </button>
       <span class="scrub">
         <span class="track">
@@ -73,7 +80,7 @@ function onKeydown(e: KeyboardEvent) {
           :max="timeline.duration"
           step="1"
           :value="Math.round(t)"
-          aria-label="Tempo da partida"
+          :aria-label="say('replay.matchTime')"
           :aria-valuetext="timeText(timeline, t)"
           @input="emit('seek', ($event.currentTarget as HTMLInputElement).valueAsNumber)"
           @keydown="onKeydown"
@@ -81,10 +88,10 @@ function onKeydown(e: KeyboardEvent) {
       </span>
       <button
         class="speed"
-        :title="`Velocidade: ${playback.speed}× o tempo real (toque para mudar)`"
+        :title="say('replay.speedTip', { speed: playback.speed })"
         @click="playback.cycleSpeed()"
       >
-        <span class="word">Velocidade&nbsp;</span>{{ playback.speed }}×
+        <span class="word">{{ say("replay.speed") }}&nbsp;</span>{{ playback.speed }}×
         <ControlIcon name="choose" :size="12" />
       </button>
       <a
@@ -93,15 +100,9 @@ function onKeydown(e: KeyboardEvent) {
         :href="vod.href"
         target="_blank"
         rel="noopener"
-        :title="
-          vod.atMoment
-            ? 'Abre a transmissão neste momento; pausas no jogo podem deslocar alguns segundos'
-            : 'Abre o vídeo do jogo'
-        "
+        :title="say(vod.atMoment ? 'replay.vodMoment' : 'replay.vodGame')"
         >YouTube <ControlIcon name="external" /><span class="visually-hidden">
-          {{
-            vod.atMoment ? "neste momento (abre em nova aba)" : "(vídeo do jogo, abre em nova aba)"
-          }}</span
+          {{ say(vod.atMoment ? "replay.vodMomentNote" : "replay.vodGameNote") }}</span
         ></a
       >
     </div>

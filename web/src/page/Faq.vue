@@ -1,6 +1,7 @@
 <!-- The questions of someone about to ask; the others are on /sobre (faq.ts has them all). -->
 <script setup lang="ts">
 import { ref } from "vue";
+import { locale, t } from "../i18n";
 import { HOME_FAQ } from "./faq";
 import FaqList from "./FaqList.vue";
 
@@ -19,13 +20,15 @@ const open = ref(false);
         :aria-expanded="open"
         @click="open = !open"
       >
-        Perguntas frequentes
+        {{ t("page.faq") }}
       </button>
-      <template v-else>Perguntas frequentes</template>
+      <template v-else>{{ t("page.faq") }}</template>
     </h2>
     <div :hidden="folded && !open">
-      <FaqList :items="HOME_FAQ" />
-      <p class="faq-more"><a href="/sobre#perguntas">Privacidade e mais perguntas</a></p>
+      <FaqList :items="HOME_FAQ[locale]" />
+      <p v-if="locale === 'pt-BR'" class="faq-more">
+        <a href="/sobre#perguntas">{{ t("page.faqMore") }}</a>
+      </p>
     </div>
   </aside>
 </template>

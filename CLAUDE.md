@@ -12,6 +12,7 @@ Live and complete: data pipeline (Leaguepedia → raw JSON → DuckDB), sandboxe
 
 - **English (US)** for everything that does not reach the user: code, comments, logs, tests, scripts, CI, docs, this file, red team agents, the eval dataset's fields/ids/notes, reports.
 - **Portuguese (pt-BR)** for what the user sees or what talks to the LLM: the website, `answer`/`assumptions`/`message`, `SqlPrompt`, the schema COMMENTs, `analyst.QueryFeedback` (the query layer has no Portuguese) and the eval questions. Changing any of these changes accuracy: rerun the evals.
+- **The site is also in English at `/en`** (user request, 2026-12-30: the CV link, for visitors who read no Portuguese). What the API writes is still Portuguese; the page's words are in `web/src/locales/` (`web.md`).
 - Database names and category values are English (`side` = 'blue', `role` = 'support', `league` = 'LTA South'); COMMENTs translate the question's terms.
 
 ## Stack (pinned versions)
@@ -21,7 +22,7 @@ Live and complete: data pipeline (Leaguepedia → raw JSON → DuckDB), sandboxe
 - Pins for Trivy findings: `libc6 libc-bin locales login passwd` in the final image's `apt-get install`; none above Spring Boot's BOM and no exception in `api/.trivyignore` since Boot 4.
 - **Jackson 2** in the app and its HTTP API (`spring-boot-jackson2`, `spring.http.converters.preferred-json-mapper`), though Boot 4 defaults to 3: moving is a rename over ~50 files. Boot has deprecated that module. On a Boot major, check every key of `application*.yml` against its metadata: a renamed one is ignored in silence (`server.error.*` became `spring.web.error.*`).
 - **No Spring AI** (2026-12-23): 1.1 crashes on Boot 4 (`NoSuchMethodError` on every call), and 2.x brings OpenAI's Java SDK (image +78 MB, app memory +50 MB, first question 9 s: refused by the user). `OpenAiLlmClient` makes the one call the app needs over Spring's RestClient.
-- Node 26, pnpm 12 (`packageManager`, `PNPM_VERSION` in `netlify.toml`; pnpm only). Vite 8, TypeScript 7 strict, Vitest 5 + happy-dom, Prettier, self-hosted fonts. Libraries and frameworks over hand-rolled code (user decision, repeated 2026-12-23: don't reinvent the wheel): Vue 3 for the page and the replay (user decision, 2026-12-23, after trying it next to Svelte), VueUse for timers and browser events, Chart.js for the answer's chart (2026-12-23, in place of our own over uPlot and Lit), uPlot only for the replay's gold chart, PixiJS for the replay map. Valibot checks what the API sends (`answer.ts`, `replay/parse.ts`, the Worker's `payload.ts`): the schema is also the type, so never write the type and the check apart. `vue-tsc` needs TypeScript's JavaScript compiler, which 7 no longer has: `scripts/vue-check.cjs` runs it with TypeScript 6 (`typescript6`; remove once `vue-tsc` works with 7).
+- Node 26, pnpm 12 (`packageManager`, `PNPM_VERSION` in `netlify.toml`; pnpm only). Vite 8, TypeScript 7 strict, Vitest 5 + happy-dom, Prettier, self-hosted fonts. Libraries and frameworks over hand-rolled code (user decision, repeated 2026-12-23: don't reinvent the wheel): Vue 3 for the page and the replay (user decision, 2026-12-23, after trying it next to Svelte), VueUse for timers and browser events, vue-i18n for the two languages (2026-12-30), Chart.js for the answer's chart (2026-12-23, in place of our own over uPlot and Lit), uPlot only for the replay's gold chart, PixiJS for the replay map. Valibot checks what the API sends (`answer.ts`, `replay/parse.ts`, the Worker's `payload.ts`): the schema is also the type, so never write the type and the check apart. `vue-tsc` needs TypeScript's JavaScript compiler, which 7 no longer has: `scripts/vue-check.cjs` runs it with TypeScript 6 (`typescript6`; remove once `vue-tsc` works with 7).
 - `feedback/`: wrangler 4, Valibot as its only runtime dependency, `ws` overridden in `pnpm-workspace.yaml` for a GHSA (remove once miniflare depends on ≥ 8.23.0).
 - Deploy: Render free (512 MB, 0.1 CPU): the app must stay light.
 
@@ -95,6 +96,7 @@ The details of each area are in `.claude/rules/`. Claude Code loads a file when 
 
 **Next**:
 
+- **17** English for visitors from abroad: 17.1 the page and the replay at `/en` (done 2026-12-30); 17.2 answers in English (the page sends its language; `NumberCheck` must read English numbers, "55 minutes 14 seconds" and numbers in words; English eval items; then `ask.note` goes and `ready-answers.ts` writes `ready.en.json`); 17.3 `/sobre` in English, with one question followed from the SQL to the answer.
 - **14.8** CBLOL 2027 Cup: the `Data refresh` workflow brings each round from 2027-01-25; the first PR needs the SEO/FAQ copy (the FAQ says 2027 is only the promotion).
 - **14.5** 2016–2017 (partial Riot JSON; 2018–2021 done on 2026-12-23): masteries instead of runes, bo2 draws, tiebreaker and relegation tabs.
 - **14.7** Evals for every period: 2018–2021, renames and Cup vs split done on 2026-12-27; bo2 draws come with 14.5.

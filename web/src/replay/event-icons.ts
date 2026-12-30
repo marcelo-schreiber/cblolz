@@ -16,18 +16,18 @@ import kill from "./icons/kill.png";
 import riftHerald from "./icons/rift-herald.png";
 import tower from "./icons/tower.png";
 import voidGrub from "./icons/void-grub.png";
-import { dragonNames } from "../format";
+import { lookup, t } from "../i18n";
 
 /** The kinds of event with a marker, in the legend's order. */
-export const EVENTS: Record<string, { name: string; icon: string }> = {
-  dragon: { name: "dragão", icon: dragon },
-  void_grub: { name: "larva", icon: voidGrub },
-  rift_herald: { name: "arauto", icon: riftHerald },
-  baron: { name: "barão", icon: baron },
-  atakhan: { name: "atakhan", icon: atakhan },
-  tower: { name: "torre", icon: tower },
-  inhibitor: { name: "inibidor", icon: inhibitor },
-  kill: { name: "abate", icon: kill },
+export const EVENTS: Record<string, string> = {
+  dragon,
+  void_grub: voidGrub,
+  rift_herald: riftHerald,
+  baron,
+  atakhan,
+  tower,
+  inhibitor,
+  kill,
 };
 
 const DRAGONS: Record<string, string> = {
@@ -43,10 +43,10 @@ const DRAGONS: Record<string, string> = {
 /** A dragon has its element's icon, or the plain dragon if the element is missing or unknown. */
 export function eventIcon(type: string, subtype: string | null = null): string | undefined {
   if (type === "dragon") return DRAGONS[subtype ?? ""] ?? dragon;
-  return EVENTS[type]?.icon;
+  return EVENTS[type];
 }
 
-/** The element in Portuguese, for titles and screen readers. */
+/** The element in words, for titles and screen readers. */
 export function dragonName(subtype: string | null): string {
-  return dragonNames[subtype ?? ""] ?? (subtype || "elemento desconhecido");
+  return lookup("dragons", subtype) ?? (subtype || t("replay.unknownDragon"));
 }

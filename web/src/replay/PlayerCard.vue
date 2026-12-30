@@ -1,9 +1,8 @@
 <!-- A player at time t: champion, level, K/D/A, items and CS. -->
 <script setup lang="ts">
 import { computed } from "vue";
-import { roleNames } from "../format";
+import { lookup, t as say } from "../i18n";
 import type { Kda, PlayerAt, Timeline } from "./timeline";
-import { plural } from "./words";
 
 const { now } = defineProps<{ timeline: Timeline; now: PlayerAt; kda: Kda; t: number }>();
 
@@ -14,19 +13,22 @@ const player = computed(() => now.player);
   <article class="card" :class="{ dead: now.dead }">
     <span class="face">
       <img :src="timeline.championImage(player)" :alt="player.champion" />
-      <span v-if="now.dead" class="dead-tag">morto</span>
-      <span class="lvl"><span class="visually-hidden">nível&nbsp;</span>{{ now.level }}</span>
+      <span v-if="now.dead" class="dead-tag">{{ say("replay.dead") }}</span>
+      <span class="lvl"
+        ><span class="visually-hidden">{{ say("replay.level") }}&nbsp;</span>{{ now.level }}</span
+      >
     </span>
     <span class="nm">
       <span class="who"
-        >{{ player.nickname }} <small>{{ roleNames[player.role] ?? player.role }}</small></span
+        >{{ player.nickname }}
+        <small>{{ lookup("roles", player.role) ?? player.role }}</small></span
       >
       <span class="kda">
         <span aria-hidden="true">{{ kda.k }}/{{ kda.d }}/{{ kda.a }}</span>
         <span class="visually-hidden">
-          {{ kda.k }} {{ plural(kda.k, "abate", "abates") }}, {{ kda.d }}
-          {{ plural(kda.d, "morte", "mortes") }}, {{ kda.a }}
-          {{ plural(kda.a, "assistência", "assistências") }}
+          {{ kda.k }} {{ say("replay.kills", kda.k) }}, {{ kda.d }}
+          {{ say("replay.deaths", kda.d) }}, {{ kda.a }}
+          {{ say("replay.assists", kda.a) }}
         </span>
       </span>
     </span>

@@ -5,6 +5,7 @@
 import { GITHUB_URL } from "../config";
 import { ABOUT_FAQ } from "./faq";
 import FaqList from "./FaqList.vue";
+import LanguageLink from "./LanguageLink.vue";
 
 /** The questions behind the pictures. A tap on a picture opens what it shows, as its buttons look
     real: the chart's question is an example, with its answer ready, and the replay has its own link. */
@@ -21,6 +22,7 @@ const ask = (question: string) => `/?q=${encodeURIComponent(question)}`;
       <a class="wordmark" href="/">cblolz</a>
       <span class="nav-links">
         <a href="/">Perguntar</a>
+        <LanguageLink />
         <a class="nav-github" :href="GITHUB_URL" rel="noopener">GitHub</a>
       </span>
     </nav>

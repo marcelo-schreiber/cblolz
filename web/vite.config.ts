@@ -7,12 +7,14 @@ import { defineConfig } from "vitest/config";
 /** The page each HTML file holds. */
 const PAGES: Record<string, string> = {
   "/index.html": "/src/page/App.vue",
+  "/en.html": "/src/page/App.vue",
   "/sobre.html": "/src/page/About.vue",
 };
 
 /**
  * Writes the pages into their HTML: search engines and the first paint do not wait for code. Only
- * index.html is then taken over by the browser (main.ts); /sobre and the footer stay as written.
+ * App.vue is then taken over by the browser (main.ts); /sobre and the footer stay as written. The
+ * language is the one of the file's <html lang>.
  */
 function prerender(): Plugin {
   return {
@@ -33,6 +35,8 @@ function prerender(): Plugin {
         return renderToString(createSSRApp(component, props));
       };
       try {
+        const { locale } = await vite.ssrLoadModule("/src/i18n.ts");
+        locale.value = /<html lang="([^"]+)"/.exec(html)![1];
         const props = page.endsWith("App.vue") ? { options: { baseUrl: "" } } : {};
         const body = await render(page, props);
         const footer = await render("/src/page/Footer.vue", { about: page.endsWith("About.vue") });
@@ -95,7 +99,7 @@ export default defineConfig({
   },
   build: {
     target: "es2022",
-    rolldownOptions: { input: ["index.html", "sobre.html"] },
+    rolldownOptions: { input: ["index.html", "en.html", "sobre.html"] },
     // Small app: one CSS and one JS file, fonts hashed in assets/.
     assetsInlineLimit: 0,
   },

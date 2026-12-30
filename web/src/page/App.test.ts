@@ -3,6 +3,7 @@ import { createSSRApp, nextTick, type App as VueApp } from "vue";
 import { renderToString } from "vue/server-renderer";
 import game from "../replay/game.fixture.json";
 import App from "./App.vue";
+import { locale } from "../i18n";
 import { addressOf } from "../links";
 import { EXAMPLES } from "./examples";
 import type { PageOptions } from "./use-asking";
@@ -419,20 +420,23 @@ describe("links", () => {
 });
 
 describe("the examples", () => {
-  it.each(EXAMPLES.map(([, question]) => question))("%s opens at once", async (question) => {
-    const api = fakeApi(["ready"], []);
-    launch(api);
-    await click(`[data-example="${question}"]`);
-    await until(() => document.querySelector(".result-answer") !== null);
+  it.each(EXAMPLES["pt-BR"].map(([, question]) => question))(
+    "%s opens at once",
+    async (question) => {
+      const api = fakeApi(["ready"], []);
+      launch(api);
+      await click(`[data-example="${question}"]`);
+      await until(() => document.querySelector(".result-answer") !== null);
 
-    expect($(".result-answer").textContent).not.toBe("");
-    expect($(".result-saved").textContent).toContain("Resposta de");
-    expect(window.location.search).toBe(addressOf({ question }).search);
-    expect(api.asked).toEqual([]);
-  });
+      expect($(".result-answer").textContent).not.toBe("");
+      expect($(".result-saved").textContent).toContain("Resposta de");
+      expect(window.location.search).toBe(addressOf({ question }).search);
+      expect(api.asked).toEqual([]);
+    },
+  );
 
   it("open from their link too, and can still be asked again", async () => {
-    const question = EXAMPLES[0]![1];
+    const question = EXAMPLES["pt-BR"][0]![1];
     window.history.replaceState(null, "", addressOf({ question }));
     const api = fakeApi(["ready"], [() => json(200, ANSWER)]);
     launch(api);
@@ -569,5 +573,42 @@ describe("feedback on an answer", () => {
       question: "Quantos jogos?",
       answer: ANSWER.answer,
     });
+  });
+});
+
+describe("in English", () => {
+  beforeEach(async () => {
+    locale.value = "en";
+    const page = await renderToString(createSSRApp(App, { options: { baseUrl: "" } }));
+    document.body.innerHTML = `<div id="app">${page}</div>`;
+    window.history.replaceState(null, "", "/en");
+  });
+  afterEach(() => {
+    locale.value = "pt-BR";
+  });
+
+  it.each(EXAMPLES.en.map(([, question]) => question))("%s opens at once", async (question) => {
+    const api = fakeApi(["ready"], []);
+    launch(api);
+    await click(`[data-example="${question}"]`);
+    await until(() => document.querySelector(".result-answer") !== null);
+
+    expect($(".result-saved").textContent).toContain("Answer from");
+    expect(window.location.pathname + window.location.search).toBe(
+      `/en${addressOf({ question }).search}`,
+    );
+    expect(api.asked).toEqual([]);
+  });
+
+  it("words the API's errors itself, as they come in Portuguese", async () => {
+    const body = { error: "BUSY", message: "Servidor ocupado, tente de novo em alguns segundos." };
+    launch(fakeApi(["ready"], [() => json(503, body)]));
+    await until(() => status() === "Ready");
+    $<HTMLTextAreaElement>("#question").value = "Who won in 2024?";
+    $("#question").dispatchEvent(new Event("input"));
+    $<HTMLFormElement>("#ask-form").requestSubmit();
+    await until(() => document.querySelector(".result-error") !== null);
+
+    expect($(".result-message").textContent).toBe("Try again in a few seconds.");
   });
 });

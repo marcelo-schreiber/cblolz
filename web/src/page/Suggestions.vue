@@ -2,6 +2,7 @@
      first; under the answer once there is one. -->
 <script setup lang="ts">
 import { computed, ref } from "vue";
+import { t } from "../i18n";
 import Examples from "./Examples.vue";
 
 const { asked, current } = defineProps<{
@@ -25,22 +26,22 @@ const emit = defineEmits<{ ask: [question: string]; open: [question: string]; cl
 
 <template>
   <div id="examples" :hidden="asked.length > 0 || refused">
-    <h2 id="examples-title" class="section-title examples-title">Exemplos</h2>
+    <h2 id="examples-title" class="section-title examples-title">{{ t("page.examples") }}</h2>
     <Examples :current :disabled="busy" @ask="emit('ask', $event)" />
   </div>
   <div id="history" :hidden="asked.length === 0">
     <div v-if="!alone" class="history-head">
-      <h2 id="history-title" class="section-title examples-title">Suas perguntas</h2>
+      <h2 id="history-title" class="section-title examples-title">{{ t("page.yours") }}</h2>
       <button
         v-if="!all && asked.length > FIRST"
         class="btn-link"
         type="button"
         @click="all = true"
       >
-        Ver todas ({{ asked.length }})
+        {{ t("page.seeAll", { n: asked.length }) }}
       </button>
       <button id="history-clear" class="btn-link" type="button" @click="emit('clear')">
-        Apagar histórico
+        {{ t("page.clearHistory") }}
       </button>
     </div>
     <ul v-if="!alone" class="examples-list" aria-labelledby="history-title">
@@ -59,7 +60,7 @@ const emit = defineEmits<{ ask: [question: string]; open: [question: string]; cl
     </ul>
     <!-- Under an answer, the way on. -->
     <template v-if="current !== null && !refused">
-      <h2 class="section-title examples-title">Exemplos</h2>
+      <h2 class="section-title examples-title">{{ t("page.examples") }}</h2>
       <Examples :current :disabled="busy" @ask="emit('ask', $event)" />
     </template>
   </div>
