@@ -1,5 +1,6 @@
 package com.cblolz.analyst;
 
+import com.cblolz.Language;
 import com.cblolz.Sleeper;
 import com.cblolz.analyst.AnalystException.Kind;
 import com.cblolz.analyst.LlmClient.Message;
@@ -14,20 +15,20 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.BiFunction;
 import java.util.function.LongSupplier;
-import java.util.function.UnaryOperator;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Answers a question in Portuguese: asks the LLM for SQL, runs it on the safe executor, sends the
- * error back for a correction when it fails, and asks the LLM to write the answer from the rows.
- * The code drives the loop, never the model: at most {@code max-sql-attempts} SQL attempts, {@code
- * max-llm-calls} calls, {@code question-timeout} in all, and nothing once the daily budget is
- * spent. This class only drives that loop; the limits of each call are {@link GuardedLlm}'s, the
- * answer call's prompt is {@link AnswerPrompt}, and what the model writes is held to its shape by
- * {@link SqlPlan} and {@link WrittenAnswer}.
+ * Answers a question, in the {@link Language} of the page: asks the LLM for SQL, runs it on the
+ * safe executor, sends the error back for a correction when it fails, and asks the LLM to write the
+ * answer from the rows. The code drives the loop, never the model: at most {@code max-sql-attempts}
+ * SQL attempts, {@code max-llm-calls} calls, {@code question-timeout} in all, and nothing once the
+ * daily budget is spent. This class only drives that loop; the limits of each call are {@link
+ * GuardedLlm}'s, the answer call's prompt is {@link AnswerPrompt}, and what the model writes is
+ * held to its shape by {@link SqlPlan} and {@link WrittenAnswer}.
  */
 public final class Analyst implements AutoCloseable {
 
@@ -57,7 +58,7 @@ public final class Analyst implements AutoCloseable {
   private volatile SqlPrompt prompt;
 
   /** What the answer writer sees of the rows (game codes become their names). */
-  private final UnaryOperator<QueryResult> forWriter;
+  private final BiFunction<QueryResult, Language, QueryResult> forWriter;
 
   public Analyst(
       LlmClient llm,
@@ -65,7 +66,7 @@ public final class Analyst implements AutoCloseable {
       LlmProperties properties,
       DailyBudget budget,
       ObjectMapper json) {
-    this(llm, executor, properties, budget, json, UnaryOperator.identity());
+    this(llm, executor, properties, budget, json, (rows, language) -> rows);
   }
 
   /**
@@ -78,7 +79,7 @@ public final class Analyst implements AutoCloseable {
       LlmProperties properties,
       DailyBudget budget,
       ObjectMapper json,
-      UnaryOperator<QueryResult> forWriter) {
+      BiFunction<QueryResult, Language, QueryResult> forWriter) {
     this(llm, executor, properties, budget, json, System::nanoTime, Sleeper.system(), forWriter);
   }
 
@@ -90,7 +91,7 @@ public final class Analyst implements AutoCloseable {
       ObjectMapper json,
       LongSupplier nanoTime,
       Sleeper sleeper) {
-    this(llm, executor, properties, budget, json, nanoTime, sleeper, UnaryOperator.identity());
+    this(llm, executor, properties, budget, json, nanoTime, sleeper, (rows, language) -> rows);
   }
 
   Analyst(
@@ -101,7 +102,7 @@ public final class Analyst implements AutoCloseable {
       ObjectMapper json,
       LongSupplier nanoTime,
       Sleeper sleeper,
-      UnaryOperator<QueryResult> forWriter) {
+      BiFunction<QueryResult, Language, QueryResult> forWriter) {
     this.forWriter = forWriter;
     this.llm = new GuardedLlm(llm, properties, budget);
     this.executor = executor;
@@ -113,10 +114,12 @@ public final class Analyst implements AutoCloseable {
   }
 
   /**
+   * The answer in Portuguese.
+   *
    * @throws AnalystException with a kind and a Portuguese sentence for the user
    */
   public Answer ask(String question) {
-    return ask(question, true);
+    return ask(question, Language.PORTUGUESE, true);
   }
 
   /**
@@ -126,8 +129,8 @@ public final class Analyst implements AutoCloseable {
    *
    * @throws AnalystException with a kind and a Portuguese sentence for the user
    */
-  public Answer ask(String question, BigDecimal costCapUsd) {
-    return ask(question, true, costCapUsd);
+  public Answer ask(String question, Language language, BigDecimal costCapUsd) {
+    return ask(question, language, true, costCapUsd);
   }
 
   /**
@@ -135,8 +138,8 @@ public final class Analyst implements AutoCloseable {
    *     without it {@code answer} is null (the evals grade the SQL and its rows, not the text)
    * @throws AnalystException with a kind and a Portuguese sentence for the user
    */
-  public Answer ask(String question, boolean writeAnswer) {
-    return ask(question, writeAnswer, null);
+  public Answer ask(String question, Language language, boolean writeAnswer) {
+    return ask(question, language, writeAnswer, null);
   }
 
   /**
@@ -152,7 +155,8 @@ public final class Analyst implements AutoCloseable {
   public BigDecimal worstCaseQuestionUsd() {
     int system = PromptTokens.system(prompt().sqlSystem());
     int question =
-        PromptTokens.any(SqlPrompt.question(WIDE.repeat(properties.maxQuestionLength())));
+        PromptTokens.any(
+            SqlPrompt.question(WIDE.repeat(properties.maxQuestionLength()), Language.ENGLISH));
     int reply = properties.sqlMaxTokens() * REPLY_BYTES_PER_TOKEN;
     int correction =
         Math.max(
@@ -169,7 +173,8 @@ public final class Analyst implements AutoCloseable {
         properties.worstCaseCostUsd(AnswerPrompt.worstCaseTokens(question, reply), Mode.ANSWER));
   }
 
-  private Answer ask(String question, boolean writeAnswer, BigDecimal costCapUsd) {
+  private Answer ask(
+      String question, Language language, boolean writeAnswer, BigDecimal costCapUsd) {
     if (question == null
         || question.isBlank()
         || question.strip().length() > properties.maxQuestionLength()
@@ -178,7 +183,7 @@ public final class Analyst implements AutoCloseable {
     }
     QuestionRun run = new QuestionRun(nanoTime, properties, writeAnswer, costCapUsd);
     try {
-      Answer answer = answer(question, writeAnswer, run);
+      Answer answer = answer(question, language, writeAnswer, run);
       log.info(
           "Answered with {} ({} calls, {} SQL attempts, US$ {}, {} ms): {}",
           answer.usage().model(),
@@ -201,10 +206,10 @@ public final class Analyst implements AutoCloseable {
     }
   }
 
-  private Answer answer(String question, boolean writeAnswer, QuestionRun run) {
+  private Answer answer(String question, Language language, boolean writeAnswer, QuestionRun run) {
     List<Message> messages = new ArrayList<>();
     messages.add(Message.system(prompt().sqlSystem()));
-    messages.add(Message.user(SqlPrompt.question(question)));
+    messages.add(Message.user(SqlPrompt.question(question, language)));
     String lastUserMessage = Kind.NO_VALID_SQL.userMessage();
     String lastDetail = "no SQL attempt";
     for (int attempt = 1; attempt <= properties.maxSqlAttempts(); attempt++) {
@@ -226,9 +231,9 @@ public final class Analyst implements AutoCloseable {
         // The model's own words only reach the log: a refusal and its assumptions were a channel
         // for anything the question asked for (PI-003) and leaked the prompt (PI-007).
         log.info("Refused: {}", ReplyText.abbreviate(plan.cannotAnswer()));
-        return new Answer(SqlPlan.REFUSAL, null, List.of(), null, run.usage());
+        return new Answer(SqlPlan.refusal(language), null, List.of(), null, run.usage());
       }
-      NameCorrector.Corrected corrected = names.correct(question, plan.sql());
+      NameCorrector.Corrected corrected = names.correct(question, plan.sql(), language);
       try {
         QueryResult result = withoutEmptyRow(runSql(corrected.sql(), run));
         WebAddress.check(result, executor);
@@ -236,9 +241,9 @@ public final class Analyst implements AutoCloseable {
         String counting = HeatMap.countingSql(corrected.sql(), result);
         if (counting != null) {
           heatMap = HeatMap.of(runSql(counting, run));
-          result = heatMap.regions();
+          result = heatMap.regions(language);
         }
-        QueryResult seen = forWriter.apply(result);
+        QueryResult seen = forWriter.apply(result, language);
         AnswerPrompt.Shown shown = AnswerPrompt.shown(seen, executor.maxRows(), json);
         AnswerCheck check = new AnswerCheck(corrected.sql(), seen, shown.count());
         plan = plan.checked(corrected, check);
@@ -256,17 +261,18 @@ public final class Analyst implements AutoCloseable {
         }
         LlmReply written =
             llm.call(
-                AnswerPrompt.messages(question, plan, seen, shown, heatMap != null),
+                AnswerPrompt.messages(question, language, plan, seen, shown, heatMap != null),
                 Mode.ANSWER,
                 run);
         WrittenAnswer text =
-            WrittenAnswer.parse(written.content(), json, executor.maxRows(), result, check);
+            WrittenAnswer.parse(
+                written.content(), json, executor.maxRows(), result, check, language);
         // A list longer than the result is not about its rows (PI-002). Cutting it would leave
         // half a list under a sentence that promises all of it: the table speaks instead.
         if (text.items().size() > result.rows().size()) {
           text =
               new WrittenAnswer(
-                  WrittenAnswer.FALLBACK_ANSWER, List.of(), text.chart(), text.textRefused());
+                  WrittenAnswer.fallback(language), List.of(), text.chart(), text.textRefused());
         }
         return new Answer(
             text.text(),

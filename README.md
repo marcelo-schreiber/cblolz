@@ -1,6 +1,6 @@
 # cblolz
 
-A site that answers questions about CBLOL, the Brazilian League of Legends league. Ask a question and it writes a short answer with the data behind it. Answers are in Portuguese for now, and the examples at `/en` are in English. Comparisons come with a chart, questions about places come with a heat map, and answers about one game come with a replay.
+A site that answers questions about CBLOL, the Brazilian League of Legends league. Ask a question and it writes a short answer with the data behind it. It answers in English and in Portuguese. Comparisons come with a chart, questions about places come with a heat map, and answers about one game come with a replay.
 
 **[cblolz.netlify.app/en](https://cblolz.netlify.app/en)** in English, **[cblolz.netlify.app](https://cblolz.netlify.app/)** in Portuguese
 
@@ -15,7 +15,7 @@ Here are some questions it can answer.
 - Onde o Robo mais morreu no mapa em 2024? (*Where on the map did Robo die the most in 2024?*)
 - Qual a taxa de vitória de quem tinha 5 mil de ouro de vantagem aos 15 minutos em 2026? (*How often did a team with a 5k gold lead at 15 minutes win in 2026?*)
 
-It gets about 97% of its 68 eval questions right, and 97% of the 32 that never shaped the prompt. A question costs about US$ 0.0001, and the API runs on Render's free plan, with 512 MB of RAM and a tenth of a CPU.
+It gets about 97% of its 75 eval questions right, and 95% of the 39 that never shaped the prompt. A question costs about US$ 0.0001, and the API runs on Render's free plan, with 512 MB of RAM and a tenth of a CPU.
 
 ## How it works
 
@@ -86,10 +86,10 @@ Most eval questions have a reference SQL and pass when the rows match it. The ot
 
 | Questions | Accuracy | What it says |
 | --- | --- | --- |
-| 36 `dev` | 97% | The prompt was tuned on these. The one miss is a question it gets right on some runs only |
-| 32 `test` | 97% | These only measure. Expect something near this on a new question |
+| 36 `dev` | 100% | The prompt was tuned on these |
+| 39 `test` | 95% | These only measure. Expect something near this on a new question |
 
-Measured on 2026-12-30, with each question asked once. Runs vary by a few points. The miss in `test` listed every team when asked for the one that improved the most. CI reruns the evals when the prompt, schema or data code changes, and fails below 82.5%.
+Measured on 2026-12-30, with each question asked once. Runs vary by a few points. 7 of the `test` questions are in English, and all of them passed. The two misses are questions it gets right on some runs only. CI reruns the evals when the prompt, schema or data code changes, and fails below 82.5%.
 
 The default model came from an earlier comparison, on 25 questions × 2 runs with only the 2025 data.
 

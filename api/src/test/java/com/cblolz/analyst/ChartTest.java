@@ -2,6 +2,7 @@ package com.cblolz.analyst;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.cblolz.Language;
 import com.cblolz.query.QueryResult;
 import com.cblolz.query.QueryResult.Column;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -112,7 +113,8 @@ class ChartTest {
             json,
             50,
             rows,
-            new AnswerCheck("SELECT 1", rows, 4));
+            new AnswerCheck("SELECT 1", rows, 4),
+            Language.PORTUGUESE);
     assertThat(with.chart()).isEqualTo(new Chart("bar", "jogador", List.of("abates"), null));
     WrittenAnswer without =
         WrittenAnswer.parse(
@@ -121,7 +123,8 @@ class ChartTest {
             json,
             50,
             rows,
-            new AnswerCheck("SELECT 1", rows, 4));
+            new AnswerCheck("SELECT 1", rows, 4),
+            Language.PORTUGUESE);
     assertThat(without.chart()).isNull();
     assertThat(without.text()).isEqualTo("Os 4.");
   }

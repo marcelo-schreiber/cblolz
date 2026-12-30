@@ -1,5 +1,6 @@
 package com.cblolz.eval;
 
+import com.cblolz.Language;
 import com.cblolz.analyst.Analyst;
 import com.cblolz.analyst.AnalystException;
 import com.cblolz.analyst.AnalystException.Kind;
@@ -19,8 +20,8 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BiFunction;
 import java.util.function.Function;
-import java.util.function.UnaryOperator;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -67,7 +68,7 @@ class EvalConfiguration {
       Function<LlmProperties, LlmClient> clients,
       PrintStream out)
       throws Exception {
-    return run(eval, llm, executor, json, clients, out, UnaryOperator.identity());
+    return run(eval, llm, executor, json, clients, out, (rows, language) -> rows);
   }
 
   /**
@@ -81,7 +82,7 @@ class EvalConfiguration {
       ObjectMapper json,
       Function<LlmProperties, LlmClient> clients,
       PrintStream out,
-      UnaryOperator<QueryResult> forWriter)
+      BiFunction<QueryResult, Language, QueryResult> forWriter)
       throws Exception {
     List<EvalItem> items =
         select(EvalDataset.load(eval.dataset()), eval.subsets(), eval.categories(), eval.ids());

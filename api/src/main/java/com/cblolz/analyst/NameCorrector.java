@@ -1,5 +1,6 @@
 package com.cblolz.analyst;
 
+import com.cblolz.Language;
 import com.cblolz.query.FixedQuery;
 import com.cblolz.query.QueryException;
 import com.cblolz.query.SqlExecutor;
@@ -64,7 +65,7 @@ final class NameCorrector {
    * The texts the SQL compares are fixed. The words of the question are looked up too, only for the
    * note: the model often fixes the name by itself, and whoever asked must see that as well.
    */
-  Corrected correct(String question, String sql) {
+  Corrected correct(String question, String sql, Language language) {
     Corrected unchanged = new Corrected(sql, List.of());
     Set<String> texts = new LinkedHashSet<>();
     COMPARED
@@ -108,7 +109,7 @@ final class NameCorrector {
     for (List<Object> row : rows) {
       // A question with the right name has no typo: in "o Robo roubo", "roubo" is just a word.
       if (searched.contains((String) row.get(2)) && !words.contains((String) row.get(2))) {
-        notes.add(note((String) row.get(1), (String) row.get(3), (String) row.get(4)));
+        notes.add(note((String) row.get(1), (String) row.get(3), (String) row.get(4), language));
       }
     }
     return new Corrected(
@@ -149,13 +150,15 @@ final class NameCorrector {
    * Always said, however similar the two are. {@code typed} is only letters and digits, and nearly
    * a name of the database: no message of the question's fits in it.
    */
-  private static String note(String typed, String name, String kind) {
+  private static String note(String typed, String name, String kind, Language language) {
     String what =
         switch (kind) {
-          case "player" -> "o jogador";
-          case "team" -> "o time";
-          default -> "o campeão";
+          case "player" -> language.pick("o jogador", "the player");
+          case "team" -> language.pick("o time", "the team");
+          default -> language.pick("o campeão", "the champion");
         };
-    return "Entendi \"%s\" como %s %s.".formatted(typed, what, name);
+    return language
+        .pick("Entendi \"%s\" como %s %s.", "Read \"%s\" as %s %s.")
+        .formatted(typed, what, name);
   }
 }

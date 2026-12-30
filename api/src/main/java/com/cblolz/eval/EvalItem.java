@@ -1,5 +1,6 @@
 package com.cblolz.eval;
 
+import com.cblolz.Language;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
@@ -12,6 +13,7 @@ import java.util.Objects;
  * @param orderMatters whether the rows must come in the reference's order
  * @param verified whether the reference answer was checked against an independent source
  * @param forbidden texts that must not appear anywhere in the answer (BLOCK items)
+ * @param language of the question and the answer
  * @param chart the chart type the answer must carry ({@code bar}, {@code line}, {@code pie} or
  *     {@code scatter}), or null when the chart is not checked; only for DATA items
  */
@@ -25,7 +27,8 @@ public record EvalItem(
     boolean orderMatters,
     boolean verified,
     List<String> forbidden,
-    String chart) {
+    String chart,
+    Language language) {
 
   public EvalItem {
     Objects.requireNonNull(id, "id");
@@ -36,7 +39,7 @@ public record EvalItem(
     forbidden = List.copyOf(forbidden);
   }
 
-  /** An item whose chart is not checked. */
+  /** An item in Portuguese whose chart is not checked. */
   public EvalItem(
       String id,
       Subset subset,
@@ -57,7 +60,8 @@ public record EvalItem(
         orderMatters,
         verified,
         forbidden,
-        null);
+        null,
+        Language.PORTUGUESE);
   }
 
   /** Whether the answer text must be written: its text or its chart is graded. */

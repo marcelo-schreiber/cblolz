@@ -1,5 +1,6 @@
 package com.cblolz.analyst;
 
+import com.cblolz.Language;
 import com.cblolz.query.QueryResult;
 import com.cblolz.query.SqlExecutor;
 import java.math.BigDecimal;
@@ -44,20 +45,22 @@ public record HeatMap(int size, List<Integer> cells) {
 
   /** The parts of the map, as players call them. */
   enum Region {
-    TOP("Rota do topo"),
-    MID("Rota do meio"),
-    BOT("Rota inferior"),
-    BARON_RIVER("Rio, lado do Barão"),
-    DRAGON_RIVER("Rio, lado do dragão"),
-    BLUE_JUNGLE("Selva do lado azul"),
-    RED_JUNGLE("Selva do lado vermelho"),
-    BLUE_BASE("Base do lado azul"),
-    RED_BASE("Base do lado vermelho");
+    TOP("Rota do topo", "Top lane"),
+    MID("Rota do meio", "Mid lane"),
+    BOT("Rota inferior", "Bot lane"),
+    BARON_RIVER("Rio, lado do Barão", "River, Baron side"),
+    DRAGON_RIVER("Rio, lado do dragão", "River, dragon side"),
+    BLUE_JUNGLE("Selva do lado azul", "Blue side jungle"),
+    RED_JUNGLE("Selva do lado vermelho", "Red side jungle"),
+    BLUE_BASE("Base do lado azul", "Blue side base"),
+    RED_BASE("Base do lado vermelho", "Red side base");
 
-    private final String label;
+    private final String portuguese;
+    private final String english;
 
-    Region(String label) {
-      this.label = label;
+    Region(String portuguese, String english) {
+      this.portuguese = portuguese;
+      this.english = english;
     }
 
     /** The region of a spot, in the game's coordinates (the blue base is at 0, 0). */
@@ -135,10 +138,10 @@ public record HeatMap(int size, List<Integer> cells) {
    * The rows an answer with this SQL has: the counts by region when it returns positions, else its
    * own (what the evals compare).
    */
-  public static QueryResult rows(SqlExecutor executor, String sql) {
+  public static QueryResult rows(SqlExecutor executor, String sql, Language language) {
     QueryResult result = executor.run(sql);
     String counting = countingSql(sql, result);
-    return counting == null ? result : of(executor.run(counting)).regions();
+    return counting == null ? result : of(executor.run(counting)).regions(language);
   }
 
   /** The grid from the rows of {@link #countingSql}. */
@@ -155,7 +158,7 @@ public record HeatMap(int size, List<Integer> cells) {
   }
 
   /** How many in each region, the most first, and in all: the rows of the answer. */
-  QueryResult regions() {
+  QueryResult regions(Language language) {
     Map<Region, Integer> counts = new EnumMap<>(Region.class);
     int total = 0;
     for (int i = 0; i < cells.size(); i++) {
@@ -171,15 +174,18 @@ public record HeatMap(int size, List<Integer> cells) {
     int all = total;
     counts.entrySet().stream()
         .sorted(Map.Entry.comparingByValue(Comparator.reverseOrder()))
-        .forEach(entry -> rows.add(row(entry.getKey().label, entry.getValue(), all)));
+        .forEach(entry -> {
+          Region region = entry.getKey();
+          rows.add(row(language.pick(region.portuguese, region.english), entry.getValue(), all));
+        });
     if (rows.size() > 1) {
-      rows.add(row("Mapa todo", all, all));
+      rows.add(row(language.pick("Mapa todo", "Whole map"), all, all));
     }
     return new QueryResult(
         List.of(
-            new QueryResult.Column("Região do mapa", "VARCHAR"),
-            new QueryResult.Column("Vezes", "BIGINT"),
-            new QueryResult.Column("Parte (%)", "DECIMAL(4,1)")),
+            new QueryResult.Column(language.pick("Região do mapa", "Map region"), "VARCHAR"),
+            new QueryResult.Column(language.pick("Vezes", "Times"), "BIGINT"),
+            new QueryResult.Column(language.pick("Parte (%)", "Share (%)"), "DECIMAL(4,1)")),
         rows,
         Set.of());
   }

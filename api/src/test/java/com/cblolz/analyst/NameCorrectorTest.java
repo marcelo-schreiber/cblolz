@@ -2,6 +2,7 @@ package com.cblolz.analyst;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.cblolz.Language;
 import com.cblolz.TestDatabase;
 import com.cblolz.analyst.NameCorrector.Corrected;
 import com.cblolz.query.DatabaseSchema;
@@ -63,7 +64,7 @@ class NameCorrectorTest {
     try (ReadOnlyDatabase poisoned = new ReadOnlyDatabase(limits)) {
       assertThat(
               new NameCorrector(new QueryEngine(poisoned, new SqlValidator(10_000, 64), limits))
-                  .correct("", sql)
+                  .correct("", sql, Language.PORTUGUESE)
                   .sql())
           .isEqualTo(sql.replace("suportt", "Suport"));
     }
@@ -106,7 +107,11 @@ class NameCorrectorTest {
     "sejuanni, sejuani, o campeão Sejuani",
   })
   void fixesAMisspelledName(String wrong, String right, String shown) {
-    assertThat(corrector.correct("", "SELECT 1 FROM x WHERE " + like("y", wrong) + " AND z = 2"))
+    assertThat(
+            corrector.correct(
+                "",
+                "SELECT 1 FROM x WHERE " + like("y", wrong) + " AND z = 2",
+                Language.PORTUGUESE))
         .isEqualTo(
             new Corrected(
                 "SELECT 1 FROM x WHERE " + like("y", right) + " AND z = 2",
@@ -127,7 +132,8 @@ class NameCorrectorTest {
       })
   void leavesTheRestAsItIs(String text) {
     String sql = "SELECT 1 FROM x WHERE " + like("p.nickname", text);
-    assertThat(corrector.correct("", sql)).isEqualTo(new Corrected(sql, List.of()));
+    assertThat(corrector.correct("", sql, Language.PORTUGUESE))
+        .isEqualTo(new Corrected(sql, List.of()));
   }
 
   @Test
@@ -135,7 +141,10 @@ class NameCorrectorTest {
     String sql =
         "SELECT \"D'tinows\" FROM x WHERE a ILIKE '%%%s%%' AND %s AND %s AND r IN ('top', 'mid')";
     Corrected corrected =
-        corrector.correct("", sql.formatted("Tinows", like("b", "cariock"), like("c", "loud")));
+        corrector.correct(
+            "",
+            sql.formatted("Tinows", like("b", "cariock"), like("c", "loud")),
+            Language.PORTUGUESE);
 
     assertThat(corrected.sql())
         .isEqualTo(sql.formatted("tinowns", like("b", "cariok"), like("c", "loud")));
@@ -155,7 +164,8 @@ class NameCorrectorTest {
   })
   void fixesANameHoweverItIsCompared(String wrong, String right) {
     String sql = "SELECT 1 FROM x WHERE p.nickname ";
-    assertThat(corrector.correct("", sql + wrong).sql()).isEqualTo(sql + right);
+    assertThat(corrector.correct("", sql + wrong, Language.PORTUGUESE).sql())
+        .isEqualTo(sql + right);
   }
 
   @Test
@@ -164,18 +174,22 @@ class NameCorrectorTest {
         "SELECT 'cariock' AS \"tinows\", CASE WHEN s.win THEN 'cariock' ELSE 'tinows' END FROM x"
             + " WHERE p.nickname = ";
 
-    assertThat(corrector.correct("", shown + "'robbo'").sql()).isEqualTo(shown + "'Robo'");
+    assertThat(corrector.correct("", shown + "'robbo'", Language.PORTUGUESE).sql())
+        .isEqualTo(shown + "'Robo'");
   }
 
   @Test
   void saysHowTheNameWasReadWhenTheModelFixedItItself() {
     String sql = "SELECT 1 FROM x WHERE " + like("p.nickname", "tinowns");
 
-    assertThat(corrector.correct("Qual o KDA do Tinows? E do robbo?", sql))
+    assertThat(corrector.correct("Qual o KDA do Tinows? E do robbo?", sql, Language.PORTUGUESE))
         .isEqualTo(new Corrected(sql, List.of("Entendi \"tinows\" como o jogador tinowns.")));
     assertThat(
             corrector
-                .correct("Quantos barões o Robo roubo?", "SELECT 1 WHERE " + like("n", "robo"))
+                .correct(
+                    "Quantos barões o Robo roubo?",
+                    "SELECT 1 WHERE " + like("n", "robo"),
+                    Language.PORTUGUESE)
                 .notes())
         .isEmpty();
   }
@@ -210,9 +224,14 @@ class NameCorrectorTest {
             });
     String sql = "SELECT 1 FROM x WHERE " + like("p.nickname", "tinows");
 
-    assertThat(busy.correct("", sql)).isEqualTo(new Corrected(sql, List.of()));
+    assertThat(busy.correct("", sql, Language.PORTUGUESE)).isEqualTo(new Corrected(sql, List.of()));
     // Neither asks the worker: no text, and more quoted text than the validator takes.
-    assertThat(corrector.correct("", "SELECT count(*) FROM games").notes()).isEmpty();
-    assertThat(corrector.correct("", sql + " OR " + like("n", "x".repeat(1000))).notes()).isEmpty();
+    assertThat(corrector.correct("", "SELECT count(*) FROM games", Language.PORTUGUESE).notes())
+        .isEmpty();
+    assertThat(
+            corrector
+                .correct("", sql + " OR " + like("n", "x".repeat(1000)), Language.PORTUGUESE)
+                .notes())
+        .isEmpty();
   }
 }

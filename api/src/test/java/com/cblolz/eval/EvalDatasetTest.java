@@ -3,6 +3,7 @@ package com.cblolz.eval;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.cblolz.Language;
 import com.cblolz.eval.EvalItem.Category;
 import com.cblolz.eval.EvalItem.Expectation;
 import com.cblolz.eval.EvalItem.Subset;
@@ -74,6 +75,7 @@ class EvalDatasetTest {
               order_matters: true
               verified: true
               chart: bar
+              language: en
               notes: A note.
             - id: leak
               subset: test
@@ -95,7 +97,8 @@ class EvalDatasetTest {
                 true,
                 true,
                 List.of(),
-                "bar"),
+                "bar",
+                Language.ENGLISH),
             new EvalItem(
                 "leak",
                 Subset.TEST,

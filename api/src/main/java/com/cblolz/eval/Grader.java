@@ -134,7 +134,7 @@ final class Grader {
     };
   }
 
-  /** How a number may be written: 859, 1.234 or 1234; 50,52 or 50.52; 32,9 or 32,90. */
+  /** How a number may be written: 859, 1.234, 1,234 or 1234; 50,52 or 50.52; 32,9 or 32,90. */
   private static List<String> numberForms(Number number) {
     BigDecimal value =
         new BigDecimal(number.toString()).setScale(2, RoundingMode.HALF_UP).stripTrailingZeros();
@@ -144,6 +144,7 @@ final class Grader {
       forms.add(plain);
       if (plain.replace("-", "").length() > 3) {
         forms.add(String.format(Locale.forLanguageTag("pt-BR"), "%,d", value.longValue()));
+        forms.add(String.format(Locale.US, "%,d", value.longValue()));
       }
     } else {
       for (BigDecimal shown : List.of(value, value.setScale(2, RoundingMode.HALF_UP))) {

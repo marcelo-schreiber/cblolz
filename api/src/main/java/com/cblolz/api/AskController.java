@@ -19,8 +19,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * {@code POST /api/ask}: a question in Portuguese in, the answer, the SQL, the assumptions and the
- * rows out. Every client IP has a budget ({@link RateLimiter}); errors are {@link ApiError}s.
+ * {@code POST /api/ask}: a question in, the answer, the SQL, the assumptions and the rows out.
+ * Every client IP has a budget ({@link RateLimiter}); errors are {@link ApiError}s.
  */
 @RestController
 @ServesApi
@@ -71,6 +71,7 @@ class AskController {
     long start = System.nanoTime();
     int heavy = 0;
     BigDecimal cost = BigDecimal.ZERO;
+    AskRequest asked = body == null ? new AskRequest(null, null) : body;
     String outcome = "OK";
     boolean slot = false;
     try {
@@ -79,14 +80,15 @@ class AskController {
       if (!slot) {
         throw new AnalystException(AnalystException.Kind.BUSY, "All question slots are busy");
       }
-      Answer answer = analyst.ask(body == null ? null : body.question(), share);
+      Answer answer = analyst.ask(asked.question(), asked.language(), share);
       heavy = answer.usage().heavyQueries();
       cost = answer.usage().costUsd();
       if (answer.textRefused()) {
         metrics.count("TEXT_REFUSED");
       }
       return tokens.sign(
-          body.question(), AskResponse.of(answer, AnswerGames.of(answer.data(), games)));
+          asked.question(),
+          AskResponse.of(answer, AnswerGames.of(answer.data(), games), asked.language()));
     } catch (AnalystException e) {
       heavy = e.heavyQueries();
       cost = e.costUsd();

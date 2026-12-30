@@ -2,6 +2,7 @@ package com.cblolz.analyst;
 
 import static com.cblolz.analyst.ReplyText.plain;
 
+import com.cblolz.Language;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.ArrayList;
@@ -21,7 +22,11 @@ record SqlPlan(String sql, List<String> assumptions, String cannotAnswer) {
    * What the user sees when the model says the data cannot answer: always this sentence, whatever
    * the model wrote in {@code cannot_answer}, and no assumptions.
    */
-  static final String REFUSAL = "Os dados do cblolz não respondem a essa pergunta.";
+  static String refusal(Language language) {
+    return language.pick(
+        "Os dados do cblolz não respondem a essa pergunta.",
+        "cblolz's data cannot answer that question.");
+  }
 
   /**
    * Assumptions go to the user, who does not know the database. The prompt asks for plain
@@ -31,7 +36,7 @@ record SqlPlan(String sql, List<String> assumptions, String cannotAnswer) {
   private static final Pattern TECHNICAL =
       Pattern.compile(
           "(?iu)\\b(duckdb|sql|select|qualify|order\\s+by|group\\s+by|having|join|"
-              + "cl[aá]usulas?|sintaxe|tabelas?|colunas?|schema|query)\\b"
+              + "cl[aá]usulas?|clauses?|sintaxe|syntax|tabelas?|tables?|colunas?|columns?|schema|query)\\b"
               + "|`|\\b[a-z0-9]+_[a-z0-9_]+\\b");
 
   SqlPlan {

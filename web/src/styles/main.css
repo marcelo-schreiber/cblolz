@@ -573,11 +573,6 @@ textarea:focus {
   }
 }
 /* As wide as its longest label ("Perguntando…"), so asking never resizes it. */
-.ask-note {
-  margin: var(--space-3) 0 0;
-  font-size: var(--text-md);
-  color: var(--color-ink-2);
-}
 .ask-row .btn-hex {
   min-width: 232px;
   white-space: nowrap;
