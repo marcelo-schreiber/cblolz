@@ -3,7 +3,7 @@
      depend on the browser. -->
 <script setup lang="ts">
 import { computed, nextTick, useTemplateRef, watch } from "vue";
-import { locale, t } from "../i18n";
+import { t } from "../i18n";
 import type { GameRef } from "../answer";
 import { GITHUB_URL } from "../config";
 import ControlIcon from "../replay/ControlIcon.vue";
@@ -16,7 +16,7 @@ import ReplayScreen from "./ReplayScreen.vue";
 import StatusBadge from "./StatusBadge.vue";
 import WhatWorks from "./WhatWorks.vue";
 import Suggestions from "./Suggestions.vue";
-import { home } from "../links";
+import { aboutPage, home } from "../links";
 import LanguageLink from "./LanguageLink.vue";
 import { useAsking, type PageOptions } from "./use-asking";
 import { resultOf } from "./use-places";
@@ -111,8 +111,7 @@ watch(place, async (now, before) => {
         {{ t("page.newQuestion") }}
       </button>
       <span v-if="view === null" class="nav-links">
-        <!-- Only in Portuguese so far. -->
-        <a v-if="locale === 'pt-BR'" href="/sobre">{{ t("page.about") }}</a>
+        <a :href="aboutPage()">{{ t("page.about") }}</a>
         <LanguageLink />
         <a class="nav-github" :href="GITHUB_URL" rel="noopener">GitHub</a>
       </span>

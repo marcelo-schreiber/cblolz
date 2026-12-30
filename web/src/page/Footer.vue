@@ -2,18 +2,19 @@
 <script setup lang="ts">
 import { GITHUB_URL } from "../config";
 import { locale, t } from "../i18n";
+import { aboutPage, home } from "../links";
 import LanguageLink from "./LanguageLink.vue";
 
-/** On /sobre the link is the other page. */
+/** On /sobre and /about the link is the other page. */
 defineProps<{ about: boolean }>();
 </script>
 
 <template>
   <div class="footer-inner">
     <p class="footer-links">
-      <a v-if="about" href="/">{{ t("footer.ask") }}</a>
-      <a v-else-if="locale === 'pt-BR'" href="/sobre">{{ t("page.about") }}</a>
-      <LanguageLink />
+      <a v-if="about" :href="home()">{{ t("footer.ask") }}</a>
+      <a v-else :href="aboutPage()">{{ t("page.about") }}</a>
+      <LanguageLink :about />
       <a :href="GITHUB_URL" rel="noopener">{{ t("footer.code") }}</a>
     </p>
     <p class="caption">

@@ -17,6 +17,9 @@ export interface Address {
 /** The start, in the page's language: each one has its own page. */
 export const home = () => (locale.value === "en" ? "/en" : "/");
 
+/** What the site does, in the page's language. */
+export const aboutPage = () => (locale.value === "en" ? "/about" : "/sobre");
+
 /** The link to a place: the replay if there is one, over whatever led to it. */
 export function addressOf({ question, shared, game }: Address): URL {
   const url = new URL(home(), window.location.href);

@@ -1,4 +1,4 @@
-<!-- /sobre: what the site does, for who wants to know more than the question box says. Written into
+<!-- /sobre (AboutEnglish.vue is /about): what the site does, for who wants to know more than the question box says. Written into
      sobre.html by the build and never run in the browser, so nothing here may need code. The
      pictures are screenshots of the site (public/sobre-*.webp), each with its phone version. -->
 <script setup lang="ts">
@@ -22,7 +22,7 @@ const ask = (question: string) => `/?q=${encodeURIComponent(question)}`;
       <a class="wordmark" href="/">cblolz</a>
       <span class="nav-links">
         <a href="/">Perguntar</a>
-        <LanguageLink />
+        <LanguageLink about />
         <a class="nav-github" :href="GITHUB_URL" rel="noopener">GitHub</a>
       </span>
     </nav>
@@ -155,7 +155,7 @@ const ask = (question: string) => `/?q=${encodeURIComponent(question)}`;
 
     <section aria-labelledby="perguntas" class="faq">
       <h2 id="perguntas" class="section-title">Perguntas frequentes</h2>
-      <FaqList :items="ABOUT_FAQ" />
+      <FaqList :items="ABOUT_FAQ['pt-BR']" />
     </section>
 
     <section aria-labelledby="codigo">
