@@ -6,13 +6,13 @@ Folders: `api/` backend (Java, Maven, Dockerfile, scripts, evals, data; Render, 
 
 ## Status (2026-12-30)
 
-Live and complete: data pipeline (Leaguepedia → raw JSON → DuckDB), sandboxed SQL, analyst loop, API, evals in CI, Docker on Render, feedback Worker, the HUD front end (Vue), charts and heat maps in answers and the game replay. Data: Release `data-cblol-v6` (CBLOL 2018–2024, LTA South 2025, CBLOL 2026, promotions for 2018–2020, 2026 and 2027). Evals: 68 items, `dev` 97%, `test` 97% (2026-12-30, one round). Next steps: **Roadmap**.
+Live and complete: data pipeline (Leaguepedia → raw JSON → DuckDB), sandboxed SQL, analyst loop, API, evals in CI, Docker on Render, feedback Worker, the HUD front end (Vue), charts and heat maps in answers and the game replay. Data: Release `data-cblol-v6` (CBLOL 2018–2024, LTA South 2025, CBLOL 2026, promotions for 2018–2020, 2026 and 2027). Evals: 75 items, `dev` 100%, `test` 95% (2026-12-30, one round). Next steps: **Roadmap**.
 
 ## Language (user decision)
 
 - **English (US)** for everything that does not reach the user: code, comments, logs, tests, scripts, CI, docs, this file, red team agents, the eval dataset's fields/ids/notes, reports.
-- **Portuguese (pt-BR)** for what the user sees or what talks to the LLM: the website, `answer`/`assumptions`/`message`, `SqlPrompt`, the schema COMMENTs, `analyst.QueryFeedback` (the query layer has no Portuguese) and the eval questions. Changing any of these changes accuracy: rerun the evals.
-- **The site is also in English at `/en`** (user request, 2026-12-30: the CV link, for visitors who read no Portuguese). What the API writes is still Portuguese; the page's words are in `web/src/locales/` (`web.md`).
+- **Portuguese (pt-BR)** for what the user sees or what talks to the LLM: the website, `answer`/`assumptions`/`message`, `SqlPrompt`, the schema COMMENTs, `analyst.QueryFeedback` (the query layer has no Portuguese) and the eval questions (7 are in English). Changing any of these changes accuracy: rerun the evals.
+- **The site is also in English at `/en`** (user request, 2026-12-30: the CV link, for visitors who read no Portuguese). The page's words are in `web/src/locales/` (`web.md`), and the page sends its language with each question, which decides the answer's (`analyst.md`). The prompts and COMMENTs stay in Portuguese.
 - Database names and category values are English (`side` = 'blue', `role` = 'support', `league` = 'LTA South'); COMMENTs translate the question's terms.
 
 ## Stack (pinned versions)
@@ -96,7 +96,7 @@ The details of each area are in `.claude/rules/`. Claude Code loads a file when 
 
 **Next**:
 
-- **17** English for visitors from abroad: 17.1 the page and the replay at `/en` (done 2026-12-30); 17.2 answers in English (the page sends its language; `NumberCheck` must read English numbers, "55 minutes 14 seconds" and numbers in words; English eval items; then `ask.note` goes and `ready-answers.ts` writes `ready.en.json`); 17.3 `/sobre` in English, with one question followed from the SQL to the answer.
+- **17** English for visitors from abroad: 17.1 the page and the replay at `/en` (done 2026-12-30); 17.2 answers in English (done 2026-12-30); 17.3 `/sobre` in English, with one question followed from the SQL to the answer.
 - **14.8** CBLOL 2027 Cup: the `Data refresh` workflow brings each round from 2027-01-25; the first PR needs the SEO/FAQ copy (the FAQ says 2027 is only the promotion).
 - **14.5** 2016–2017 (partial Riot JSON; 2018–2021 done on 2026-12-23): masteries instead of runes, bo2 draws, tiebreaker and relegation tabs.
 - **14.7** Evals for every period: 2018–2021, renames and Cup vs split done on 2026-12-27; bo2 draws come with 14.5.

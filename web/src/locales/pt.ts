@@ -34,7 +34,6 @@ export default {
     wait: "Aguarde {time}",
     empty: "Escreva uma pergunta.",
     long: "Use até {n} caracteres.",
-    note: "",
   },
   opens: { chart: "Gráfico", replay: "Replay", map: "Mapa" },
   status: {

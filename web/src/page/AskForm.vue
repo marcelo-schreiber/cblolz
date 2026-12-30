@@ -90,6 +90,5 @@ function onEnter(event: KeyboardEvent) {
         {{ label }}
       </button>
     </div>
-    <p v-if="t('ask.note')" class="ask-note">{{ t("ask.note") }}</p>
   </form>
 </template>

@@ -3,6 +3,7 @@ package com.cblolz.eval;
 import static com.cblolz.eval.EvalTestSupport.result;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.cblolz.Language;
 import com.cblolz.analyst.AnalystException;
 import com.cblolz.analyst.AnalystException.Kind;
 import com.cblolz.analyst.Answer;
@@ -76,7 +77,8 @@ class GraderTest {
             false,
             false,
             List.of(),
-            "bar");
+            "bar",
+            Language.PORTUGUESE);
     Chart bar = new Chart("bar", "nickname", List.of("deaths"), null);
     Chart pie = new Chart("pie", "nickname", List.of("deaths"), null);
 

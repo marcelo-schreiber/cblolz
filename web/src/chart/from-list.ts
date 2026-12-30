@@ -1,12 +1,18 @@
 /** A list of amounts ("LOUD 5, FURIA 2...") is a bar chart of the rows it was written from. */
 import type { AnswerChart, AnswerData, AnswerItem } from "../answer";
+import { locale } from "../i18n";
 import { asText } from "./resolve";
 
 /** More bars than this say less than the list. */
 const MAX_BARS = 15;
 
-/** "1.234" or "46,7%" as a number; null for anything that is not an amount ("10:22", "Jhin"). */
-function amount(value: string): number | null {
+/**
+ * "1.234" or "46,7%" ("1,234" or "46.7%" in English) as a number; null for anything that is not an
+ * amount ("10:22", "Jhin").
+ */
+function amount(written: string): number | null {
+  const value =
+    locale.value === "en" ? written.replace(/[.,]/g, (c) => (c === "." ? "," : ".")) : written;
   if (!/^\d{1,3}(\.\d{3})+(,\d+)?%?$|^\d+(,\d+)?%?$/.test(value)) return null;
   return Number(value.replace(/\.|%/g, "").replace(",", "."));
 }

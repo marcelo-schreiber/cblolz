@@ -5,12 +5,13 @@ import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /**
  * Which games an answer's rows are about, so the site can open their replay: the first text column
  * whose every value is a game of the {@link GameCatalog}, and, when a column is named "segundo do
- * lance" (any case or accents), the second of the play in each row. Found in the rows the SQL
- * returned, never in what the LLM wrote; the name shown is the catalog's.
+ * lance" or "second of the play" (any case or accents), the second of the play in each row. Found
+ * in the rows the SQL returned, never in what the LLM wrote; the name shown is the catalog's.
  *
  * @param column the result column that holds the game ids (the site does not show it)
  * @param rows one entry per result row, in order
@@ -20,8 +21,8 @@ public record AnswerGames(String column, List<Row> rows) {
   /** One row's game, and the second of the play (null for the whole game). */
   public record Row(String id, String label, Integer t, boolean vod) {}
 
-  /** Normalized name of the column with the second of the play ({@code SqlPrompt} asks for it). */
-  static final String MOMENT_COLUMN = "segundo_do_lance";
+  /** Normalized names of the column with the second of the play ({@code SqlPrompt} asks for it). */
+  static final Set<String> MOMENT_COLUMNS = Set.of("segundo_do_lance", "second_of_the_play");
 
   /** The games of {@code result}, or null when no column holds only game ids. */
   public static AnswerGames of(QueryResult result, GameCatalog catalog) {
@@ -30,7 +31,7 @@ public record AnswerGames(String column, List<Row> rows) {
     }
     int moment = -1;
     for (int i = 0; i < result.columns().size(); i++) {
-      if (MOMENT_COLUMN.equals(normalize(result.columns().get(i).name()))) {
+      if (MOMENT_COLUMNS.contains(normalize(result.columns().get(i).name()))) {
         moment = i;
         break;
       }

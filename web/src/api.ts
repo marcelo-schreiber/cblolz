@@ -47,7 +47,7 @@ const ApiError = v.object({ error: v.string(), message: v.fallback(v.string(), "
 const Status = v.object({ status: v.picklist(["ready", "starting", "unavailable"]) });
 
 function failure(kind: AskError["kind"], code: string, more: Partial<AskError> = {}): Failure {
-  // The API only writes in Portuguese: elsewhere its code picks the words.
+  // The API words its errors in Portuguese only: elsewhere its code picks the words.
   const theirs = locale.value === "pt-BR" ? more.message : "";
   const message = theirs || lookup("error", code) || t("error.other");
   return { ok: false, error: { ...more, kind, code, message } };
@@ -98,7 +98,7 @@ export async function ask(question: string, options: CallOptions): Promise<AskOu
   const init = {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ question }),
+    body: JSON.stringify({ question, language: locale.value }),
   };
   const outcome = await call("/api/ask", options, init, ASK_TIMEOUT_MS);
   if (!outcome.ok) return outcome;

@@ -56,7 +56,7 @@ export function formatCell(value: unknown): string {
 export function isTimeColumn(name: string): boolean {
   const words = name.replace(/_+/g, " ");
   return (
-    /\b(segundos|seconds?)\b|\bsegundo d[aeo]s?\b/i.test(words) &&
+    /\b(segundos|seconds)\b|\b(segundo d[aeo]s?|second of)\b/i.test(words) &&
     !/\b(por|per) (segundo|second)/i.test(words)
   );
 }
@@ -82,7 +82,7 @@ export function columnLabel(name: string): string {
   if (!isTimeColumn(name)) return label;
   return label
     .replace(/\s*\((em |in )?(segundos|seconds)\)|\s+(em segundos|in seconds)/i, "")
-    .replace(/^(segundos?(?= d[aeo]s?\b|$)|seconds$)/i, t("format.time"));
+    .replace(/^(segundos?(?= d[aeo]s?\b|$)|seconds?(?= of\b|$))/i, t("format.time"));
 }
 
 /** A column whose every value is a number (nulls aside) is aligned to the right. */

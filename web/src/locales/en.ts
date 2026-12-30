@@ -36,7 +36,6 @@ const en: typeof pt = {
     wait: "Wait {time}",
     empty: "Write a question.",
     long: "Use up to {n} characters.",
-    note: "You can ask in English, but answers to your own questions still come in Portuguese.",
   },
   opens: { chart: "Chart", replay: "Replay", map: "Map" },
   status: {

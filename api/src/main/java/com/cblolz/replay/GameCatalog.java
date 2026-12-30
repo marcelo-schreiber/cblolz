@@ -1,5 +1,6 @@
 package com.cblolz.replay;
 
+import com.cblolz.Language;
 import com.cblolz.query.FixedQuery;
 import com.cblolz.query.QueryException;
 import com.cblolz.query.QueryResult;
@@ -7,6 +8,7 @@ import com.cblolz.query.SqlExecutor;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
@@ -27,8 +29,9 @@ public final class GameCatalog {
 
   private static final Pattern NUMBERED = Pattern.compile("(Week|Day|Round) (\\d+)");
 
-  /** One game: its name and whether it has a video to open. */
-  public record Game(String id, String label, int durationSeconds, boolean hasVod) {}
+  /** One game: its name (the site has its own English one) and whether it has a video to open. */
+  public record Game(
+      String id, String label, String englishLabel, int durationSeconds, boolean hasVod) {}
 
   private final SqlExecutor executor;
   private volatile Map<String, Game> games;
@@ -72,7 +75,7 @@ public final class GameCatalog {
    * answer writer reads, so it names the game ("LOUD x paiN Gaming · ...") instead of citing a
    * code. Rows of no game come back as they are.
    */
-  public QueryResult withNames(QueryResult result) {
+  public QueryResult withNames(QueryResult result, Language language) {
     if (result == null
         || result.columns().stream().noneMatch(c -> "VARCHAR".equalsIgnoreCase(c.type()))) {
       return result;
@@ -85,7 +88,7 @@ public final class GameCatalog {
         if (named.get(i) instanceof String id) {
           Game game = find(id);
           if (game != null) {
-            named.set(i, game.label());
+            named.set(i, language.pick(game.label(), game.englishLabel()));
             changed = true;
           }
         }
@@ -103,17 +106,22 @@ public final class GameCatalog {
     for (List<Object> row : result.rows()) {
       Map<String, Object> r = Rows.byName(result, row);
       String id = (String) r.get("id");
-      out.put(
-          id,
-          new Game(
-              id,
+      Function<Language, String> label =
+          language ->
               label(
                   (String) r.get("blue_team"),
                   (String) r.get("red_team"),
                   (String) r.get("tournament"),
                   (String) r.get("round_name"),
                   ((Number) r.get("game_in_series")).intValue(),
-                  r.get("best_of") instanceof Number n ? n.intValue() : 1),
+                  r.get("best_of") instanceof Number n ? n.intValue() : 1,
+                  language);
+      out.put(
+          id,
+          new Game(
+              id,
+              label.apply(Language.PORTUGUESE),
+              label.apply(Language.ENGLISH),
               ((Number) r.get("duration_seconds")).intValue(),
               Boolean.TRUE.equals(r.get("has_vod"))));
     }
@@ -122,21 +130,27 @@ public final class GameCatalog {
 
   /** "Blue x Red · Tournament, round · jogo N" (no game number in a best of one). */
   static String label(
-      String blue, String red, String tournament, String round, int game, int bestOf) {
-    StringBuilder label = new StringBuilder(blue).append(" x ").append(red);
+      String blue,
+      String red,
+      String tournament,
+      String round,
+      int game,
+      int bestOf,
+      Language language) {
+    StringBuilder label = new StringBuilder(blue).append(language.pick(" x ", " vs ")).append(red);
     label.append(" · ").append(tournament);
-    String stage = round(round);
+    String stage = round(round, language);
     if (stage != null) {
       label.append(", ").append(stage);
     }
     if (bestOf > 1) {
-      label.append(" · jogo ").append(game);
+      label.append(language.pick(" · jogo ", " · game ")).append(game);
     }
     return label.toString();
   }
 
-  /** Leaguepedia's tab names, in Portuguese where there is a common word for them. */
-  static String round(String round) {
+  /** Leaguepedia's tab names, in the language's common word when there is one. */
+  static String round(String round, Language language) {
     if (round == null || round.isBlank()) {
       return null;
     }
@@ -144,17 +158,17 @@ public final class GameCatalog {
     if (numbered.matches()) {
       String word =
           switch (numbered.group(1)) {
-            case "Week" -> "semana";
-            case "Day" -> "dia";
-            default -> "rodada";
+            case "Week" -> language.pick("semana", "week");
+            case "Day" -> language.pick("dia", "day");
+            default -> language.pick("rodada", "round");
           };
       return word + " " + numbered.group(2);
     }
     return switch (round) {
       case "Finals" -> "final";
       case "Semifinals" -> "semifinal";
-      case "Quarterfinals" -> "quartas de final";
-      case "Tiebreakers" -> "desempate";
+      case "Quarterfinals" -> language.pick("quartas de final", "quarterfinals");
+      case "Tiebreakers" -> language.pick("desempate", "tiebreaker");
       default -> round.toLowerCase(java.util.Locale.ROOT);
     };
   }

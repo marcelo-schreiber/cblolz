@@ -1,5 +1,6 @@
 package com.cblolz.analyst;
 
+import com.cblolz.Language;
 import com.cblolz.analyst.LlmClient.Message;
 import com.cblolz.query.QueryResult;
 import com.cblolz.query.QueryResult.Truncation;
@@ -69,7 +70,7 @@ final class AnswerPrompt {
    * the notes.
    */
   static int worstCaseTokens(int questionTokens, int sqlReplyTokens) {
-    return PromptTokens.system(SqlPrompt.answerSystem())
+    return PromptTokens.system(SqlPrompt.answerSystem(Language.ENGLISH))
         + questionTokens
         + sqlReplyTokens
         + MAX_COLUMNS_BYTES
@@ -108,14 +109,19 @@ final class AnswerPrompt {
    * @param heatMap whether the rows are the counts by region of a {@link HeatMap}, not the SQL's
    */
   static List<Message> messages(
-      String question, SqlPlan plan, QueryResult result, Shown shown, boolean heatMap) {
+      String question,
+      Language language,
+      SqlPlan plan,
+      QueryResult result,
+      Shown shown,
+      boolean heatMap) {
     Set<Truncation> truncations = EnumSet.noneOf(Truncation.class);
     truncations.addAll(result.truncations());
     if (shown.cut()) {
       truncations.add(Truncation.CELL_TEXT);
     }
     List<String> notes = new ArrayList<>();
-    truncations.forEach(t -> notes.add(QueryFeedback.note(t)));
+    truncations.forEach(t -> notes.add(QueryFeedback.note(t, Language.PORTUGUESE)));
     if (shown.count() < result.rows().size()) {
       notes.add(
           "Aqui aparecem só as primeiras %d de %d linhas do resultado."
@@ -134,7 +140,7 @@ final class AnswerPrompt {
     if (!notes.isEmpty()) {
       text.append("Notas: ").append(String.join(" ", notes)).append('\n');
     }
-    return List.of(Message.system(SqlPrompt.answerSystem()), Message.user(text.toString()));
+    return List.of(Message.system(SqlPrompt.answerSystem(language)), Message.user(text.toString()));
   }
 
   /**

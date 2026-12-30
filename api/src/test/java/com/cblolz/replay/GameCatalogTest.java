@@ -2,6 +2,7 @@ package com.cblolz.replay;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.cblolz.Language;
 import com.cblolz.query.DatabaseSchema;
 import com.cblolz.query.FixedQuery;
 import com.cblolz.query.QueryFailedException;
@@ -83,11 +84,15 @@ public class GameCatalogTest {
     assertThat(game.label()).isEqualTo("FURIA x LØS · CBLOL 2026 Split 2 Playoffs, final · jogo 5");
     assertThat(game.durationSeconds()).isEqualTo(2123);
     assertThat(game.hasVod()).isTrue();
-    assertThat(GameCatalog.label("A", "B", "CBLOL 2024 Split 1", "Week 3", 1, 1))
+    assertThat(
+            GameCatalog.label("A", "B", "CBLOL 2024 Split 1", "Week 3", 1, 1, Language.PORTUGUESE))
         .isEqualTo("A x B · CBLOL 2024 Split 1, semana 3");
-    assertThat(GameCatalog.round("Round 2")).isEqualTo("rodada 2");
-    assertThat(GameCatalog.round("Play-In Last Chance")).isEqualTo("play-in last chance");
-    assertThat(GameCatalog.round(null)).isNull();
+    assertThat(GameCatalog.label("A", "B", "CBLOL 2024 Split 1", "Week 3", 2, 3, Language.ENGLISH))
+        .isEqualTo("A vs B · CBLOL 2024 Split 1, week 3 · game 2");
+    assertThat(GameCatalog.round("Round 2", Language.PORTUGUESE)).isEqualTo("rodada 2");
+    assertThat(GameCatalog.round("Play-In Last Chance", Language.PORTUGUESE))
+        .isEqualTo("play-in last chance");
+    assertThat(GameCatalog.round(null, Language.PORTUGUESE)).isNull();
   }
 
   /** The answer writer reads names, not codes it could cite. */
@@ -102,10 +107,10 @@ public class GameCatalogTest {
     QueryResult numbers =
         new QueryResult(List.of(column("n", "BIGINT")), List.of(List.of(1L)), Set.of());
 
-    assertThat(catalog.withNames(rows).rows())
+    assertThat(catalog.withNames(rows, Language.PORTUGUESE).rows())
         .containsExactly(
             List.of("FURIA x LØS · CBLOL 2026 Split 2 Playoffs, final · jogo 5", "Tutsz"));
-    assertThat(catalog.withNames(numbers)).isSameAs(numbers);
+    assertThat(catalog.withNames(numbers, Language.PORTUGUESE)).isSameAs(numbers);
   }
 
   @Test

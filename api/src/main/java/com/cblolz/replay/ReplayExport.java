@@ -1,5 +1,6 @@
 package com.cblolz.replay;
 
+import com.cblolz.Language;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.io.OutputStream;
@@ -173,7 +174,8 @@ public final class ReplayExport {
                   (String) game.get("tournament"),
                   (String) game.get("round_name"),
                   ((Number) game.get("game_in_series")).intValue(),
-                  game.get("best_of") instanceof Number n ? n.intValue() : 1));
+                  game.get("best_of") instanceof Number n ? n.intValue() : 1,
+                  Language.PORTUGUESE));
           document.put("game", game);
           documents.put(id, document);
         });

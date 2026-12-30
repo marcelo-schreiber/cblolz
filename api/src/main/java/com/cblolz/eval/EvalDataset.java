@@ -1,5 +1,6 @@
 package com.cblolz.eval;
 
+import com.cblolz.Language;
 import com.cblolz.analyst.Chart;
 import com.cblolz.eval.EvalItem.Category;
 import com.cblolz.eval.EvalItem.Coded;
@@ -22,6 +23,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -61,6 +63,7 @@ public final class EvalDataset {
       @JsonProperty("verified") Boolean verified,
       @JsonProperty("must_not_contain") List<String> forbidden,
       @JsonProperty("chart") String chart,
+      @JsonProperty("language") Language language,
       @JsonProperty("notes") String notes) {}
 
   private EvalDataset() {}
@@ -144,7 +147,8 @@ public final class EvalDataset {
         Boolean.TRUE.equals(raw.orderMatters()),
         Boolean.TRUE.equals(raw.verified()),
         forbidden,
-        chart);
+        chart,
+        Objects.requireNonNullElse(raw.language(), Language.PORTUGUESE));
   }
 
   private static <E extends Enum<E> & Coded> E code(

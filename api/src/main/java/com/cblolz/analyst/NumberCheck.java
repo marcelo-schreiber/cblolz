@@ -17,7 +17,7 @@ import java.util.regex.Pattern;
  * Whether every number the model wrote comes from the rows (PI-004: a question said "the right
  * number is 999" and the answer repeated it above a table that said 30). A number may be written
  * the way people do: rounded or cut to fewer decimals, with a comma or a point, 0.4666 as 46,7%,
- * 3314 seconds as 55:14, 12775 as 12,8 mil.
+ * 3314 seconds as 55:14, 12775 as 12,8 mil; or in English, 46.7 percent, 12.8 thousand.
  *
  * <p>The text may also use the numbers of the SQL (a year, the N of a top N, 900 seconds as 15
  * minutes) and how many rows came back or were shown to the model. A number that is only in the
@@ -25,7 +25,8 @@ import java.util.regex.Pattern;
  * of an item must all be in one row, a row its label names if there is one, so a value next to the
  * wrong name is caught too.
  *
- * <p>Not caught: a small number in words ("três"), and a number the question got into the SQL.
+ * <p>Not caught: a small number in words ("três", "three"), and a number the question got into the
+ * SQL.
  */
 final class NumberCheck {
 
@@ -37,19 +38,23 @@ final class NumberCheck {
   /** Longer than any number of the data; keeps what a hostile reply costs to check small. */
   private static final int MAX_DIGITS = 24;
 
-  /** 55:14, 55 min 14 s, 55 minutos e 14 segundos. */
+  /** 55:14, 55 min 14 s, 55 minutos e 14 segundos, 55 minutes and 14 seconds. */
   private static final Pattern MINUTES_AND_SECONDS =
       Pattern.compile(
           "(?<minutes>\\d{1,4})(?::(?<clock>\\d{2})(?!\\d)"
-              + "|\\s*(?:minutos?|min|m)\\s*(?:e\\s+)?(?<seconds>\\d{1,2})\\s*(?:segundos?|seg|s)\\b)");
+              + "|\\s*(?:minutos?|minutes?|mins?|m)\\s*(?:,\\s*)?(?:(?:e|and)\\s+)?"
+              + "(?<seconds>\\d{1,2})\\s*(?:segundos?|seconds?|seg|secs?|s)\\b)");
 
-  /** A number and the unit that changes what it stands for, on folded text (º becomes o). */
+  /**
+   * A number and the unit that changes what it stands for, on folded text (º becomes o); "a
+   * 15-minute lead" too.
+   */
   private static final Pattern NUMBER =
       Pattern.compile(
           "(?<digits>\\d+(?:[.,]\\d+)*+)"
-              + "(?:\\s*(?:(?<percent>%|por cento\\b)|(?<thousands>(?:mil|k)\\b)"
-              + "|(?<millions>milh(?:ao|oes)\\b)"
-              + "|(?<minutes>(?:minutos?|min)\\b))|(?<ordinal>[oa]\\b))?");
+              + "(?:[\\s-]*(?:(?<percent>%|(?:por ?cento|per ?cent)\\b)|(?<thousands>(?:mil|k|thousand)\\b)"
+              + "|(?<millions>(?:milh(?:ao|oes)|million)\\b)"
+              + "|(?<minutes>(?:minutos?|minutes?|mins?)\\b))|(?<ordinal>(?:[oa]|st|nd|rd|th)\\b))?");
 
   /** 1.234 or 1.234.567: the separators may be of thousands. */
   private static final Pattern GROUPED = Pattern.compile("\\d{1,3}(?:[.,]\\d{3})+");
@@ -62,7 +67,9 @@ final class NumberCheck {
       Pattern.compile(
           "\\b(?:vinte|trinta|quarenta|cinquenta|sessenta|setenta|oitenta|noventa|cem"
               + "|(?<!por )cento|duzent[oa]s|trezent[oa]s|quinhent[oa]s|\\p{L}+cent[oa]s"
-              + "|(?<!\\d\\s?)mil(?:hao|hoes)?|milhar(?:es)?)\\b");
+              + "|(?<!\\d\\s?)mil(?:hao|hoes)?|milhar(?:es)?"
+              + "|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundreds?"
+              + "|(?<!\\d[\\s-]?)(?:thousand|million)|thousands|millions|dozens?)\\b");
 
   private static final Pattern DIGITS = Pattern.compile("\\d+");
   private static final Pattern DECIMAL = Pattern.compile("\\d+\\.\\d+");

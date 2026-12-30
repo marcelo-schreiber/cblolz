@@ -64,7 +64,7 @@ const Fields = v.object({
   items: v.fallback(listOf(Item), []),
   assumptions: v.fallback(Strings, []),
   data: v.nullish(Data, null),
-  /** What a limit cut from the result, in Portuguese. */
+  /** What a limit cut from the result, in the answer's language. */
   notes: v.fallback(Strings, []),
   chart: v.fallback(v.nullable(Chart), null),
   /** Where on the map the plays happened: the rows are then the counts by region. */

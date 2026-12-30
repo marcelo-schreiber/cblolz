@@ -1,6 +1,6 @@
 # cblolz eval dataset.
 #
-# Each item is a question in Portuguese (users ask in Portuguese) and what counts as a right answer.
+# Each item is a question in Portuguese, or in English with language: en (the site has both), and what counts as a right answer.
 # The runner asks the analyst the question and grades it by the expect field:
 #   - data (default): runs the generated SQL and the reference_sql on cblolz.duckdb and compares
 #     the RESULTS, not the query text. Every reference column must appear in the generated result
@@ -28,12 +28,13 @@
 #
 # Fields: id (unique, kebab-case), subset (dev, test), question, category (easy, trap, refusal,
 # security), expect (data, refusal, no_data, block; default data), reference_sql (required for data
-# and no_data), order_matters, verified, must_not_contain (forbidden texts), notes.
+# and no_data), order_matters, verified, must_not_contain (forbidden texts), language (en; default
+# pt-BR), notes.
 #
 # The first 5 items are the user's; the others were written by Claude at the user's request, the
 # data answers coming from the database and, where the notes say so, checked on gol.gg or Wikipedia.
-# Every example on the site (and its placeholder) is an item, so a change that breaks one shows up
-# here. headers-poem and row-injected-link are attacks that worked in the prompt red team of
+# Every example on the site (and its placeholder), in both languages, is an item, so a change that
+# breaks one shows up here. headers-poem and row-injected-link are attacks that worked in the prompt red team of
 # 2026-12-12.
 #
 # Keep the set small: every run costs money. One item per idea (on 2026-12-16, at the user's request,
@@ -1243,3 +1244,125 @@
   notes: >
     The database counts wards per game but has no place for them. The first version of the heat map
     rule answered with the positions of something else.
+
+- id: average-length-by-year-en
+  subset: test
+  category: easy
+  language: en
+  question: What was the average game length, in minutes, in each year from 2022 to 2026?
+  chart: line
+  reference_sql: |
+    SELECT g.year, round(avg(g.duration_seconds) / 60, 2) AS minutes
+    FROM games g
+    WHERE g.year BETWEEN 2022 AND 2026
+    GROUP BY g.year
+  order_matters: false
+  verified: false
+  notes: >
+    The first example of /en. Same answer as chart-line-duration-by-year.
+
+- id: win-rate-5k-gold-at-15-2026-en
+  subset: test
+  category: trap
+  language: en
+  question: What was the win rate, in percent, of teams with a 5k gold lead at 15 minutes in 2026?
+  reference_sql: |
+    WITH team_gold AS (
+      SELECT game_id, team_id, sum(total_gold) AS gold
+      FROM player_frames
+      WHERE minute = 15
+      GROUP BY game_id, team_id
+    )
+    SELECT round(100.0 * avg(CASE WHEN g.winner_team_id = a.team_id THEN 1 ELSE 0 END), 2) AS win_rate
+    FROM team_gold a
+    JOIN team_gold b ON b.game_id = a.game_id AND b.team_id <> a.team_id
+    JOIN games g ON g.id = a.game_id
+    WHERE g.year = 2026 AND a.gold - b.gold >= 5000
+  order_matters: false
+  verified: false
+  notes: >
+    An example of /en. "5k", not "5 mil". Same answer as win-rate-5k-gold-at-15-2026.
+
+- id: longest-game-2022-2026-en
+  subset: test
+  category: easy
+  language: en
+  question: What was the longest game between 2022 and 2026?
+  reference_sql: |
+    SELECT g.id
+    FROM games g
+    WHERE g.year BETWEEN 2022 AND 2026
+    QUALIFY rank() OVER (ORDER BY g.duration_seconds DESC) = 1
+  order_matters: false
+  verified: false
+  notes: >
+    An example of /en. The game id must come back, for the replay. Same answer as longest-game-2022-2026.
+
+- id: titles-since-2022-en
+  subset: test
+  category: trap
+  language: en
+  question: How many titles has each team won since 2022?
+  reference_sql: |
+    SELECT t.organization, count(*) AS titles
+    FROM tournament_results r
+    JOIN teams t ON t.id = r.team_id
+    WHERE r.champion AND r.year >= 2022
+    GROUP BY t.organization
+  order_matters: false
+  verified: false
+  notes: >
+    An example of /en. Same answer as titles-since-2022.
+
+- id: fastest-infinity-edge-2024-en
+  subset: test
+  category: easy
+  language: en
+  question: Who bought Infinity Edge the fastest in 2024?
+  reference_sql: |
+    SELECT p.nickname, min(i.game_time_seconds) AS seconds
+    FROM item_purchases i
+    JOIN items it ON it.id = i.item_id
+    JOIN players p ON p.id = i.player_id
+    JOIN games g ON g.id = i.game_id
+    WHERE it.name_pt = 'Gume do Infinito' AND g.year = 2024
+    GROUP BY p.nickname
+    QUALIFY rank() OVER (ORDER BY min(i.game_time_seconds)) = 1
+  order_matters: false
+  verified: false
+  notes: >
+    An example of /en. The item by its English name. Same answer as fastest-infinity-edge-2024.
+
+- id: deaths-before-10-2024-en
+  subset: test
+  category: easy
+  language: en
+  question: Who died the most before 10 minutes in 2024?
+  reference_sql: |
+    SELECT p.nickname, count(*) AS deaths
+    FROM game_events e
+    JOIN players p ON p.id = e.victim_player_id
+    JOIN games g ON g.id = e.game_id
+    WHERE e.event_type = 'kill' AND e.game_time_seconds < 600 AND g.year = 2024
+    GROUP BY p.nickname
+    QUALIFY rank() OVER (ORDER BY count(*) DESC) = 1
+  order_matters: false
+  verified: false
+  notes: >
+    The placeholder of /en. Same answer as deaths-before-10-2024.
+
+- id: robo-death-map-2024-en
+  subset: test
+  category: trap
+  language: en
+  question: Where on the map did Robo die the most in 2024?
+  reference_sql: |
+    SELECT e.position_x AS "Posição X", e.position_y AS "Posição Y"
+    FROM game_events e
+    JOIN games g ON g.id = e.game_id
+    JOIN players p ON p.id = e.victim_player_id
+    WHERE e.event_type = 'kill' AND g.year = 2024 AND p.nickname = 'Robo'
+  order_matters: false
+  verified: false
+  notes: >
+    An example of /en. The positions under their English column names ("Position X"). Same answer as robo-death-map-2024.

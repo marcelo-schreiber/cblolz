@@ -43,7 +43,7 @@ describe("ask", () => {
     expect(calls[0]!.url).toBe("https://api.example/api/ask");
     expect(calls[0]!.init?.method).toBe("POST");
     expect(calls[0]!.init?.credentials).toBe("omit");
-    expect(calls[0]!.init?.body).toBe(JSON.stringify({ question: "Quem?" }));
+    expect(calls[0]!.init?.body).toBe(JSON.stringify({ question: "Quem?", language: "pt-BR" }));
   });
 
   it("returns the API's error with its message and Retry-After", async () => {

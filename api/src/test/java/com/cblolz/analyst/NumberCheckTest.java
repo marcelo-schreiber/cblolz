@@ -50,7 +50,13 @@ class NumberCheckTest {
         "A duração média foi de 32,65, ou 32,6, ou 32,7 minutos.",
         "Ficou 9.310 de ouro atrás.",
         "Foi em 17/01/2026, na semana 2.",
-        "Não houve nenhum empate."
+        "Não houve nenhum empate.",
+        "They had 12,775 gold, or 12.8k, or 12.8 thousand.",
+        "They dealt 1.23 million damage.",
+        "The average share was 46.7%, or 46.7 percent.",
+        "The game lasted 55 minutes and 14 seconds.",
+        "The game lasted 55 minutes, 14 seconds.",
+        "It was the 2nd longest, a 55-minute game."
       })
   void aNumberOfTheRowsMayBeWrittenAsPeopleDo(String text) {
     NumberCheck check =
@@ -84,7 +90,12 @@ class NumberCheckTest {
         "O split 1 teve 30,5 jogos.",
         "O split 1 teve 30 jogos em 2024.",
         "O split 1 teve 30 jogos, o 4º maior.",
-        "O split 1 teve 30 jogos de 22 minutos e 5 segundos."
+        "O split 1 teve 30 jogos de 22 minutos e 5 segundos.",
+        "Split 1 had nine hundred ninety-nine games.",
+        "Split 1 had a thousand games.",
+        "Split 1 had 30 thousand games.",
+        "Split 1 had 30 games, the 4th most.",
+        "Split 1 had 30 games of 22 minutes and 5 seconds."
       })
   void aNumberFromNowhereIsRefused(String text) {
     assertThat(check(List.of(30)).accepts(text, ALL)).isFalse();

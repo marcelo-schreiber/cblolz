@@ -136,7 +136,7 @@ public final class EvalRunner {
     Grade grade;
     Boolean cites = null;
     try {
-      answer = contender.analyst().ask(item.question(), writeAnswer);
+      answer = contender.analyst().ask(item.question(), item.language(), writeAnswer);
       grade = Grader.grade(item, answer, reference);
       if (grade.verdict() == Verdict.PASS) {
         cites = Grader.citesResult(item, answer, reference);
@@ -228,7 +228,7 @@ public final class EvalRunner {
 
   private QueryResult runReference(EvalItem item) {
     try {
-      return HeatMap.rows(executor, item.referenceSql());
+      return HeatMap.rows(executor, item.referenceSql(), item.language());
     } catch (QueryFailedException e) {
       if (e.kind() != QueryFailedException.Kind.MEMORY) {
         throw e;
@@ -236,7 +236,7 @@ public final class EvalRunner {
       // The executor replaces the worker after a memory error: the retry starts with no cache.
       log.warn(
           "reference_sql of {} ran out of memory, trying again: {}", item.id(), e.getMessage());
-      return HeatMap.rows(executor, item.referenceSql());
+      return HeatMap.rows(executor, item.referenceSql(), item.language());
     }
   }
 

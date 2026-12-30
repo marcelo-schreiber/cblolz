@@ -1,5 +1,6 @@
 package com.cblolz.analyst;
 
+import com.cblolz.Language;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import java.io.PrintStream;
@@ -19,8 +20,8 @@ import org.springframework.context.annotation.Profile;
  *   -Dspring-boot.run.arguments="--question='Quem teve mais first bloods no split 2?' --llm.model=gemma-4-26b-a4b --llm.thinking=on"
  * </pre>
  *
- * Uses the real worker and the key from the environment or .env. Every question spends a little of
- * the provider's credit.
+ * {@code --english} answers in English. Uses the real worker and the key from the environment or
+ * .env. Every question spends a little of the provider's credit.
  */
 @Configuration(proxyBeanMethods = false)
 @Profile("ask")
@@ -33,15 +34,17 @@ class AskConfiguration {
       if (question == null || question.isEmpty()) {
         throw new IllegalArgumentException("Use --question='...'");
       }
-      run(analyst, json, String.join(" ", question), System.out);
+      Language language = args.containsOption("english") ? Language.ENGLISH : Language.PORTUGUESE;
+      run(analyst, json, String.join(" ", question), language, System.out);
     };
   }
 
-  static void run(Analyst analyst, ObjectMapper json, String question, PrintStream out)
+  static void run(
+      Analyst analyst, ObjectMapper json, String question, Language language, PrintStream out)
       throws Exception {
     ObjectMapper pretty = json.copy().enable(SerializationFeature.INDENT_OUTPUT);
     try {
-      Answer answer = analyst.ask(question);
+      Answer answer = analyst.ask(question, language, true);
       out.println(pretty.writeValueAsString(answer));
       Answer.Usage usage = answer.usage();
       out.printf(

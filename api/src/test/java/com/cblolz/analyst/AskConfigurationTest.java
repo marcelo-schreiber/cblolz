@@ -2,6 +2,7 @@ package com.cblolz.analyst;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.cblolz.Language;
 import com.cblolz.analyst.LlmProperties.Thinking;
 import com.cblolz.query.DatabaseSchema;
 import com.cblolz.query.QueryResult;
@@ -49,7 +50,11 @@ class AskConfigurationTest {
             new ObjectMapper());
     ByteArrayOutputStream out = new ByteArrayOutputStream();
     AskConfiguration.run(
-        analyst, new ObjectMapper(), "Teste?", new PrintStream(out, true, StandardCharsets.UTF_8));
+        analyst,
+        new ObjectMapper(),
+        "Teste?",
+        Language.PORTUGUESE,
+        new PrintStream(out, true, StandardCharsets.UTF_8));
     return out.toString(StandardCharsets.UTF_8);
   }
 

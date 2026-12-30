@@ -2,6 +2,7 @@ package com.cblolz.analyst;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.cblolz.Language;
 import com.cblolz.query.QueryResult;
 import com.cblolz.query.QueryResult.Column;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -59,7 +60,10 @@ class AnswerPromptTest {
     AnswerPrompt.Shown shown = shown(result);
 
     assertThat(shown.cut()).isFalse();
-    assertThat(AnswerPrompt.messages(" Quem? ", plan, result, shown, false).get(1).text())
+    assertThat(
+            AnswerPrompt.messages(" Quem? ", Language.PORTUGUESE, plan, result, shown, false)
+                .get(1)
+                .text())
         .isEqualTo(
             """
             Pergunta: Quem?
@@ -159,7 +163,10 @@ class AnswerPromptTest {
             Set.of(QueryResult.Truncation.values()));
     SqlPlan plan = new SqlPlan("SELECT 1", List.of(), null);
 
-    String text = AnswerPrompt.messages("P?", plan, result, shown(result), false).get(1).text();
+    String text =
+        AnswerPrompt.messages("P?", Language.PORTUGUESE, plan, result, shown(result), false)
+            .get(1)
+            .text();
 
     assertThat(bytes(text.substring(text.indexOf("Notas: "))))
         .isLessThan(AnswerPrompt.MAX_NOTES_BYTES);

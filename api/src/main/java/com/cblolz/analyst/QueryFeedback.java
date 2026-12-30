@@ -1,5 +1,6 @@
 package com.cblolz.analyst;
 
+import com.cblolz.Language;
 import com.cblolz.query.QueryException;
 import com.cblolz.query.QueryFailedException;
 import com.cblolz.query.QueryProblem;
@@ -116,12 +117,18 @@ public final class QueryFeedback {
   }
 
   /** The note that tells the user and the LLM what a limit cut from the result. */
-  public static String note(QueryResult.Truncation truncation) {
+  public static String note(QueryResult.Truncation truncation, Language language) {
     return switch (truncation) {
-      case ROWS -> "Mostrando só as primeiras linhas do resultado.";
-      case CELL_TEXT -> "Algum texto longo foi cortado.";
-      case LIST -> "Alguma lista longa foi cortada.";
-      case RESPONSE_SIZE -> "O resultado era grande demais e foi cortado.";
+      case ROWS ->
+          language.pick(
+              "Mostrando só as primeiras linhas do resultado.",
+              "Showing only the first rows of the result.");
+      case CELL_TEXT -> language.pick("Algum texto longo foi cortado.", "Some long text was cut.");
+      case LIST -> language.pick("Alguma lista longa foi cortada.", "Some long list was cut.");
+      case RESPONSE_SIZE ->
+          language.pick(
+              "O resultado era grande demais e foi cortado.",
+              "The result was too large and was cut.");
     };
   }
 
