@@ -28,7 +28,6 @@ const PORTUGUESE: readonly FaqItem[] = [
   },
 ];
 
-/** What is kept is here too: there is no /sobre in English yet. */
 const ENGLISH: readonly FaqItem[] = [
   {
     question: "What can I ask?",
@@ -36,32 +35,25 @@ const ENGLISH: readonly FaqItem[] = [
       "Anything about players, teams, champions, drafts, items, objectives and what happened minute by minute. It covers CBLOL from 2018 to 2024 and 2026, LTA South 2025 (CBLOL's name that year), the 2026 CBLOL Cup and the promotion series.",
   },
   {
-    question: "How does it work?",
-    answer:
-      "An AI turns the question into SQL, the site checks that it only reads data and runs it, and the AI writes the answer from the rows.",
-  },
-  {
     question: "Can the answer be wrong?",
     answer: "Yes. An AI writes the query, so check the table and the assumptions.",
   },
   {
-    question: "What do you keep?",
-    answer:
-      "The server logs your question and a code in place of your IP. Votes, comments and shared answers are stored. The question goes to an AI service, so leave personal data out. Cloudflare counts visits, without cookies.",
+    question: "Why did it take so long?",
+    answer: "The server is free and sometimes takes about 40 seconds to wake up.",
   },
   {
     question: "Are there limits?",
-    answer:
-      "5 questions a minute and 30 an hour. The server is free and sometimes takes about 40 seconds to wake up.",
+    answer: "5 questions a minute and 30 an hour.",
   },
 ];
 
 export const HOME_FAQ: Record<Locale, readonly FaqItem[]> = { "pt-BR": PORTUGUESE, en: ENGLISH };
 
-/** On /sobre: what only matters there, privacy first (the home links to it), then the same ones. What
+/** On /sobre and /about: what only matters there, privacy first (the home links to it), then the same ones. What
     its sections already say (what to ask, charts and replays, where the data comes from) is not asked
     again. */
-export const ABOUT_FAQ: readonly FaqItem[] = [
+const ABOUT_PORTUGUESE: readonly FaqItem[] = [
   {
     question: "O que fica guardado?",
     answer:
@@ -78,3 +70,26 @@ export const ABOUT_FAQ: readonly FaqItem[] = [
   },
   ...PORTUGUESE.slice(1),
 ];
+
+const ABOUT_ENGLISH: readonly FaqItem[] = [
+  {
+    question: "What do you keep?",
+    answer:
+      "The server logs your question and a code in place of your IP. If you say whether the answer is right, we also keep the answer and your comment. A shared answer is kept for whoever has the link. Your history stays in this browser.",
+  },
+  {
+    question: "Who else gets my data?",
+    answer:
+      "The question goes to an AI service, so leave personal data out. Cloudflare counts visits, without cookies.",
+  },
+  {
+    question: "Why does 2027 show up?",
+    answer: "It is the promotion series for a place in 2027, played in 2026.",
+  },
+  ...ENGLISH.slice(1),
+];
+
+export const ABOUT_FAQ: Record<Locale, readonly FaqItem[]> = {
+  "pt-BR": ABOUT_PORTUGUESE,
+  en: ABOUT_ENGLISH,
+};

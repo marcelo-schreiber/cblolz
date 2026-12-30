@@ -46,6 +46,7 @@
   /* Fonts */
   --font-display: "Cinzel Variable", "Cinzel Fallback", "Times New Roman", serif;
   --font-ui: "Rajdhani", "Rajdhani Fallback", system-ui, sans-serif;
+  --font-code: ui-monospace, monospace;
 
   /* Type scale */
   --text-xs: 13px;
@@ -77,7 +78,7 @@
   --content-max: 1240px;
   /* The replay needs three columns and a map: the page widens while it is open. */
   --replay-max: 1640px;
-  /* /sobre is for reading: narrower. */
+  /* /sobre and /about are for reading: narrower. */
   --about-max: 960px;
   --side-width: 360px;
   --target-min: 44px;

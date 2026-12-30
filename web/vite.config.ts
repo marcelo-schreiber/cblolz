@@ -9,11 +9,12 @@ const PAGES: Record<string, string> = {
   "/index.html": "/src/page/App.vue",
   "/en.html": "/src/page/App.vue",
   "/sobre.html": "/src/page/About.vue",
+  "/about.html": "/src/page/AboutEnglish.vue",
 };
 
 /**
  * Writes the pages into their HTML: search engines and the first paint do not wait for code. Only
- * App.vue is then taken over by the browser (main.ts); /sobre and the footer stay as written. The
+ * App.vue is then taken over by the browser (main.ts); /sobre, /about and the footer stay as written. The
  * language is the one of the file's <html lang>.
  */
 function prerender(): Plugin {
@@ -39,7 +40,7 @@ function prerender(): Plugin {
         locale.value = /<html lang="([^"]+)"/.exec(html)![1];
         const props = page.endsWith("App.vue") ? { options: { baseUrl: "" } } : {};
         const body = await render(page, props);
-        const footer = await render("/src/page/Footer.vue", { about: page.endsWith("About.vue") });
+        const footer = await render("/src/page/Footer.vue", { about: page.includes("/About") });
         return html.replace("<!--app-->", () => body).replace("<!--footer-->", () => footer);
       } finally {
         await vite.close();
@@ -99,7 +100,7 @@ export default defineConfig({
   },
   build: {
     target: "es2022",
-    rolldownOptions: { input: ["index.html", "en.html", "sobre.html"] },
+    rolldownOptions: { input: ["index.html", "en.html", "sobre.html", "about.html"] },
     // Small app: one CSS and one JS file, fonts hashed in assets/.
     assetsInlineLimit: 0,
   },
