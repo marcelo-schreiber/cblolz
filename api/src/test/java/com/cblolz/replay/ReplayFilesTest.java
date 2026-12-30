@@ -35,6 +35,9 @@ class ReplayFilesTest {
     assertThat(replay.get("players").get(0).get("side").asText()).isEqualTo("blue");
     assertThat(replay.get("players").get(0).get("role").asText()).isEqualTo("top");
     assertThat(replay.get("players").get(0).get("items").isArray()).isTrue();
+    assertThat(replay.get("draft")).hasSize(20);
+    assertThat(replay.get("draft").get(0).get("action").asText()).isEqualTo("ban");
+    assertThat(replay.get("draft").get(6).get("nickname").isTextual()).isTrue();
     assertThat(replay.get("events").size()).isPositive();
     assertThat(replay.get("events").get(0).has("killer")).isTrue();
     assertThat(replay.get("team_frames").size()).isEven().isPositive();

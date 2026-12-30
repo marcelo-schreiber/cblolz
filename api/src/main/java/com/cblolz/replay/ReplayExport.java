@@ -28,8 +28,8 @@ import org.duckdb.DuckDBDriver;
 /**
  * Writes the replay of every game ({@code GET /api/games/{id}/replay}), one compressed JSON
  * document each ({@link ReplayFiles} serves them): the game with its video links, the players, the
- * events, the gold per minute, each player per minute and the purchases. Runs once, with the
- * transform: a replay then costs the server a file read, and never the process that answers the
+ * draft, the events, the gold per minute, each player per minute and the purchases. Runs once, with
+ * the transform: a replay then costs the server a file read, and never the process that answers the
  * questions (RT-021).
  */
 public final class ReplayExport {
@@ -70,6 +70,16 @@ public final class ReplayExport {
         JOIN champions c ON c.id = s.champion_id
         WHERE s.game_id BETWEEN ? AND ?
         ORDER BY s.side, list_position(['top', 'jungle', 'mid', 'adc', 'support'], s.role)
+        """);
+    // The 20 bans and picks, in the draft's order (a missed ban has no champion).
+    PARTS.put(
+        "draft",
+        """
+        SELECT d.game_id, d.draft_order, d.action, d.side, d.champion, c.ddragon_key, p.nickname
+        FROM picks_bans d
+        LEFT JOIN champions c ON c.id = d.champion_id
+        LEFT JOIN players p ON p.id = d.player_id
+        WHERE d.game_id BETWEEN ? AND ? ORDER BY d.draft_order
         """);
     // Kills, objectives and structures, by time.
     PARTS.put(

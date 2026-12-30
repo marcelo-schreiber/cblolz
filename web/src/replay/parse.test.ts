@@ -15,10 +15,19 @@ describe("parseReplay", () => {
     expect(parse()?.players.map((p) => p.items)).toEqual(game.players.map((p) => p.items));
   });
 
+  it("reads a replay made before it had the draft", () => {
+    expect(parse()?.draft).toHaveLength(20);
+    const { draft: _, ...old } = game;
+    expect(parseReplay(old)?.draft).toEqual([]);
+  });
+
   it("lets nothing strange become a URL", () => {
     expect(parse({ ddragon_version: "../1" })).toBeNull();
     expect(parse({}, { items: ["../x"] })).toBeNull();
     expect(parse({}, { ddragon_key: "../../x" })?.players[0]!.ddragon_key).toBe("");
+
+    const purchase = { ...game.item_purchases[0], item_id: "../x" };
+    expect(parseReplay({ ...game, item_purchases: [purchase] })).toBeNull();
 
     const video = (url: unknown) => parse({ vod_url: url })?.game.vod_url;
     expect(video("https://www.youtube.com/watch?v=x")).toBe("https://www.youtube.com/watch?v=x");

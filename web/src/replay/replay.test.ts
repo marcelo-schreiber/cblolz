@@ -128,6 +128,42 @@ describe("the replay", () => {
     expect(rows()).toBe(happened);
   });
 
+  it("shows the draft in its order until the game starts, then the kills", async () => {
+    await open();
+
+    expect(words("[aria-pressed=true]")).toBe("Draft");
+    const picks = [...screen.querySelectorAll(".pick")];
+    expect(picks).toHaveLength(10);
+    expect(picks.slice(0, 4).map((p) => p.classList.contains("blue"))).toEqual([
+      true,
+      false,
+      false,
+      true,
+    ]);
+    expect(text(picks[0]!)).toMatch(/^1\s*K.Sante, LOUD, Robo$/);
+    expect(screen.querySelectorAll(".bans img")).toHaveLength(10);
+
+    await click('[aria-label="Próximo evento"]');
+    expect(words("[aria-pressed=true]")).toBe("Abates");
+  });
+
+  it("goes to the moment of a purchase", async () => {
+    await open(1500);
+    await click(".feed-tabs button:nth-child(3)");
+
+    await click(".players .red:last-child");
+    expect(words(".items .who")).toContain(game.players[9]!.nickname);
+    expect(screen.querySelectorAll(".players [aria-pressed=true]")).toHaveLength(1);
+    expect(screen.querySelectorAll(".bought .kept").length).toBeLessThanOrEqual(7);
+    const first = game.item_purchases.find((p) => p.nickname === game.players[9]!.nickname)!;
+    expect($(".stop:not(.later) img").title).toBe(first.item);
+    await click(".stop");
+    expect(time()).toBe(first.t);
+    // The tab chosen stays, whatever the time.
+    await press("input[type=range]", "Home");
+    expect(words(".feed-tabs [aria-pressed=true]")).toBe("Itens");
+  });
+
   it("plays at the chosen speed until paused, and stops when it leaves the page", async () => {
     vi.useFakeTimers({
       toFake: ["requestAnimationFrame", "cancelAnimationFrame", "performance"],

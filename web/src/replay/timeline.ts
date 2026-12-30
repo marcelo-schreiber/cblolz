@@ -1,6 +1,6 @@
 // One game being replayed, and what follows from it at any game time (seconds). Plain data and
 // plain functions of `t`: no framework, no DOM, no globals.
-import type { GameEvent, Player, PlayerFrame, Replay } from "./parse";
+import type { DraftStep, GameEvent, Player, PlayerFrame, Replay } from "./parse";
 
 export type Side = "blue" | "red";
 
@@ -20,6 +20,14 @@ export interface Kda {
   a: number;
 }
 
+/** One stop at the shop: when it began and ended, and what was bought, in order. */
+export interface Shopping {
+  t: number;
+  end: number;
+  /** `kept`: still held at the end, not used up, sold or built into another. */
+  items: { id: number; kept: boolean }[];
+}
+
 export interface TeamTally {
   gold: number;
   dragons: (string | null)[];
@@ -28,6 +36,9 @@ export interface TeamTally {
 }
 
 const DEAD_FOR = 12;
+
+/** Purchases this close to the one before are the same stop at the shop. */
+const SAME_STOP = 20;
 
 /**
  * Riot's Data Dragon art, straight from its CDN at the game's own patch. The version and the keys
@@ -47,6 +58,8 @@ export class Timeline {
   readonly game: Replay["game"];
   readonly duration: number;
   readonly players: Player[];
+  /** The bans and picks in order, or none. */
+  readonly draft: DraftStep[];
   /** Events worth a marker on the gold chart (no plates: dozens of them would be noise). */
   readonly markers: GameEvent[];
   /** The kinds of marker this game had: which objectives exist changes over the years. */
@@ -60,11 +73,13 @@ export class Timeline {
   private readonly framesByNick = new Map<string, PlayerFrame[]>();
   private readonly firstBuy = new Map<string, number>();
   private readonly itemNames = new Map<number, string>();
+  private readonly shoppingByNick = new Map<string, Shopping[]>();
 
   constructor(replay: Replay) {
     this.game = replay.game;
     this.duration = replay.game.duration_seconds;
     this.players = replay.players;
+    this.draft = replay.draft;
     this.playerByNick = new Map(replay.players.map((p) => [p.nickname, p]));
     this.markers = replay.events.filter((e) => e.event_type !== "turret_plate");
     this.objectives = new Set(this.markers.map((e) => e.event_type));
@@ -83,6 +98,31 @@ export class Timeline {
       const key = `${p.nickname}:${p.item_id}`;
       if (!this.firstBuy.has(key)) this.firstBuy.set(key, p.t);
       if (p.item) this.itemNames.set(p.item_id, p.item);
+      this.buy(p.nickname, p.t, p.item_id);
+    }
+    for (const player of this.players) this.markKept(player);
+  }
+
+  private buy(nickname: string, t: number, item: number) {
+    const stops = this.shoppingByNick.get(nickname) ?? [];
+    this.shoppingByNick.set(nickname, stops);
+    const last = stops.at(-1);
+    if (last && t - last.end <= SAME_STOP) {
+      last.items.push({ id: item, kept: false });
+      last.end = t;
+    } else stops.push({ t, end: t, items: [{ id: item, kept: false }] });
+  }
+
+  /** The latest purchase of each item of the final build: earlier ones went into others. */
+  private markKept(player: Player) {
+    const held = [...player.items];
+    for (const bought of this.shopping(player)
+      .flatMap((stop) => stop.items)
+      .reverse()) {
+      const i = held.indexOf(bought.id);
+      if (i < 0) continue;
+      bought.kept = true;
+      held.splice(i, 1);
     }
   }
 
@@ -186,6 +226,11 @@ export class Timeline {
     );
   }
 
+  /** Everything a player bought, stop by stop. */
+  shopping(player: Player): Shopping[] {
+    return this.shoppingByNick.get(player.nickname) ?? [];
+  }
+
   /* ---------- moving between events ---------- */
 
   /** The next (1) or previous (-1) marker from a time. */
@@ -214,9 +259,9 @@ export class Timeline {
     return this.itemNames.get(id) ?? `Item ${id}`;
   }
 
-  championImage(player: Player | undefined): string {
-    return player?.ddragon_key
-      ? `${DDRAGON}/${this.game.ddragon_version}/img/champion/${player.ddragon_key}.png`
+  championImage(of: { ddragon_key: string } | undefined): string {
+    return of?.ddragon_key
+      ? `${DDRAGON}/${this.game.ddragon_version}/img/champion/${of.ddragon_key}.png`
       : "";
   }
 

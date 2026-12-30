@@ -4,9 +4,9 @@ cblolz is a pocket CBLOL analyst: the user asks in Portuguese, an LLM writes SQL
 
 Folders: `api/` backend (Java, Maven, Dockerfile, scripts, evals, data; Render, Root Directory `api`), `web/` front end (Vite + TypeScript; Netlify, `netlify.toml` at the root, base `web`), `feedback/` Cloudflare Worker + D1 (right/wrong on answers, and the answers people share). `docs/SECURITY.md` is the public security summary. **Backend commands and paths are relative to `api/`.** History and the reasons behind past changes are in `git log`.
 
-## Status (2026-12-28)
+## Status (2026-12-30)
 
-Live and complete: data pipeline (Leaguepedia → raw JSON → DuckDB), sandboxed SQL, analyst loop, API, evals in CI, Docker on Render, feedback Worker, the HUD front end (Vue), charts in answers and the game replay. Data: Release `data-cblol-v6` (CBLOL 2018–2024, LTA South 2025, CBLOL 2026, promotions for 2018–2020, 2026 and 2027). Evals: 64 items, `dev` 100%, `test` 97% (2026-12-28). Next steps: **Roadmap**.
+Live and complete: data pipeline (Leaguepedia → raw JSON → DuckDB), sandboxed SQL, analyst loop, API, evals in CI, Docker on Render, feedback Worker, the HUD front end (Vue), charts in answers and the game replay. Data: Release `data-cblol-v6` (CBLOL 2018–2024, LTA South 2025, CBLOL 2026, promotions for 2018–2020, 2026 and 2027). Evals: 65 items, `dev` 91%, `test` 97% (2026-12-30, one round). Next steps: **Roadmap**.
 
 ## Language (user decision)
 
@@ -17,7 +17,7 @@ Live and complete: data pipeline (Leaguepedia → raw JSON → DuckDB), sandboxe
 ## Stack (pinned versions)
 
 - **Always the latest LTS** of Java and Node (user request), pinned in `{api,web,feedback}/.tool-versions`.
-- Java 25 (Temurin; `--release 25` and enforcer; images pinned by digest), Maven Wrapper → Maven 3.10.2 (SHA-256 pinned). Spring Boot 4.2.1, duckdb_jdbc 2.0.1.0.
+- Java 25 (Temurin; `--release 25` and enforcer; images pinned by digest), Maven Wrapper → Maven 3.10.3 (SHA-256 pinned). Spring Boot 4.2.1, duckdb_jdbc 2.0.1.0.
 - Pins for Trivy findings: `libc6 libc-bin locales login passwd` in the final image's `apt-get install`; none above Spring Boot's BOM and no exception in `api/.trivyignore` since Boot 4.
 - **Jackson 2** in the app and its HTTP API (`spring-boot-jackson2`, `spring.http.converters.preferred-json-mapper`), though Boot 4 defaults to 3: moving is a rename over ~50 files. Boot has deprecated that module. On a Boot major, check every key of `application*.yml` against its metadata: a renamed one is ignored in silence (`server.error.*` became `spring.web.error.*`).
 - **No Spring AI** (2026-12-23): 1.1 crashes on Boot 4 (`NoSuchMethodError` on every call), and 2.x brings OpenAI's Java SDK (image +78 MB, app memory +50 MB, first question 9 s: refused by the user). `OpenAiLlmClient` makes the one call the app needs over Spring's RestClient.
@@ -91,7 +91,7 @@ The details of each area are in `.claude/rules/`. Claude Code loads a file when 
 
 ## Roadmap
 
-**Done**: 0–13 (pipeline, safe SQL, analyst, API, evals, Docker, Render, front end, feedback); 14.1 survey of older years; 14.2 untied from 2025; 14.3 2022–2024, 2026 and promotions; 14.4 titles, awards, tenures; 14.6 first batch (sales, level-ups, positions, spell casts, `team_frames`, `kill_participants`); VOD links (`data-cblol-v4`); 15 HUD redesign; 16.1 charts in answers; 16.2–16.4 replay (gold timeline with markers, minimap, kill feed, YouTube link).
+**Done**: 0–13 (pipeline, safe SQL, analyst, API, evals, Docker, Render, front end, feedback); 14.1 survey of older years; 14.2 untied from 2025; 14.3 2022–2024, 2026 and promotions; 14.4 titles, awards, tenures; 14.6 first batch (sales, level-ups, positions, spell casts, `team_frames`, `kill_participants`); VOD links (`data-cblol-v4`); 15 HUD redesign; 16.1 charts in answers; 16.2–16.4 replay (gold timeline with markers, minimap, kill feed, YouTube link); draft and item purchases in the replay (2026-12-30).
 
 **Next**:
 
@@ -100,5 +100,5 @@ The details of each area are in `.claude/rules/`. Claude Code loads a file when 
 - **14.7** Evals for every period: 2018–2021, renames and Cup vs split done on 2026-12-27; bo2 draws come with 14.5.
 - **Security**: nothing planned; what is open is in `api/security/open-findings.md` (local).
 - **14.6** more Riot fields (not chosen yet): `challenges` subset, skill order, surrenders, special kills.
-- **16** later: kill/death heatmaps across games (rows carry x, y), grouped/stacked bars, draft view (pick/ban order), player radar, item build timeline.
+- **16** later: kill/death heatmaps across games (rows carry x, y), grouped/stacked bars, player radar.
 - Later: Brazilians at Worlds/MSI; Turnstile on feedback; paid Render plan once the site is in use. Not now: games without Riot JSON.
