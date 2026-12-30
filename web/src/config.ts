@@ -22,3 +22,9 @@ export const MAX_QUESTION_LENGTH = 500;
 
 /** The source code, linked from both pages. */
 export const GITHUB_URL = "https://github.com/marcelo-schreiber/cblolz";
+
+/**
+ * Riot's Data Dragon art, straight from its CDN: the replay takes the game's own patch, whose
+ * version and keys parseReplay checked.
+ */
+export const DDRAGON = "https://ddragon.leagueoflegends.com/cdn";

@@ -59,7 +59,7 @@ class AnswerPromptTest {
     AnswerPrompt.Shown shown = shown(result);
 
     assertThat(shown.cut()).isFalse();
-    assertThat(AnswerPrompt.messages(" Quem? ", plan, result, shown).get(1).text())
+    assertThat(AnswerPrompt.messages(" Quem? ", plan, result, shown, false).get(1).text())
         .isEqualTo(
             """
             Pergunta: Quem?
@@ -159,7 +159,7 @@ class AnswerPromptTest {
             Set.of(QueryResult.Truncation.values()));
     SqlPlan plan = new SqlPlan("SELECT 1", List.of(), null);
 
-    String text = AnswerPrompt.messages("P?", plan, result, shown(result)).get(1).text();
+    String text = AnswerPrompt.messages("P?", plan, result, shown(result), false).get(1).text();
 
     assertThat(bytes(text.substring(text.indexOf("Notas: "))))
         .isLessThan(AnswerPrompt.MAX_NOTES_BYTES);

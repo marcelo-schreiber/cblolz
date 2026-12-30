@@ -1204,3 +1204,42 @@
     Since 2026 either side can pick first (Riot's First Selection rule); until 2026-12-30 the
     database had the blue side first in every game. 149 of 275 games, the same as the ban turns of
     Riot's match JSON.
+
+- id: robo-death-map-2024
+  subset: test
+  category: trap
+  question: Onde o Robo mais morreu no mapa em 2024?
+  reference_sql: |
+    SELECT e.position_x AS "Posição X", e.position_y AS "Posição Y"
+    FROM game_events e
+    JOIN games g ON g.id = e.game_id
+    JOIN players p ON p.id = e.victim_player_id
+    WHERE e.event_type = 'kill' AND g.year = 2024 AND p.nickname = 'Robo'
+  order_matters: false
+  verified: false
+  notes: >
+    A heat map: the SQL returns one row per death with its position, and the app counts them by
+    region of the map (HeatMap), for the reference as for the answer. An example of the home page.
+
+- id: jungle-positions-at-5-2026
+  subset: test
+  category: trap
+  question: Por onde os caçadores andam no mapa aos 5 minutos de jogo em 2026?
+  reference_sql: |
+    SELECT f.position_x AS "Posição X", f.position_y AS "Posição Y"
+    FROM player_frames f
+    JOIN games g ON g.id = f.game_id
+    WHERE f.minute = 5 AND f.role = 'jungle' AND g.year = 2026
+  order_matters: false
+  verified: false
+  notes: >
+    A heat map from the positions at each minute (player_frames), not from events.
+
+- id: ward-map-2024
+  subset: dev
+  category: refusal
+  question: Onde o Ceos mais colocou sentinelas no mapa em 2024?
+  expect: refusal
+  notes: >
+    The database counts wards per game but has no place for them. The first version of the heat map
+    rule answered with the positions of something else.

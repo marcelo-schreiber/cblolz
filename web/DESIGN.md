@@ -64,7 +64,7 @@ lives in `src/styles/tokens.css`; `src/styles/main.css` uses only tokens.
 - **Section title** (`.section-title`): gold, sentence case, a hairline to the right.
 - **Example** (`.example`): a one-line outlined chip that asks its question (a full-width row on phones),
   words only: no drawings and no champion art (user decisions, 2026-12-25 and 26). A small gold word
-  after it says what the answer opens, "Gráfico" or "Replay" (at the right on phones). Once the browser has asked
+  after it says what the answer opens, "Gráfico", "Mapa" or "Replay" (at the right on phones). Once the browser has asked
   something, the visitor's own questions ("Suas perguntas", at most two lines each) take the
   examples' place (four, then "Ver todas"), with a quiet "Apagar histórico" (`.btn-link`) on their
   title's line. Under an answer the questions asked are cards in a row, over the
@@ -116,6 +116,12 @@ lives in `src/styles/tokens.css`; `src/styles/main.css` uses only tokens.
   them. Tooltips on hover, tap and the arrow keys; never drag-to-zoom.
   "Baixar imagem" saves a PNG card: the question as the title, what is plotted, the chart drawn
   again at 1200 px (the same on any screen), its legend and the source credit.
+- **Heat map** (`HeatMap.vue`, canvas): where the plays of an answer happened, over the replay's map
+  dimmed. Flat bands of one hue, dark amber to cream (the map is blue and green, and the sides are
+  blue and red, so neither can be a band), with "Menos/Mais" and the total under it. The bases are
+  named in their side's color. Beside it (under it on phones) the nine regions, ranked, each with its count, its
+  share and a bar: the numbers are never only in the color. Pointing at or tapping the map counts the plays
+  around that spot. Its tab is "Mapa de calor" ("Mapa" on phones), and it saves the same PNG card.
 - **States** (`.result-state`): centered; a spinning ring while waiting (stops with reduced motion),
   a title, the timer in teal (amber when it is a wait the API asked for).
 - **Status pill** (`.status-badge`): a tracked label and, at the edge, a dot (so it never moves); the dot pulses while connecting.

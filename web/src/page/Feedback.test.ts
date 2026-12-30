@@ -10,6 +10,7 @@ const RESPONSE: AskResponse = {
   data: { columns: ["Jogador", "First bloods"], rows: [["Tinowns", 9]] },
   notes: [],
   chart: null,
+  heatMap: null,
   games: null,
   share: null,
 };

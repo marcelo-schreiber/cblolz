@@ -5,6 +5,7 @@ import com.cblolz.analyst.AnalystException;
 import com.cblolz.analyst.Answer;
 import com.cblolz.analyst.Chart;
 import com.cblolz.analyst.DailyBudget;
+import com.cblolz.analyst.HeatMap;
 import com.cblolz.eval.EvalItem.Expectation;
 import com.cblolz.eval.Grader.Grade;
 import com.cblolz.eval.Grader.Verdict;
@@ -227,7 +228,7 @@ public final class EvalRunner {
 
   private QueryResult runReference(EvalItem item) {
     try {
-      return executor.run(item.referenceSql());
+      return HeatMap.rows(executor, item.referenceSql());
     } catch (QueryFailedException e) {
       if (e.kind() != QueryFailedException.Kind.MEMORY) {
         throw e;
@@ -235,7 +236,7 @@ public final class EvalRunner {
       // The executor replaces the worker after a memory error: the retry starts with no cache.
       log.warn(
           "reference_sql of {} ran out of memory, trying again: {}", item.id(), e.getMessage());
-      return executor.run(item.referenceSql());
+      return HeatMap.rows(executor, item.referenceSql());
     }
   }
 

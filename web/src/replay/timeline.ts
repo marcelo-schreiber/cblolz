@@ -1,5 +1,6 @@
 // One game being replayed, and what follows from it at any game time (seconds). Plain data and
 // plain functions of `t`: no framework, no DOM, no globals.
+import { DDRAGON } from "../config";
 import type { DraftStep, GameEvent, Player, PlayerFrame, Replay } from "./parse";
 
 export type Side = "blue" | "red";
@@ -39,12 +40,6 @@ const DEAD_FOR = 12;
 
 /** Purchases this close to the one before are the same stop at the shop. */
 const SAME_STOP = 20;
-
-/**
- * Riot's Data Dragon art, straight from its CDN at the game's own patch. The version and the keys
- * were checked by parseReplay.
- */
-const DDRAGON = "https://ddragon.leagueoflegends.com/cdn";
 
 /** Items that turn into others without a purchase: as bought, then what they may end as. */
 const BECOMES = [

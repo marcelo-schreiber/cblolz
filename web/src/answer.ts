@@ -36,6 +36,15 @@ const Chart = v.object({
   series: v.nullish(v.string(), null),
 });
 
+/** How many plays fell in each square of the map, row by row from its top left. */
+const HeatMap = v.pipe(
+  v.object({
+    size: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(100)),
+    cells: v.array(v.pipe(v.number(), v.integer(), v.minValue(0))),
+  }),
+  v.check(({ size, cells }) => cells.length === size * size && cells.some((count) => count > 0)),
+);
+
 /** A games.id: letters, digits and underscores (it goes into a URL path). */
 export const GameId = v.pipe(v.string(), v.regex(/^[A-Za-z0-9_]{1,64}$/));
 
@@ -58,6 +67,8 @@ const Fields = v.object({
   /** What a limit cut from the result, in Portuguese. */
   notes: v.fallback(Strings, []),
   chart: v.fallback(v.nullable(Chart), null),
+  /** Where on the map the plays happened: the rows are then the counts by region. */
+  heatMap: v.fallback(v.nullish(HeatMap, null), null),
   /** What to send to share the answer (api: ShareTokens); null where sharing is off. */
   share: v.fallback(v.nullable(v.string()), null),
   /** Which game each row is about, when the rows name games (the replay opens from them). */
@@ -84,6 +95,7 @@ export type AskResponse = v.InferOutput<typeof Answer>;
 export type AnswerData = v.InferOutput<typeof Data>;
 export type AnswerItem = v.InferOutput<typeof Item>;
 export type AnswerChart = v.InferOutput<typeof Chart>;
+export type AnswerHeatMap = v.InferOutput<typeof HeatMap>;
 export type GameRef = v.InferOutput<typeof Game>;
 
 /** The answer, or null if the body is not one. */

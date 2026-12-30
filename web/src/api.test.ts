@@ -28,6 +28,7 @@ const OK = {
   data: { columns: ["player", "first_bloods"], rows: [["Disamis", 7]] },
   notes: [],
   chart: null,
+  heatMap: null,
   games: null,
   share: null,
 };
@@ -115,6 +116,15 @@ describe("parseAskResponse", () => {
       ["LOUD", 3],
     ],
   };
+
+  it("keeps a heat map only if it is a whole grid of counts", () => {
+    const parsed = (heatMap: unknown) => parseAskResponse({ answer: "a", data, heatMap })?.heatMap;
+    expect(parsed({ size: 2, cells: [1, 0, 0, 2] })).toEqual({ size: 2, cells: [1, 0, 0, 2] });
+    expect(parsed({ size: 2, cells: [1, 0, 0] })).toBeNull();
+    expect(parsed({ size: 2, cells: [1, 0, 0, -1] })).toBeNull();
+    expect(parsed({ size: 1, cells: [0] })).toBeNull();
+    expect(parsed({ size: 100_000, cells: [] })).toBeNull();
+  });
 
   it("keeps a chart only if it fits the rows", () => {
     const chart = { type: "bar", x: "Time", y: ["Títulos"], series: null };

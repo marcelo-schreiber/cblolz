@@ -23,6 +23,7 @@ function answer(overrides: Partial<AskResponse> = {}): AskResponse {
     data: { columns: ["player", "first_bloods"], rows: [["Disamis", 7]] },
     notes: [],
     chart: null,
+    heatMap: null,
     games: null,
     share: null,
     ...overrides,
@@ -56,6 +57,30 @@ describe("an answer", () => {
     expect(view.querySelector(".assumptions li")?.textContent).toBe("Considerei os playoffs.");
     expect(view.querySelector("code")).toBeNull();
     expect(view.querySelector(".answer-list")).toBeNull();
+  });
+
+  it("shows the regions of a heat map beside the map, without the total", async () => {
+    const view = show(
+      "Onde?",
+      answer({
+        data: {
+          columns: ["Região do mapa", "Vezes", "Parte (%)"],
+          rows: [
+            ["Rota do topo", 3, 75],
+            ["Rota do meio", 1, 25],
+            ["Mapa todo", 4, 100],
+          ],
+        },
+        heatMap: { size: 2, cells: [3, 0, 0, 1] },
+      }),
+    );
+    await vi.waitFor(() => expect(view.querySelector(".heat")).not.toBeNull());
+
+    expect([...view.querySelectorAll(".heat li .name")].map(text)).toEqual([
+      "Rota do topo",
+      "Rota do meio",
+    ]);
+    expect(text(view.querySelector(".heat .here"))).toBe("4 no total");
   });
 
   it("never turns what the LLM wrote into HTML", () => {

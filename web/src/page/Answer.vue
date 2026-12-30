@@ -67,11 +67,13 @@ const data = computed(() => {
 
 /** The chart's code did not load: the rows alone say the same. */
 const chartFailed = ref(false);
-const chart = computed(() =>
-  chartFailed.value
-    ? null
-    : resolveChart(response.chart ?? chartOfList(response.items, data.value), data.value),
-);
+const chart = computed(() => {
+  if (chartFailed.value) return null;
+  if (response.heatMap && data.value) {
+    return { type: "map" as const, heat: response.heatMap, data: data.value };
+  }
+  return resolveChart(response.chart ?? chartOfList(response.items, data.value), data.value);
+});
 
 /** One game (a play, or several rows of the same game): one button under the answer. */
 const single = computed(() => {

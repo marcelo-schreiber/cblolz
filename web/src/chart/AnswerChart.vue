@@ -5,6 +5,7 @@ import { useElementSize } from "@vueuse/core";
 import Chart from "chart.js/auto";
 import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from "vue";
 import { columnLabel } from "../format";
+import { CREDIT, save, titleLines } from "./card";
 import { COLORS, drawing } from "./options";
 import type { ResolvedChart } from "./resolve";
 
@@ -84,12 +85,6 @@ function onBlur() {
 
 /* ---------- "Baixar imagem" ---------- */
 
-/** At most two lines of the question. */
-function titleLines(text: string): string[] {
-  const lines = text.match(/\S{76}|\S.{0,74}(?=\s|$)/g) ?? [];
-  return lines.length > 2 ? [lines[0]!, `${lines[1]}…`] : lines;
-}
-
 /**
  * Saves the chart as a card to share: the question, what is plotted, the chart and the source (the
  * data's license asks for it). Drawn again at one width, so a phone's image is the same.
@@ -135,16 +130,13 @@ async function download(question: string) {
             ctx.fillStyle = COLORS.muted;
             ctx.font = "600 14px Rajdhani, sans-serif";
             ctx.textAlign = "left";
-            ctx.fillText("cblolz · Dados do Leaguepedia, CC BY-SA 3.0", 40, height - 28);
+            ctx.fillText(CREDIT, 40, height - 28);
           },
         },
       ],
     },
   );
-  const link = document.createElement("a");
-  link.href = card.toBase64Image();
-  link.download = "cblolz-grafico.png";
-  link.click();
+  save(card.toBase64Image());
   card.destroy();
 }
 defineExpose({ download });
