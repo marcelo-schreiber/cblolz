@@ -52,6 +52,8 @@ const BECOMES = [
   [3004, 3042],
   [3003, 3040],
   [3119, 3121],
+  // The stopwatch, broken once used.
+  [2420, 2421],
   // The support's, before and since 2024.
   [3850, 3851, 3853],
   [3854, 3855, 3857],
@@ -140,15 +142,18 @@ export class Timeline {
   /** The latest purchase of each item of the final build: earlier ones went into others. */
   private markKept(player: Player) {
     const purchases = this.shopping(player).flatMap((stop) => stop.items);
-    const held = player.items.map((id) =>
-      purchases.some((bought) => bought.id === id) ? id : (BOUGHT_AS.get(id) ?? id),
-    );
+    const held = player.items.map((id) => this.boughtAs(player, id));
     for (const bought of purchases.reverse()) {
       const i = held.indexOf(bought.id);
       if (i < 0) continue;
       bought.kept = true;
       held.splice(i, 1);
     }
+  }
+
+  /** The id a final item was bought with: its own, unless the player only bought what became it. */
+  private boughtAs(player: Player, id: number): number {
+    return this.firstBuy.has(`${player.nickname}:${id}`) ? id : (BOUGHT_AS.get(id) ?? id);
   }
 
   clamp(t: number): number {
@@ -243,12 +248,13 @@ export class Timeline {
     };
   }
 
-  /** Final build items that the player already had (first purchase of that item id). */
+  /** Final build items that the player already had (first purchase of that item id). One that
+      changed without a purchase is shown as bought until the end: when it changed is not known. */
   itemsAt(player: Player, t: number): number[] {
     if (t >= this.duration) return player.items;
-    return player.items.filter(
-      (id) => (this.firstBuy.get(`${player.nickname}:${id}`) ?? Infinity) <= t,
-    );
+    return player.items
+      .map((id) => this.boughtAs(player, id))
+      .filter((id) => (this.firstBuy.get(`${player.nickname}:${id}`) ?? Infinity) <= t);
   }
 
   /** Everything a player bought, stop by stop. */
