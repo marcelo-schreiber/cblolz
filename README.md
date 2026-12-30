@@ -4,7 +4,7 @@ A site that answers questions about CBLOL, the Brazilian League of Legends leagu
 
 **[cblolz.netlify.app](https://cblolz.netlify.app/)**
 
-![Two questions asked on the site. The first is titles per team since 2022, answered with a bar chart. The second is the longest game, whose replay plays on a map with the gold lead below](docs/demo.gif)
+![Two questions asked on the site. The first is titles per team since 2022, answered with a bar chart. The second is the longest game, whose replay opens on the draft, plays on a map with the gold lead below and lists what a player bought](docs/demo.gif)
 
 An LLM writes SQL for each question, and the SQL runs on a read-only DuckDB file with 2,075 games. The data goes inside the games. It has who killed whom and at what second, when each item was bought and where all ten players stood every minute.
 
