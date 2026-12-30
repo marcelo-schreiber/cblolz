@@ -25,6 +25,19 @@ describe("the game at a time", () => {
     }
   });
 
+  it("shows an item that changed without a purchase as it was bought", () => {
+    const replay = structuredClone(game) as unknown as Replay;
+    const player = replay.players[0]!;
+    player.items = [3042]; // Muramana, bought as Manamune.
+    replay.item_purchases = [
+      { nickname: player.nickname, t: 600, item: "Manamune", item_id: 3004 },
+    ];
+    const changed = new Timeline(replay);
+    expect(changed.itemsAt(player, 599)).toEqual([]);
+    expect(changed.itemsAt(player, 600)).toEqual([3004]);
+    expect(changed.itemsAt(player, END)).toEqual([3042]);
+  });
+
   it("interpolates gold and positions between the minutes", () => {
     const [from, to] = [timeline.goldDiffAt(20 * 60), timeline.goldDiffAt(21 * 60)];
     expect(timeline.goldDiffAt(20.5 * 60)).toBeCloseTo((from + to) / 2);
