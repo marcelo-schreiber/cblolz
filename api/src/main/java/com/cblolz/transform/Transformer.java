@@ -385,6 +385,7 @@ public final class Transformer {
           DraftRows.rows(
               id,
               draft,
+              riot,
               List.of(game.get("Team1"), game.get("Team2")),
               List.of(blue, red),
               dataDragon::championId,

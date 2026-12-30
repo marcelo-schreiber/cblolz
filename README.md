@@ -14,7 +14,7 @@ Here are some questions it can answer.
 - Quem comprou o Gume do Infinito mais rápido em 2024? (*Who bought Infinity Edge the fastest in 2024?*)
 - Qual a taxa de vitória de quem tinha 5 mil de ouro de vantagem aos 15 minutos em 2026? (*How often did a team with a 5k gold lead at 15 minutes win in 2026?*)
 
-It gets about 98% of its 64 eval questions right, and 97% of the 29 that never shaped the prompt. A question costs about US$ 0.0001, and the API runs on Render's free plan, with 512 MB of RAM and a tenth of a CPU.
+It gets about 94% of its 65 eval questions right, and 97% of the 30 that never shaped the prompt. A question costs about US$ 0.0001, and the API runs on Render's free plan, with 512 MB of RAM and a tenth of a CPU.
 
 ## How it works
 
@@ -81,14 +81,14 @@ Visitors can mark an answer right or wrong. After a manual review, a useful vote
 
 ## Accuracy
 
-Most eval questions have a reference SQL and pass when the rows match it. The others check that the app refuses what it should, or says it has no data. No LLM grades another. Of the 56 reference answers with data, 35 were checked against another site, usually [gol.gg](https://gol.gg).
+Most eval questions have a reference SQL and pass when the rows match it. The others check that the app refuses what it should, or says it has no data. No LLM grades another. Of the 57 reference answers with data, 35 were checked against another site, usually [gol.gg](https://gol.gg).
 
 | Questions | Accuracy | What it says |
 | --- | --- | --- |
-| 35 `dev` | 100% | The prompt was tuned on these, so this only shows that nothing broke |
-| 29 `test` | 97% | These only measure. Expect something near this on a new question |
+| 35 `dev` | 91% | The prompt was tuned on these. The three misses are questions it gets right on some runs only |
+| 30 `test` | 97% | These only measure. Expect something near this on a new question |
 
-Measured on 2026-12-28, with each question asked once. Runs vary by a few points. The miss in `test` listed nine kills instead of counting them. CI reruns the evals when the prompt, schema or data code changes, and fails below 82.5%.
+Measured on 2026-12-30, with each question asked once. Runs vary by a few points. The miss in `test` got the number of series between two teams wrong. CI reruns the evals when the prompt, schema or data code changes, and fails below 82.5%.
 
 The default model came from an earlier comparison, on 25 questions × 2 runs with only the 2025 data.
 

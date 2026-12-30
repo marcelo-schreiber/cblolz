@@ -393,13 +393,9 @@ class TimelineAndDraftTest {
   }
 
   @Test
-  void aDraftListedRedSideFirstIsSwappedBack() throws Exception {
+  void theRedSideCanDraftFirst() throws Exception {
     Path raw = copyFixture(dir);
-    Path file = raw.resolve("cargo/picks_and_bans.json");
-    ObjectMapper json = new ObjectMapper();
-    List<java.util.Map<String, String>> rows =
-        json.readValue(file.toFile(), new com.fasterxml.jackson.core.type.TypeReference<>() {});
-    json.writeValue(file.toFile(), rows.stream().map(DraftRows::swapSides).toList());
+    listRedSideFirst(raw);
     Path db = dir.resolve("cblolz.duckdb");
 
     transform(raw, db);
@@ -411,7 +407,39 @@ class TimelineAndDraftTest {
                     + " JOIN teams t ON t.id = p.team_id WHERE p.draft_order IN (1, 2)"
                     + " ORDER BY 1"))
         .containsExactly(
-            List.of("1", "blue", "Yone", "LOUD"), List.of("2", "red", "Skarner", "paiN Gaming"));
+            List.of("1", "red", "Skarner", "paiN Gaming"), List.of("2", "blue", "Yone", "LOUD"));
+    assertThat(query(db, "SELECT side FROM picks_bans WHERE action = 'pick' ORDER BY draft_order"))
+        .extracting(List::getFirst)
+        .containsExactly("red", "blue", "blue", "red", "red", "blue", "blue", "red", "red", "blue");
+  }
+
+  @Test
+  void stopsWhenRiotSaysTheOtherSideDraftedFirst() throws Exception {
+    Path raw = copyFixture(dir);
+    listRedSideFirst(raw);
+    int[][] turns = {{1, 3, 5, 8, 10}, {2, 4, 6, 7, 9}};
+    rewriteGameFile(
+        raw,
+        game -> {
+          for (int team = 0; team < 2; team++) {
+            ArrayNode bans = ((ObjectNode) game.path("teams").path(team)).putArray("bans");
+            for (int turn : turns[team]) {
+              bans.addObject().put("championId", 1).put("pickTurn", turn);
+            }
+          }
+        });
+
+    assertThatThrownBy(() -> transform(raw, dir.resolve("cblolz.duckdb")))
+        .hasMessageContaining(GAME)
+        .hasMessageContaining("disagree on who drafted first: paiN Gaming or LOUD");
+  }
+
+  /** Leaguepedia's Team1 is the team that drafts first: every Team1 field becomes Team2's. */
+  private static void listRedSideFirst(Path raw) throws Exception {
+    Path file = raw.resolve("cargo/picks_and_bans.json");
+    replace(file, "\"Team1", "\"was1");
+    replace(file, "\"Team2", "\"Team1");
+    replace(file, "\"was1", "\"Team2");
   }
 
   @Test
