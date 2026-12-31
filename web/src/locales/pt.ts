@@ -70,6 +70,7 @@ export default {
     NETWORK: "Sem conexão",
     BAD_RESPONSE: "Resposta inesperada",
     INVALID_QUESTION: "Pergunta inválida",
+    NOT_FOUND: "Não encontrado",
     other: "Algo deu errado",
   },
   /** The API writes its own in Portuguese: these are for what it did not say. */

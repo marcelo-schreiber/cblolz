@@ -20,7 +20,9 @@ const emit = defineEmits<{ ask: [question: string]; open: [id: string]; clear: [
 /** Whole conversations go, for good: the first press only asks. */
 const sure = ref(false);
 const { start, stop } = useTimeoutFn(() => (sure.value = false), 4_000, { immediate: false });
-function clear() {
+function clear(event: MouseEvent) {
+  // The second press of a double click came before the question could be read.
+  if (sure.value && event.detail > 1) return;
   sure.value = !sure.value;
   if (sure.value) start();
   else {

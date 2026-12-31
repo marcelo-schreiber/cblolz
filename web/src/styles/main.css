@@ -1311,10 +1311,10 @@ details.result-data > summary {
 /* The end of the answer before it stays in sight: nothing was lost. Its last row whole, or, on phones,
    only its frame's foot: never half a button. */
 .turn + .turn {
-  scroll-margin-top: calc(var(--space-8) + var(--space-6));
+  scroll-margin-top: calc(var(--space-8) + var(--space-7));
 }
 #app:has(.composer) .turn + .turn:last-child {
-  min-height: calc(100svh - 4 * var(--space-8) - var(--space-2));
+  min-height: calc(100svh - 4 * var(--space-8) - var(--space-5));
 }
 @media (max-width: 760px) {
   .turn + .turn {
@@ -1382,6 +1382,9 @@ details.result-data > summary {
   margin-top: var(--space-4);
   padding-top: var(--space-3);
   border-top: var(--line-width) solid var(--color-line-2);
+}
+.result-foot .btn-link {
+  font-size: var(--text-md);
 }
 .result-foot .share {
   min-height: calc(var(--space-6) + var(--space-1));
@@ -1457,9 +1460,10 @@ details.result-data > summary {
   .chart-kind {
     display: none;
   }
-  .tabs-row [role="tab"],
-  .tabs-row .btn-link {
+  .tabs-row [role="tab"] {
     letter-spacing: 0.06em;
+  }
+  .tabs-row :is([role="tab"], .btn-link) {
     white-space: nowrap;
   }
   .btn-ghost,

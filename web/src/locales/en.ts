@@ -71,6 +71,7 @@ const en: typeof pt = {
     NETWORK: "No connection",
     BAD_RESPONSE: "Unexpected answer",
     INVALID_QUESTION: "Invalid question",
+    NOT_FOUND: "Not found",
     other: "Something went wrong",
   },
   error: {

@@ -265,7 +265,11 @@ li rect {
 @media (max-width: 900px) {
   .heat {
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-5);
+    gap: var(--space-4);
+  }
+  /* The first region shows under it: there is a list. */
+  figure {
+    margin-inline: var(--space-4);
   }
 }
 </style>

@@ -309,7 +309,7 @@ describe("a replay from an answer", () => {
     await until(() => document.querySelector(".result-error") !== null);
 
     expect(api.replays).toEqual([`/api/games/${GAME}/replay`]);
-    expect($(".result-error .result-title").textContent).toBe("Algo deu errado");
+    expect($(".result-error .result-title").textContent).toBe("Não encontrado");
     await click("[data-back]");
     await until(() => document.querySelector("#replay-screen") === null);
 

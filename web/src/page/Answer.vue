@@ -103,7 +103,10 @@ const open = (game: GameRef, button: HTMLElement) => emit("watchGame", game, but
     <!-- A follow-up was written in full by the LLM: whoever asked sees what was answered. -->
     <p v-if="typed !== null" class="result-question">{{ t("answer.readAs") }} {{ question }}</p>
     <p v-if="origin" class="result-saved">{{ origin }}</p>
-    <p class="result-answer">{{ response.answer }}</p>
+    <!-- Over a chart no list follows: the ":" that announces one would hang. -->
+    <p class="result-answer">
+      {{ chart ? response.answer.replace(/:$/, "") : response.answer }}
+    </p>
     <p v-if="single" class="replay-open">
       <ReplayButton :game="single" @open="open" />
       <span class="replay-game">{{ gameName(single.label) }}</span>
