@@ -3,9 +3,10 @@ import type { Locale } from "../i18n";
 /**
  * The questions to start from: the label, the question and what its answer opens (said only when it
  * always does: each was asked several times with the real LLM; one with a single number has nothing
- * to say). Each one is a question of the evals (api/evals/dataset.yaml), and its answer is ready in
- * ready.json: a change here means running scripts/ready-answers.ts again. The English ones are the same
- * questions, in the order that asks the least about CBLOL first; ready.en.json has their answers.
+ * to say). Each one in Portuguese is a question of the evals (api/evals/dataset.yaml), and its answer
+ * is ready in ready.json: a change here means running scripts/ready-answers.ts again. The English ones
+ * are the same questions (two are in the evals in English too), in the order that asks the least about
+ * CBLOL first; ready.en.json has their answers.
  */
 type Example = readonly [string, string, ("chart" | "replay" | "map")?];
 export const EXAMPLES: Record<Locale, readonly Example[]> = {
