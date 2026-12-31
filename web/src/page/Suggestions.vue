@@ -52,6 +52,7 @@ function clear(event: MouseEvent) {
         <span>{{ t("page.clearHistory") }}</span>
         <span>{{ t("page.clearSure") }}</span>
       </button>
+      <span class="visually-hidden" role="status">{{ sure ? t("page.clearSure") : "" }}</span>
     </div>
     <ul class="examples-list" aria-labelledby="history-title">
       <li v-for="{ id, question, count } in all ? asked : asked.slice(0, FIRST)" :key="id">

@@ -138,7 +138,7 @@ lives in `src/styles/tokens.css`; `src/styles/main.css` uses only tokens.
 - Content up to `--content-max`. From 1100 px, the start is the question beside the FAQ
   (`--side-width`). A conversation takes their place, in its own column.
 - In a conversation, the top bar has the way back in its left corner, where the replay has its own
-  ("Voltar ao início"; "Voltar" on phones), and "Nova conversa", without a frame, as the composer is the one boxed action, at the right, by the status. The wordmark
+  ("Voltar ao início"; "Voltar" on phones), and "Nova conversa", without a frame, as the composer is the one boxed action, at the right edge, after the status (whose label changes width). The wordmark
   moves to the middle, or leaves below 1100 px, and goes to the start too.
 - `/sobre` is one reading column (`--about-max`), sections apart by their titles, no frames; the
   replay's picture alone takes the content's width, to be read. Its hex button leads to the question box. The home's top bar links to it and to GitHub (on phones GitHub

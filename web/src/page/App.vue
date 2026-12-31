@@ -150,7 +150,9 @@ watch(asking, async (now) => {
         <LanguageLink />
         <a class="nav-github" :href="GITHUB_URL" rel="noopener">GitHub</a>
       </span>
+      <!-- The button holds the edge: the label beside it changes width with every question. -->
       <span class="nav-end">
+        <StatusBadge :status="shown" />
         <button
           v-if="talk"
           class="btn-link new-question"
@@ -160,7 +162,6 @@ watch(asking, async (now) => {
         >
           {{ t("page.newQuestion") }}
         </button>
-        <StatusBadge :status="shown" />
       </span>
     </nav>
   </header>
