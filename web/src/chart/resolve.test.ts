@@ -71,7 +71,7 @@ describe("an answer without a chart of the model's", () => {
       ["Mago", 23, 2.15],
       ["tinowns", 372, 5.65],
     ];
-    expect(drawn(["Jogador", "Jogos", "KDA"], two)).toEqual(["bar", "Jogador", "Jogos"]);
+    expect(drawn(["Jogador", "Jogos"], two)).toEqual(["bar", "Jogador", "Jogos"]);
     const said: [string, string][] = [
       ["Mago", "2,15 KDA"],
       ["tinowns", "5,65 KDA"],
@@ -85,7 +85,12 @@ describe("an answer without a chart of the model's", () => {
     expect(drawn(["Ano", "KDA"], years)).toEqual(["line", "Ano", "KDA"]);
   });
 
-  it("gets none when no column is an amount", () => {
+  it("gets none when no column is clearly the amount", () => {
+    const two = [
+      ["Mago", 23, 2.15],
+      ["tinowns", 372, 5.65],
+    ];
+    expect(drawn(["Jogador", "Jogos", "KDA"], two)).toBeNull();
     const titles = [
       [2022, 1, "LOUD"],
       [2023, 2, "LOUD"],

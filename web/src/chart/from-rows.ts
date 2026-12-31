@@ -20,27 +20,32 @@ const isYear = (cell: unknown) =>
 export function chartOfRows(items: AnswerItem[], data: AnswerData | null): AnswerChart | null {
   if (!data || data.rows.length < 2) return null;
   const columns = data.columns.map((name, c) => ({ name, cells: data.rows.map((row) => row[c]) }));
-  const varied = columns.filter(({ cells }) => new Set(cells).size > 1);
-  const numbers = varied.filter(({ cells }) => cells.every((n) => typeof n === "number"));
-  const years = numbers.find(({ cells }) => cells.every(isYear));
+  const varies = ({ cells }: { cells: unknown[] }) => new Set(cells).size > 1;
+  const numbers = columns.filter(({ cells }) => cells.every((n) => typeof n === "number"));
+  const years = numbers.find((column) => varies(column) && column.cells.every(isYear));
   // A split's number says which one it is, not how much.
   const measures = numbers.filter((column) => column !== years && !/^split$/i.test(column.name));
-  const texts = varied.filter(({ cells }) => cells.every((s) => typeof s === "string" && s !== ""));
+  const texts = columns.filter(
+    (column) => varies(column) && column.cells.every((s) => typeof s === "string" && s !== ""),
+  );
 
   const listed = items.length === data.rows.length ? items : null;
   const names =
     texts.find(({ cells }) => listed?.every(({ label }, i) => label === cells[i])) ?? texts[0];
-  if (!names && years) {
-    const type = data.rows.length > 2 ? "line" : "bar";
-    return measures[0] ? { type, x: years.name, y: [measures[0].name], series: null } : null;
-  }
-  // What the list says of each name or, without that, what the rows are in order of.
-  const amounts = listed?.map(({ value }) => amount(value));
-  const said = measures.find(({ cells }) =>
-    amounts?.every((n, i) => n !== null && Math.abs(Number(cells[i]) - n) < 0.06),
-  );
-  const y = said ?? measures.find(({ cells }) => inOrder(cells as number[]));
-  return names && y ? { type: "bar", x: names.name, y: [y.name], series: null } : null;
+  const x = names ?? years;
+  if (!x) return null;
+
+  // What the list says of each row or, when it gives no amounts, the only column it can be.
+  const amounts = listed?.map(({ value }) => amount(value)) ?? [];
+  const told = amounts.length > 0 && !amounts.includes(null);
+  const [y, another] = told
+    ? measures.filter(({ cells }) =>
+        cells.every((n, i) => Math.abs(Number(n) - amounts[i]!) < 0.06),
+      )
+    : measures.filter((column) => varies(column) && (!names || inOrder(column.cells as number[])));
+  if (!y || !varies(y) || (another && !told)) return null;
+  const type = !names && data.rows.length > 2 ? "line" : "bar";
+  return { type, x: x.name, y: [y.name], series: null };
 }
 
 function inOrder(cells: number[]): boolean {
