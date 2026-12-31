@@ -5,13 +5,16 @@
  * as text only, as any answer.
  */
 import * as v from "valibot";
-import { Answer, listOf, type AskResponse } from "./answer";
+import { Answer, listOf } from "./answer";
 import { MAX_QUESTION_LENGTH } from "./config";
+import { Turn } from "./thread";
 
 /** A question and its answer: also what a shared link holds. */
 export const Saved = v.object({
   question: v.pipe(v.string(), v.maxLength(MAX_QUESTION_LENGTH)),
   response: Answer,
+  /** The questions it followed, oldest first; none in what was saved before there were any. */
+  previous: v.fallback(listOf(Turn), []),
 });
 const Stored = v.pipe(v.string(), v.parseJson(), listOf(Saved));
 
@@ -36,15 +39,11 @@ export function loadHistory(store: Storage | null = storage()): SavedAnswer[] {
 }
 
 /** Puts the answer first (a repeated question moves up) and returns the new list. */
-export function saveAnswer(
-  question: string,
-  response: AskResponse,
-  store: Storage | null = storage(),
-): SavedAnswer[] {
-  const list = [
-    { question, response },
-    ...loadHistory(store).filter((s) => s.question !== question),
-  ].slice(0, MAX_SAVED);
+export function saveAnswer(answer: SavedAnswer, store: Storage | null = storage()): SavedAnswer[] {
+  const list = [answer, ...loadHistory(store).filter((s) => s.question !== answer.question)].slice(
+    0,
+    MAX_SAVED,
+  );
   // A full storage drops the oldest answers until the list fits (or nothing is kept).
   for (let keep = list.length; keep > 0; keep--) {
     try {

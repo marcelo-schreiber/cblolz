@@ -246,7 +246,7 @@ a {
     grid-area: auto;
   }
   /* The box right above says it already. */
-  #result .result-question {
+  #result .result-question:not(.shown) {
     display: none;
   }
   .answering .ask-form {
@@ -447,7 +447,8 @@ a {
   display: grid;
   gap: var(--space-3);
 }
-textarea {
+textarea,
+.follow-up input {
   width: 100%;
   min-height: calc(var(--space-8) + var(--space-5));
   resize: none;
@@ -458,10 +459,12 @@ textarea {
   padding: var(--space-3) var(--space-4);
   font: 600 var(--text-xl) / 1.35 var(--font-ui);
 }
-textarea::placeholder {
+textarea::placeholder,
+.follow-up input::placeholder {
   color: var(--color-ink-3);
 }
-textarea:focus {
+textarea:focus,
+.follow-up input:focus {
   outline: var(--edge-width) solid var(--color-hex);
   outline-offset: var(--edge-width);
   border-color: var(--color-hex);
@@ -1371,6 +1374,66 @@ details.result-data > summary {
   color: var(--color-ink-2);
 }
 
+/* ---------- conversation ---------- */
+.thread {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1);
+  margin: 0 0 var(--space-4);
+  padding: 0 0 var(--space-3);
+  list-style: none;
+  border-bottom: var(--line-width) solid var(--color-line-2);
+}
+/* One line each, whole on hover. */
+.thread-turn {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  padding: var(--space-1) 0;
+  font: 600 var(--text-md) var(--font-ui);
+  color: var(--color-ink-2);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: none;
+  border: 0;
+}
+button.thread-turn {
+  color: var(--color-hex);
+  cursor: pointer;
+}
+button.thread-turn:hover {
+  text-decoration: underline;
+}
+button.thread-turn:disabled {
+  color: var(--color-ink-3);
+  cursor: default;
+}
+.follow-up {
+  margin-top: var(--space-5);
+  padding-top: var(--space-4);
+  border-top: var(--line-width) solid var(--color-line-2);
+}
+.follow-up .result-sub {
+  display: block;
+}
+.follow-up-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+.follow-up input {
+  flex: 1 1 280px;
+  width: auto;
+  min-width: 0;
+  min-height: 54px;
+}
+/* As the one at the top: asking never resizes it. */
+.follow-up .btn-hex {
+  min-width: 232px;
+  white-space: nowrap;
+}
+
 /* ---------- footer ---------- */
 .footer {
   border-top: var(--line-width) solid var(--color-gold-5);
@@ -1415,10 +1478,14 @@ details.result-data > summary {
   .btn-link,
   .btn-link.new-question,
   .example,
+  .thread-turn,
   .feedback-row,
   .tabs [role="tab"],
   summary {
     min-height: var(--target-min);
+  }
+  .follow-up .btn-hex {
+    flex: 1 1 100%;
   }
   .ask-row .btn-hex {
     flex: 1;

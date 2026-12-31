@@ -99,6 +99,12 @@ export function formatWait(seconds: number): string {
   return seconds < 3600 ? two(seconds, "min", "s") : two(Math.floor(seconds / 60), "h", "min");
 }
 
+/** What a button that asks says, by what holds it back. */
+export function askLabel(busy: boolean, cooldown: number): string {
+  if (busy) return t("ask.asking");
+  return cooldown > 0 ? t("ask.wait", { time: formatWait(cooldown) }) : t("ask.ask");
+}
+
 export const num = (v: number, decimals = 0): string =>
   v.toLocaleString(locale.value, { minimumFractionDigits: decimals, maximumFractionDigits: 2 });
 

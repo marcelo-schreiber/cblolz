@@ -15,10 +15,13 @@ import ChartTabs from "./ChartTabs.vue";
 import Feedback from "./Feedback.vue";
 import ReplayButton from "./ReplayButton.vue";
 import ShareButton from "./ShareButton.vue";
+import type { Turn } from "../thread";
 import type { PageOptions, Source } from "./use-asking";
 
-const { question, response, from, options, refused } = defineProps<{
+const { question, previous, response, from, options, refused } = defineProps<{
   question: string;
+  /** The questions it followed. */
+  previous: Turn[];
   response: AskResponse;
   from: Source;
   options: PageOptions;
@@ -96,7 +99,11 @@ const open = (game: GameRef, button: HTMLElement) => emit("watchGame", game, but
       <h2 class="section-title">{{ t("answer.title") }}</h2>
       <ShareButton v-if="shareable" :link :title="question" />
     </div>
-    <p class="result-question">{{ question }}</p>
+    <!-- A follow-up was written in full by the LLM: whoever asked sees what was answered. -->
+    <p v-if="previous.length > 0" class="result-question shown">
+      {{ t("answer.readAs") }} {{ question }}
+    </p>
+    <p v-else class="result-question">{{ question }}</p>
     <p v-if="origin" class="result-saved">{{ origin }}</p>
     <p class="result-answer">{{ response.answer }}</p>
     <p v-if="single" class="replay-open">
