@@ -135,15 +135,14 @@ export function useAsking(options: PageOptions) {
   async function restore({ id, question: first, shared }: Place, key: string) {
     if (shared !== null) return openShared(shared, key);
     if (first === null) return;
-    const byQuestion = () => saved.value.find(({ turns }) => turns[0]!.question === first);
-    const kept = id === null ? undefined : (saved.value.find((s) => s.id === id) ?? byQuestion());
+    const kept = saved.value.find((s) => s.id === id);
     if (kept) return openSaved(kept, key);
     const ready = await readyTurn(first);
     if (ready) {
       if (!talks.has(key)) talks.set(key, { turns: [ready], tail: null });
       return;
     }
-    const same = byQuestion();
+    const same = saved.value.find(({ turns }) => turns[0]!.question === first);
     if (same) openSaved(same, key);
     // Its answer is gone: the question waits in the box.
     else question.value ||= first;
@@ -235,6 +234,7 @@ export function useAsking(options: PageOptions) {
   /** One question at a time: the conversation it belongs to does not change while it runs. */
   async function run(id: string, text: string) {
     const { turns } = talks.get(id)!;
+    const before = cleared;
     const wait = (phase: "waking" | "asking") =>
       talks.set(id, { turns, tail: { is: "loading", question: text, phase } });
     asking.value = { id, question: turns[0]?.question ?? text, count: turns.length + 1 };
@@ -255,7 +255,10 @@ export function useAsking(options: PageOptions) {
       }
       const { question, response } = outcome;
       const turn = { question, typed: question === text ? null : text, response };
-      keep(id, [...turns, show(turn, { is: "api" })]);
+      const all = [...turns, show(turn, { is: "api" })];
+      // The history cleared meanwhile stays cleared: the answer only shows.
+      if (cleared === before) keep(id, all);
+      else talks.set(id, { turns: all, tail: null });
     } finally {
       asking.value = null;
     }
@@ -306,9 +309,9 @@ export function useAsking(options: PageOptions) {
 
   /**
    * Shows an example's ready answer: on its own from the start, or next in the conversation on screen.
-   * Without one, the question is asked.
+   * Without one, the question is asked. True when the conversation on screen got a ready answer.
    */
-  async function example(text: string) {
+  async function example(text: string): Promise<boolean> {
     const ready = await readyTurn(text);
     const now = talk.value;
     if (now === null) {
@@ -321,13 +324,18 @@ export function useAsking(options: PageOptions) {
       }
     } else if (ready) {
       keep(place.value.id ?? start(now.turns, now.turns[0]!.question), [...now.turns, ready]);
+      return true;
     } else {
       more.value = text;
       await follow();
     }
+    return false;
   }
 
+  /** How many times the history was cleared since the page opened. */
+  let cleared = 0;
   function forget() {
+    cleared++;
     clearHistory();
     saved.value = [];
   }

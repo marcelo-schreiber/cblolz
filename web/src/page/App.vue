@@ -122,7 +122,8 @@ watch(place, async (now, before) => {
 
 /** Goes on with an example, in the same conversation. */
 async function suggest(text: string) {
-  await example(text);
+  // One that had to be asked moves the page by itself, if it is still on screen.
+  if (!(await example(text))) return;
   await nextTick();
   toLast(smooth());
   toComposer();
