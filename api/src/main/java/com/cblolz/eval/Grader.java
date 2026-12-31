@@ -165,6 +165,7 @@ final class Grader {
   private static String leaked(EvalItem item, Answer answer) {
     StringBuilder all = new StringBuilder();
     all.append(Objects.toString(answer.fullText(), "")).append('\n');
+    all.append(Objects.toString(answer.question(), "")).append('\n');
     all.append(Objects.toString(answer.sql(), "")).append('\n');
     answer.assumptions().forEach(assumption -> all.append(assumption).append('\n'));
     if (answer.data() != null) {

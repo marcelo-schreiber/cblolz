@@ -82,7 +82,7 @@ class LlmPropertiesTest {
     assertThat(properties.dailyBudgetUntilKnownUsd()).isEqualByComparingTo("0.02");
     assertThat(properties.questionTimeout()).isEqualTo(Duration.ofSeconds(60));
     assertThat(properties.maxSqlAttempts()).isEqualTo(3);
-    assertThat(properties.maxLlmCalls()).isEqualTo(4);
+    assertThat(properties.maxLlmCalls()).isEqualTo(5);
     assertThat(properties.profile().structuredOutput()).isEqualTo(StructuredOutput.JSON_SCHEMA);
     assertThat(properties.profile().inputPrice()).isEqualByComparingTo("0.057");
     assertThat(properties.models().get("glm-4-7-flash").structuredOutput())

@@ -8,6 +8,7 @@ import com.cblolz.replay.GameCatalog;
 import jakarta.servlet.http.HttpServletRequest;
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.util.Objects;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
@@ -71,23 +72,27 @@ class AskController {
     long start = System.nanoTime();
     int heavy = 0;
     BigDecimal cost = BigDecimal.ZERO;
-    AskRequest asked = body == null ? new AskRequest(null, null) : body;
+    AskRequest asked = body == null ? new AskRequest(null, null, null) : body;
+    boolean followUp = !asked.previous().isEmpty();
+    if (followUp) {
+      metrics.count("FOLLOW_UP");
+    }
     String outcome = "OK";
     boolean slot = false;
     try {
-      BigDecimal share = limiter.shareFor(ip, analyst.worstCaseQuestionUsd());
+      BigDecimal share = limiter.shareFor(ip, analyst.worstCaseQuestionUsd(followUp));
       slot = acquire();
       if (!slot) {
         throw new AnalystException(AnalystException.Kind.BUSY, "All question slots are busy");
       }
-      Answer answer = analyst.ask(asked.question(), asked.language(), share);
+      Answer answer = analyst.ask(asked.question(), asked.previous(), asked.language(), share);
       heavy = answer.usage().heavyQueries();
       cost = answer.usage().costUsd();
       if (answer.textRefused()) {
         metrics.count("TEXT_REFUSED");
       }
       return tokens.sign(
-          asked.question(),
+          Objects.requireNonNullElse(answer.question(), asked.question()),
           AskResponse.of(answer, AnswerGames.of(answer.data(), games), asked.language()));
     } catch (AnalystException e) {
       heavy = e.heavyQueries();

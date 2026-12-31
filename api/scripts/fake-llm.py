@@ -2,8 +2,8 @@
 """Fake OpenAI-compatible LLM, to test the app end to end without spending credit.
 
 On the call that asks for the SQL, it returns the text of the user's last question as the SQL:
-whoever asks picks the SQL, as if a prompt injection had worked. On the call that writes the
-answer, it returns a fixed text. Only listens on the given address; never touches the network.
+whoever asks picks the SQL, as if a prompt injection had worked. On the call that writes a follow-up
+in full, it returns the follow-up as it came; on the one that writes the answer, a fixed text. Only listens on the given address; never touches the network.
 
     scripts/fake-llm.py [port] [address]       # default: 18089 0.0.0.0
     docker run ... --add-host host.docker.internal:host-gateway \\
@@ -20,6 +20,7 @@ from urllib.parse import parse_qs, urlsplit
 # Markers in the app's prompts, which are in Portuguese.
 QUESTION_MARK = "Pergunta:"
 ANSWER_MARK = "SQL executado:"
+FOLLOW_UP_MARK = "\nNova pergunta:"
 
 
 def question_of(messages):
@@ -51,7 +52,10 @@ class Handler(BaseHTTPRequestHandler):
         messages = request.get("messages", [])
         # The call that writes the answer carries the executed SQL; the one asking for SQL does not.
         writes_answer = any(ANSWER_MARK in str(m.get("content")) for m in messages)
-        if not writes_answer:
+        follow_up = str(messages[-1].get("content")) if messages else ""
+        if FOLLOW_UP_MARK in follow_up:
+            content = json.dumps({"question": follow_up.split(FOLLOW_UP_MARK)[-1].strip()})
+        elif not writes_answer:
             sql = question_of(messages)
             content = json.dumps({"sql": sql, "assumptions": [], "cannot_answer": None})
         else:

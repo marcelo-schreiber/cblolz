@@ -24,10 +24,11 @@ production container), never against the live site.
 | Numbers in the written answer | each must be in the rows or, in the text only, in the SQL (a year, a top N) or be the row count (returned or shown to the model); an item's numbers must be in the row its label names. Otherwise the fixed sentence takes the text's or the list's place. Not covered: small numbers in words, and numbers the question got into the SQL |
 | Web addresses and handles | refused in cells, column names, answers and assumptions, unless a name in the database has one |
 | Invisible characters (right-to-left overrides, zero-width spaces) | removed from cells, column names and everything the model writes |
-| `max_tokens` | 768 on the SQL call, 2,048 on the answer call |
+| `max_tokens` | 768 on the SQL call, 2,048 on the answer call, 160 on the call that rewrites a follow-up |
 | The generated SQL | never leaves the API (it stays in the server log) |
 | Body sent to the provider | fixed list of parameters (configured model, messages, `max_tokens`, `temperature`, `seed`, `response_format`, `enable_thinking`); never tools or web search, which are billed separately. A test checks the body for each model |
-| Calls per question | up to 3 SQL attempts and 4 LLM calls, 20 s per call, 60 s per question, 15 s reserved for the answer |
+| Follow-up questions | a request may bring up to 2 earlier questions and answers (1,500 bytes); the server keeps none and treats them as text a visitor wrote. One LLM call turns them into a full question of up to 300 characters, and only that goes on to the SQL and the answer |
+| Calls per question | up to 3 SQL attempts and 5 LLM calls (one of them only for a follow-up), 20 s per call, 60 s per question, 15 s reserved for the answer |
 | Rows and column names sent to the model that writes the answer | up to 8 KB and 2 KB, always; what does not fit is cut, with a mark |
 | Spending | global daily cap of US$ 0.11; each call reserves its worst case before it is made (one token per byte of anything a visitor or the model wrote). After a restart, the API reads what the day already cost from the provider, and until it knows, only US$ 0.02 may be spent |
 | Chart and game of an answer | a chart names columns of the result, never values, and is dropped unless they exist and fit its type; which game a row is about is found in the rows (ids of real games), never in the model's text, and the game's name comes from the data |
@@ -44,13 +45,13 @@ built and again in the browser.
 | Limit | Default |
 | --- | --- |
 | Questions per IP | 5 per minute, 30 per hour, 1 at a time |
-| LLM spending per IP | US$ 0.01 per UTC day; a question starts only if what is left covers its worst case (~US$ 0.0074), and it can never spend more than what is left. Kept in memory: a restart clears it, and the global cap bounds that |
+| LLM spending per IP | US$ 0.0125 per UTC day; a question starts only if what is left covers its worst case (~US$ 0.0077), and it can never spend more than what is left. Kept in memory: a restart clears it, and the global cap bounds that |
 | `/api/status` and `/actuator/health` per IP | 120 per minute, then `429` until the minute turns |
 | Replays (`/api/games/{id}/replay`) per IP | 20 per minute, then `429` until the minute turns; no LLM and no database, each one is a file made at build time |
 | Wait after a query that ran out of memory or time, or left almost no memory | 1 min, doubling with each new one, up to 1 h |
 | Questions at the same time, across everyone | 2; the next one waits up to 10 s and gets `503 BUSY` with `Retry-After` |
 | SQL queries at the same time | 2 |
-| Request body | 4 KB, 5 s to arrive in full, 5 at the same time per IP, never in chunks |
+| Request body | 8 KB, 5 s to arrive in full, 5 at the same time per IP, never in chunks |
 | Question | up to 500 characters, no control characters (line breaks and tabs are fine) |
 | Headers | 8 KB |
 | Connections | 100 open, 20 queued, closed after 10 s of silence |

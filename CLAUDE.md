@@ -4,14 +4,14 @@ cblolz is a pocket CBLOL analyst: the user asks in Portuguese, an LLM writes SQL
 
 Folders: `api/` backend (Java, Maven, Dockerfile, scripts, evals, data; Render, Root Directory `api`), `web/` front end (Vite + TypeScript; Netlify, `netlify.toml` at the root, base `web`), `feedback/` Cloudflare Worker + D1 (right/wrong on answers, and the answers people share). `docs/SECURITY.md` is the public security summary. **Backend commands and paths are relative to `api/`.** History and the reasons behind past changes are in `git log`.
 
-## Status (2026-12-30)
+## Status (2026-12-31)
 
-Live and complete: data pipeline (Leaguepedia → raw JSON → DuckDB), sandboxed SQL, analyst loop, API, evals in CI, Docker on Render, feedback Worker, the HUD front end (Vue), charts and heat maps in answers and the game replay. Data: Release `data-cblol-v6` (CBLOL 2018–2024, LTA South 2025, CBLOL 2026, promotions for 2018–2020, 2026 and 2027). Evals: 75 items, `dev` 100%, `test` 95% (2026-12-30, one round). Next steps: **Roadmap**.
+Live and complete: data pipeline (Leaguepedia → raw JSON → DuckDB), sandboxed SQL, analyst loop, API, evals in CI, Docker on Render, feedback Worker, the HUD front end (Vue), charts and heat maps in answers and the game replay. Data: Release `data-cblol-v6` (CBLOL 2018–2024, LTA South 2025, CBLOL 2026, promotions for 2018–2020, 2026 and 2027). Evals: 68 items, `dev` 92%, `test` 84% (2026-12-31, one round). Next steps: **Roadmap**.
 
 ## Language (user decision)
 
 - **English (US)** for everything that does not reach the user: code, comments, logs, tests, scripts, CI, docs, this file, red team agents, the eval dataset's fields/ids/notes, reports.
-- **Portuguese (pt-BR)** for what the user sees or what talks to the LLM: the website, `answer`/`assumptions`/`message`, `SqlPrompt`, the schema COMMENTs, `analyst.QueryFeedback` (the query layer has no Portuguese) and the eval questions (7 are in English). Changing any of these changes accuracy: rerun the evals.
+- **Portuguese (pt-BR)** for what the user sees or what talks to the LLM: the website, `answer`/`assumptions`/`message`, `SqlPrompt`, the schema COMMENTs, `analyst.QueryFeedback` (the query layer has no Portuguese) and the eval questions (3 are in English). Changing any of these changes accuracy: rerun the evals.
 - **The site is also in English at `/en`** (user request, 2026-12-30: the CV link, for visitors who read no Portuguese). The page's words are in `web/src/locales/` (`web.md`), and the page sends its language with each question, which decides the answer's (`analyst.md`). The prompts and COMMENTs stay in Portuguese.
 - Database names and category values are English (`side` = 'blue', `role` = 'support', `league` = 'LTA South'); COMMENTs translate the question's terms.
 
@@ -97,6 +97,7 @@ The details of each area are in `.claude/rules/`. Claude Code loads a file when 
 **Next**:
 
 - **17** English for visitors from abroad: 17.1 the page and the replay at `/en` (done 2026-12-30); 17.2 answers in English (done 2026-12-30); 17.3 `/about`, the English `/sobre`, with one question followed from the SQL to the answer (done 2026-12-30).
+- **18** Follow-up questions and shared threads (approved 2026-12-31, one PR each): 18.1 the API and its evals (done 2026-12-31; the page does not send `previous` yet); 18.2 the page: a box under the answer to ask more, the earlier questions above it, "Entendi como: …"; 18.3 sharing a thread as not shared (default), link only or public, changed or removed from the same browser, with every answer signed by the API and existing links kept link-only; 18.4 `/comunidade` and `/community`, where a public thread shows **only after the user approves it** (user decision), pinned first, no comments, votes or names; 18.5 red team on the prompt and the site before the 2027 Cup.
 - **14.8** CBLOL 2027 Cup: the `Data refresh` workflow brings each round from 2027-01-25; the first PR needs the SEO/FAQ copy (the FAQ says 2027 is only the promotion).
 - **14.5** 2016–2017 (partial Riot JSON; 2018–2021 done on 2026-12-23): masteries instead of runes, bo2 draws, tiebreaker and relegation tabs.
 - **14.7** Evals for every period: 2018–2021, renames and Cup vs split done on 2026-12-27; bo2 draws come with 14.5.

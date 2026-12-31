@@ -37,6 +37,8 @@ public interface LlmClient {
     /** Write the SQL: JSON out, reasoning as configured. */
     SQL,
     /** Write the answer: plain text, never reasoning. */
-    ANSWER
+    ANSWER,
+    /** Write a follow-up question in full ({@link FollowUp}): a short JSON, never reasoning. */
+    FOLLOW_UP
   }
 }

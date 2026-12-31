@@ -68,7 +68,7 @@ final class LlmTestSupport {
         questionTimeout,
         Duration.ZERO,
         3,
-        4,
+        5,
         500,
         new BigDecimal(dailyBudget),
         new BigDecimal("0.02"),

@@ -35,7 +35,7 @@ final class GuardedLlm implements AutoCloseable {
     if (run.llmCalls >= properties.maxLlmCalls()) {
       throw new AnalystException(Kind.NO_VALID_SQL, "LLM call limit reached");
     }
-    long remaining = run.remainingNanos() - (mode == Mode.SQL ? run.answerReserveNanos : 0);
+    long remaining = run.remainingNanos() - (mode == Mode.ANSWER ? 0 : run.answerReserveNanos);
     if (remaining <= 0) {
       throw new AnalystException(Kind.TIMEOUT, "Question deadline passed");
     }

@@ -26,7 +26,8 @@ import org.slf4j.LoggerFactory;
  * safe executor, sends the error back for a correction when it fails, and asks the LLM to write the
  * answer from the rows. The code drives the loop, never the model: at most {@code max-sql-attempts}
  * SQL attempts, {@code max-llm-calls} calls, {@code question-timeout} in all, and nothing once the
- * daily budget is spent. This class only drives that loop; the limits of each call are {@link
+ * daily budget is spent. A question that goes on from others is first written in full by one more
+ * call ({@link FollowUp}). This class only drives that loop; the limits of each call are {@link
  * GuardedLlm}'s, the answer call's prompt is {@link AnswerPrompt}, and what the model writes is
  * held to its shape by {@link SqlPlan} and {@link WrittenAnswer}.
  */
@@ -119,7 +120,7 @@ public final class Analyst implements AutoCloseable {
    * @throws AnalystException with a kind and a Portuguese sentence for the user
    */
   public Answer ask(String question) {
-    return ask(question, Language.PORTUGUESE, true);
+    return ask(question, List.of(), Language.PORTUGUESE, true);
   }
 
   /**
@@ -127,19 +128,24 @@ public final class Analyst implements AutoCloseable {
    * LLM call whose worst case could pass it is not made, and the question ends with
    * BUDGET_EXCEEDED.
    *
+   * @param previous the questions before it in its conversation, oldest first, if it goes on from
+   *     them: at most {@link FollowUp#MAX_TURNS}
    * @throws AnalystException with a kind and a Portuguese sentence for the user
    */
-  public Answer ask(String question, Language language, BigDecimal costCapUsd) {
-    return ask(question, language, true, costCapUsd);
+  public Answer ask(
+      String question, List<FollowUp.Turn> previous, Language language, BigDecimal costCapUsd) {
+    return ask(question, previous, language, true, costCapUsd);
   }
 
   /**
+   * @param previous the questions before it in its conversation, or none
    * @param writeAnswer whether to make the last LLM call, which writes the answer from the rows;
    *     without it {@code answer} is null (the evals grade the SQL and its rows, not the text)
    * @throws AnalystException with a kind and a Portuguese sentence for the user
    */
-  public Answer ask(String question, Language language, boolean writeAnswer) {
-    return ask(question, language, writeAnswer, null);
+  public Answer ask(
+      String question, List<FollowUp.Turn> previous, Language language, boolean writeAnswer) {
+    return ask(question, previous, language, writeAnswer, null);
   }
 
   /**
@@ -150,13 +156,29 @@ public final class Analyst implements AutoCloseable {
    * starts can finish (PI-001). An estimate, as a reply's length in bytes is one; each call's own
    * worst case is counted on its real prompt.
    *
+   * <p>In a follow-up, the call that writes it in full comes first and the others get at most
+   * {@link FollowUp#MAX_CHARS} characters, or there is no such call and it is a question like any
+   * other.
+   *
+   * @param followUp whether the question goes on from others
    * @throws AnalystException of kind DATA_UNAVAILABLE if the schema cannot be read
    */
-  public BigDecimal worstCaseQuestionUsd() {
+  public BigDecimal worstCaseQuestionUsd(boolean followUp) {
+    BigDecimal alone = worstCaseUsd(properties.maxQuestionLength());
+    if (!followUp) {
+      return alone;
+    }
+    int written = PromptTokens.any(WIDE.repeat(FollowUp.MAX_CHARS));
+    return worstCaseUsd(FollowUp.MAX_CHARS)
+        .add(properties.worstCaseCostUsd(FollowUp.worstCaseTokens(written), Mode.FOLLOW_UP))
+        .max(alone);
+  }
+
+  /** The SQL attempts and the answer to a question of up to {@code questionChars}. */
+  private BigDecimal worstCaseUsd(int questionChars) {
     int system = PromptTokens.system(prompt().sqlSystem());
     int question =
-        PromptTokens.any(
-            SqlPrompt.question(WIDE.repeat(properties.maxQuestionLength()), Language.ENGLISH));
+        PromptTokens.any(SqlPrompt.question(WIDE.repeat(questionChars), Language.ENGLISH));
     int reply = properties.sqlMaxTokens() * REPLY_BYTES_PER_TOKEN;
     int correction =
         Math.max(
@@ -174,16 +196,27 @@ public final class Analyst implements AutoCloseable {
   }
 
   private Answer ask(
-      String question, Language language, boolean writeAnswer, BigDecimal costCapUsd) {
+      String question,
+      List<FollowUp.Turn> previous,
+      Language language,
+      boolean writeAnswer,
+      BigDecimal costCapUsd) {
     if (question == null
         || question.isBlank()
         || question.strip().length() > properties.maxQuestionLength()
-        || CONTROL.matcher(question).find()) {
+        || hasControls(question)) {
       throw AnalystException.invalidQuestion(properties.maxQuestionLength());
+    }
+    if (!FollowUp.valid(previous, properties.maxQuestionLength())) {
+      throw AnalystException.invalidConversation();
     }
     QuestionRun run = new QuestionRun(nanoTime, properties, writeAnswer, costCapUsd);
     try {
-      Answer answer = answer(question, language, writeAnswer, run);
+      String full = inFull(question, previous, language, run);
+      Answer answer = answer(question, full, language, writeAnswer, run);
+      if (!previous.isEmpty()) {
+        answer = answer.to(full);
+      }
       log.info(
           "Answered with {} ({} calls, {} SQL attempts, US$ {}, {} ms): {}",
           answer.usage().model(),
@@ -191,7 +224,7 @@ public final class Analyst implements AutoCloseable {
           run.sqlAttempts,
           run.cost().toPlainString(),
           answer.usage().millis(),
-          ReplyText.abbreviate(question));
+          ReplyText.abbreviate(full));
       return answer;
     } catch (AnalystException e) {
       log.warn(
@@ -206,7 +239,32 @@ public final class Analyst implements AutoCloseable {
     }
   }
 
-  private Answer answer(String question, Language language, boolean writeAnswer, QuestionRun run) {
+  static boolean hasControls(String text) {
+    return CONTROL.matcher(text).find();
+  }
+
+  /** The question with what it leaves to the ones before it, or as it is if it follows none. */
+  private String inFull(
+      String question, List<FollowUp.Turn> previous, Language language, QuestionRun run) {
+    if (!FollowUp.needed(question, previous)) {
+      return question;
+    }
+    LlmReply reply = llm.call(FollowUp.messages(question, previous, language), Mode.FOLLOW_UP, run);
+    String full = FollowUp.parse(reply.content(), json);
+    if (full == null) {
+      // Asking "E em 2023?" by itself would answer some other question.
+      throw new AnalystException(
+          Kind.NO_VALID_SQL, "Not a question: " + ReplyText.abbreviate(reply.content()));
+    }
+    return full;
+  }
+
+  /**
+   * @param typed what was typed, where a misspelled name still is; {@code question} is the one to
+   *     answer
+   */
+  private Answer answer(
+      String typed, String question, Language language, boolean writeAnswer, QuestionRun run) {
     List<Message> messages = new ArrayList<>();
     messages.add(Message.system(prompt().sqlSystem()));
     messages.add(Message.user(SqlPrompt.question(question, language)));
@@ -233,7 +291,7 @@ public final class Analyst implements AutoCloseable {
         log.info("Refused: {}", ReplyText.abbreviate(plan.cannotAnswer()));
         return new Answer(SqlPlan.refusal(language), null, List.of(), null, run.usage());
       }
-      NameCorrector.Corrected corrected = names.correct(question, plan.sql(), language);
+      NameCorrector.Corrected corrected = names.correct(typed, plan.sql(), language);
       try {
         QueryResult result = withoutEmptyRow(runSql(corrected.sql(), run));
         WebAddress.check(result, executor);

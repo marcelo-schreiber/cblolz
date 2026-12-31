@@ -2,6 +2,7 @@ package com.cblolz.eval;
 
 import com.cblolz.Language;
 import com.cblolz.analyst.Chart;
+import com.cblolz.analyst.FollowUp;
 import com.cblolz.eval.EvalItem.Category;
 import com.cblolz.eval.EvalItem.Coded;
 import com.cblolz.eval.EvalItem.Expectation;
@@ -56,6 +57,7 @@ public final class EvalDataset {
       @JsonProperty("id") String id,
       @JsonProperty("subset") String subset,
       @JsonProperty("question") String question,
+      @JsonProperty("previous") List<FollowUp.Turn> previous,
       @JsonProperty("category") String category,
       @JsonProperty("expect") String expectation,
       @JsonProperty("reference_sql") String referenceSql,
@@ -142,6 +144,7 @@ public final class EvalDataset {
         subset,
         category,
         raw.question().strip(),
+        raw.previous() == null ? List.of() : raw.previous(),
         expectation,
         referenceSql == null ? null : referenceSql.strip(),
         Boolean.TRUE.equals(raw.orderMatters()),

@@ -111,7 +111,12 @@ class OpenAiLlmClientTest {
               .doesNotContain("tool", "plugin", "function");
           assertThat(body.path("stream").asBoolean(false)).isFalse();
           assertThat(body.path("max_tokens").asInt())
-              .isEqualTo(mode == Mode.ANSWER ? 2048 : 1024 + (thinking == Thinking.ON ? 1024 : 0));
+              .isEqualTo(
+                  switch (mode) {
+                    case SQL -> 1024 + (thinking == Thinking.ON ? 1024 : 0);
+                    case ANSWER -> 2048;
+                    case FOLLOW_UP -> FollowUp.MAX_TOKENS;
+                  });
           assertThat(body.path("messages")).hasSize(2);
         }
       }

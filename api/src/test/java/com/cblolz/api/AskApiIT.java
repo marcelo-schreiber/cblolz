@@ -185,7 +185,7 @@ class AskApiIT {
     String site = "https://cblolz.netlify.app";
     HttpResponse<String> status = fromOrigin(site, "/api/status", null);
     HttpResponse<String> tooLarge =
-        fromOrigin(site, "/api/ask", "{\"question\": \"" + "x".repeat(5000) + "\"}");
+        fromOrigin(site, "/api/ask", "{\"question\": \"" + "x".repeat(9000) + "\"}");
     HttpResponse<String> missing = fromOrigin(site, "/api/nothing", null);
 
     assertThat(status.statusCode()).isEqualTo(200);
@@ -290,7 +290,7 @@ class AskApiIT {
       }
       CompletableFuture<Slow> tooLarge =
           CompletableFuture.supplyAsync(
-              () -> trickle("POST /api/ask", "application/json", "10.0.0.51", LENGTH + 8000, "{"),
+              () -> trickle("POST /api/ask", "application/json", "10.0.0.51", LENGTH + 9000, "{"),
               pool);
 
       List<Slow> results = sent.stream().map(CompletableFuture::join).toList();
