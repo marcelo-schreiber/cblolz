@@ -236,6 +236,8 @@ class AskControllerTest {
         new GZIPInputStream(new ByteArrayInputStream(Base64.getUrlDecoder().decode(token[0])))) {
       JsonNode shared = new ObjectMapper().readTree(json);
       assertThat(shared.get("question").asText()).isEqualTo("Quantos jogos?");
+      assertThat(shared.get("language").asText()).isEqualTo("pt-BR");
+      assertThat(Instant.parse(shared.get("at").asText())).isBefore(Instant.now().plusSeconds(1));
       assertThat(shared.at("/response/answer").asText())
           .isEqualTo("A LTA South 2025 teve 194 jogos.");
       assertThat(shared.at("/response/data/rows/0/0").asInt()).isEqualTo(194);
@@ -246,7 +248,8 @@ class AskControllerTest {
   void offersNoSharingWithoutAKeyAndRefusesAShortOne() {
     AskResponse response = AskResponse.of(answer(0), null, Language.PORTUGUESE);
 
-    assertThat(new ShareTokens("", new ObjectMapper()).sign("Quantos?", response))
+    assertThat(
+            new ShareTokens("", new ObjectMapper()).sign("Quantos?", Language.PORTUGUESE, response))
         .isSameAs(response);
     assertThatThrownBy(() -> new ShareTokens("short", new ObjectMapper()))
         .isInstanceOf(IllegalArgumentException.class)

@@ -15,12 +15,13 @@ function sign(shared: unknown, key: string): string {
 }
 
 const url = (path: string) => `https://w.example${path}`;
-const post = (token: unknown, env: Env, now = NOW) =>
+const post = (token: unknown, env: Env, now = NOW) => send({ token }, env, now);
+const send = (body: unknown, env: Env, now = NOW) =>
   handle(
     new Request(url("/share"), {
       method: "POST",
       headers: { "Content-Type": "application/json", Origin: SITE },
-      body: JSON.stringify({ token }),
+      body: JSON.stringify(body),
     }),
     env,
     now,
@@ -69,6 +70,46 @@ describe("a shared answer", () => {
     expect((await post(token(2), env)).status).toBe(429);
     expect((await post(token(1), env)).status).toBe(201);
     expect((await post(token(2), env, new Date("2026-12-30T00:00:01Z"))).status).toBe(201);
+  });
+
+  it("may be a conversation, which only who has its tokens makes public, hides or removes", async () => {
+    const env = fakeEnv({ LIMITER: fakeLimiter(100) });
+    const first = { ...SHARED, question: "Quem?" };
+    const tokens = [first, SHARED].map((shared) => sign(shared, env.SHARE_KEY));
+    const row = () => env.DB.sqlite.prepare("SELECT visibility, review FROM shares").all();
+
+    const shared = await send({ tokens, visibility: "public" }, env);
+    const { id, ...state } = (await shared.json()) as { id: string };
+    expect(state).toEqual({ visibility: "public", review: "pending" });
+    expect(await (await open(id, env)).json()).toEqual({ ...SHARED, earlier: [first] });
+
+    // Approved is what was seen then: the same link never holds another conversation.
+    env.DB.sqlite.exec("UPDATE shares SET review = 'approved'");
+    const other = sign({ ...SHARED, question: "Outra?" }, env.SHARE_KEY);
+    await send({ tokens: [other, tokens[1]], visibility: "link" }, env);
+    expect(row()).toEqual([{ visibility: "link", review: "approved" }]);
+    expect(await (await open(id, env)).json()).toEqual({ ...SHARED, earlier: [first] });
+
+    // The link says what the answer is, not its signature.
+    const forged = sign(SHARED, "another key");
+    expect((await send({ tokens: [forged], visibility: "none" }, env)).status).toBe(400);
+    expect((await send({ tokens: [forged, tokens[1]], visibility: "none" }, env)).status).toBe(400);
+    expect(row()).toHaveLength(1);
+    expect((await send({ tokens, visibility: "none" }, env)).status).toBe(201);
+    expect((await open(id, env)).status).toBe(404);
+  });
+
+  it("takes no more turns than a conversation has, nor other choices", async () => {
+    const env = fakeEnv();
+    const token = sign(SHARED, env.SHARE_KEY);
+    for (const body of [
+      { tokens: [], visibility: "link" },
+      { tokens: Array(11).fill(token), visibility: "link" },
+      { tokens: [token], visibility: "approved" },
+      { tokens: [token] },
+    ]) {
+      expect((await send(body, env)).status).toBe(400);
+    }
   });
 
   it("answers 404 for a link that leads nowhere", async () => {

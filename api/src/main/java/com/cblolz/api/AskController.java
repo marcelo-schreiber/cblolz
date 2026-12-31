@@ -93,6 +93,7 @@ class AskController {
       }
       return tokens.sign(
           Objects.requireNonNullElse(answer.question(), asked.question()),
+          asked.language(),
           AskResponse.of(answer, AnswerGames.of(answer.data(), games), asked.language()));
     } catch (AnalystException e) {
       heavy = e.heavyQueries();

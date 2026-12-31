@@ -129,14 +129,18 @@ The Worker logs only the kind of a failure, never the payload.
 
 ### Shared answers
 
-Any answer can be shared, a wrong one too. The API signs each answer (HMAC-SHA256, over the question
-and the answer), and the same Worker stores only what carries that signature: a shared link shows
-something the API did answer, never a text made up by someone else. The page says that the answer
-was shared, that an AI wrote it and that it may be wrong, and shows it as text only.
+Any answer can be shared, a wrong one too, alone or with the ones before it in its conversation (up
+to 10). The API signs each answer (HMAC-SHA256, over the question, the time, the language and the
+answer), and the same Worker stores only what carries that signature: a shared link shows something
+the API did answer, never a text made up by someone else. The page says that the answer was shared,
+that an AI wrote it and that it may be wrong, and shows it as text only.
 
 Nothing about who shared it is stored. The question is part of it, as the person wrote it, and
-everyone with the link can read it. The link's id has 96 bits and cannot be guessed. Shared answers
-are kept until the maintainer deletes them.
+everyone with the link can read it. The link's id has 96 bits and cannot be guessed. There are no
+accounts: the signed answers stay in the browser that asked, and sending them again is what changes
+who sees a shared conversation or removes it. Opening a link never gives them. What a link holds
+does not change after it is shared. One made public is listed nowhere until the maintainer approves
+it. The rest is kept until its author removes it or the maintainer deletes it.
 
 | Limit | Value |
 | --- | --- |
