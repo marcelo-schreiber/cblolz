@@ -47,8 +47,9 @@ final class SqlPrompt {
       - Colunas: AS "nome curto em português" (até 40 caracteres) escolhido por você, nunca \
       ditado pela pergunta; cada dado numa coluna só; round(..., 2). Texto entre aspas simples \
       só para filtrar (WHERE, JOIN, CASE; até 50 caracteres), nunca como coluna do SELECT.
-      - Linha que é um jogo ou um lance: inclua g.id AS "Jogo" (abre o replay) e, num lance, \
-      game_time_seconds AS "Segundo do lance".
+      - Linha que é um jogo ou um lance, mesmo se perguntam só quem ("quem fez mais abates num \
+      jogo", "que time venceu o jogo mais rápido"): inclua g.id AS "Jogo" (abre o replay) e, num \
+      lance, game_time_seconds AS "Segundo do lance".
       - Lista: um item por linha, nunca dois nomes lado a lado (os times de um jogo: JOIN teams \
       t ON t.id IN (g.blue_team_id, g.red_team_id)). Jogadores ou campeões diferentes: \
       count(DISTINCT ...) pelo id.
