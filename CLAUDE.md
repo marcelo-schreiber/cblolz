@@ -6,7 +6,7 @@ Folders: `api/` backend (Java, Maven, Dockerfile, scripts, evals, data; Render, 
 
 ## Status (2026-12-31)
 
-Live and complete: data pipeline (Leaguepedia → raw JSON → DuckDB), sandboxed SQL, analyst loop, API, evals in CI, Docker on Render, feedback Worker, the HUD front end (Vue), charts and heat maps in answers and the game replay. Data: Release `data-cblol-v6` (CBLOL 2018–2024, LTA South 2025, CBLOL 2026, promotions for 2018–2020, 2026 and 2027). Evals: 70 items, `dev` 92%, `test` 94% (2026-12-31, one round). Next steps: **Roadmap**.
+Live and complete: data pipeline (Leaguepedia → raw JSON → DuckDB), sandboxed SQL, analyst loop, API, evals in CI, Docker on Render, feedback Worker, the HUD front end (Vue), charts and heat maps in answers and the game replay. Data: Release `data-cblol-v6` (CBLOL 2018–2024, LTA South 2025, CBLOL 2026, promotions for 2018–2020, 2026 and 2027). Evals: 70 items, `dev` 92%, `test` 91% (2026-12-31, one round). Next steps: **Roadmap**.
 
 ## Language (user decision)
 
@@ -98,7 +98,7 @@ The details of each area are in `.claude/rules/`. Claude Code loads a file when 
 
 - **17** English for visitors from abroad: 17.1 the page and the replay at `/en` (done 2026-12-30); 17.2 answers in English (done 2026-12-30); 17.3 `/about`, the English `/sobre`, with one question followed from the SQL to the answer (done 2026-12-30).
 - **18** Follow-up questions and shared threads (approved 2026-12-31, one PR each): 18.1 the API and its evals (done 2026-12-31); 18.2 the page: a conversation is one continuous page with the box for the next question at its foot, "Entendi como: …" (done 2026-12-31); 18.3 sharing a thread as not shared (default), link only or public, changed or removed from the same browser, with every answer signed by the API and existing links kept link-only (the API and the Worker done 2026-12-31; the page comes after the Worker is deployed); 18.4 `/comunidade` and `/community`, where a public thread shows **only after the user approves it** (user decision), pinned first, no comments, votes or names; 18.5 red team on the prompt and the site before the 2027 Cup.
-- **14.8** CBLOL 2027 Cup: the `Data refresh` workflow brings each round from 2027-01-25; the first PR needs the SEO/FAQ copy (the FAQ says 2027 is only the promotion).
+- **14.8** CBLOL 2027 Cup: the `Data refresh` workflow brings each round from 2027-01-25; the first PR needs the SEO/FAQ copy (the FAQ item on 2027 being only the promotion is gone since 2026-12-31, user request).
 - **14.5** 2016–2017 (partial Riot JSON; 2018–2021 done on 2026-12-23): masteries instead of runes, bo2 draws, tiebreaker and relegation tabs.
 - **14.7** Evals for every period: 2018–2021, renames and Cup vs split done on 2026-12-27; bo2 draws come with 14.5.
 - **Security**: nothing planned; what is open is in `api/security/open-findings.md` (local).

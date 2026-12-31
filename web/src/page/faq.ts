@@ -64,10 +64,6 @@ const ABOUT_PORTUGUESE: readonly FaqItem[] = [
     answer:
       "A pergunta vai para um serviço de IA, com as duas anteriores se você perguntar mais sobre uma resposta. Então não escreva dados pessoais. A Cloudflare conta as visitas, sem cookies.",
   },
-  {
-    question: "Por que aparece 2027?",
-    answer: "É a promoção que vale vaga em 2027, jogada em 2026.",
-  },
   ...PORTUGUESE.slice(1),
 ];
 
@@ -81,10 +77,6 @@ const ABOUT_ENGLISH: readonly FaqItem[] = [
     question: "Who else gets my data?",
     answer:
       "The question goes to an AI service, with the two before it if you ask more about an answer. So leave personal data out. Cloudflare counts visits, without cookies.",
-  },
-  {
-    question: "Why does 2027 show up?",
-    answer: "It is the promotion series for a place in 2027, played in 2026.",
   },
   ...ENGLISH.slice(1),
 ];
