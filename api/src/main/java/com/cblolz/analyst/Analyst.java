@@ -56,6 +56,7 @@ public final class Analyst implements AutoCloseable {
   private final Sleeper sleeper;
   private final GuardedLlm llm;
   private final NameCorrector names;
+  private final Nicknames nicknames;
   private volatile SqlPrompt prompt;
 
   /** What the answer writer sees of the rows (game codes become their names). */
@@ -108,6 +109,7 @@ public final class Analyst implements AutoCloseable {
     this.llm = new GuardedLlm(llm, properties, budget);
     this.executor = executor;
     this.names = new NameCorrector(executor);
+    this.nicknames = new Nicknames(executor);
     this.properties = properties;
     this.json = json;
     this.nanoTime = nanoTime;
@@ -268,7 +270,7 @@ public final class Analyst implements AutoCloseable {
       String typed, String question, Language language, boolean writeAnswer, QuestionRun run) {
     List<Message> messages = new ArrayList<>();
     messages.add(Message.system(prompt().sqlSystem()));
-    messages.add(Message.user(SqlPrompt.question(question, language)));
+    messages.add(Message.user(SqlPrompt.question(question, language) + nicknames.hint(question)));
     String lastUserMessage = Kind.NO_VALID_SQL.userMessage();
     String lastDetail = "no SQL attempt";
     for (int attempt = 1; attempt <= properties.maxSqlAttempts(); attempt++) {

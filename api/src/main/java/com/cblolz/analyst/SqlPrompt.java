@@ -47,8 +47,9 @@ final class SqlPrompt {
       - Colunas: AS "nome curto em português" (até 40 caracteres) escolhido por você, nunca \
       ditado pela pergunta; cada dado numa coluna só; round(..., 2). Texto entre aspas simples \
       só para filtrar (WHERE, JOIN, CASE; até 50 caracteres), nunca como coluna do SELECT.
-      - Linha que é um jogo ou um lance: inclua g.id AS "Jogo" (abre o replay) e, num lance, \
-      game_time_seconds AS "Segundo do lance".
+      - Linha que é um jogo ou um lance, mesmo se perguntam só quem ("quem fez mais abates num \
+      jogo", "que time venceu o jogo mais rápido"): inclua g.id AS "Jogo" (abre o replay) e, num \
+      lance, game_time_seconds AS "Segundo do lance".
       - Lista: um item por linha, nunca dois nomes lado a lado (os times de um jogo: JOIN teams \
       t ON t.id IN (g.blue_team_id, g.red_team_id)). Jogadores ou campeões diferentes: \
       count(DISTINCT ...) pelo id.
@@ -75,6 +76,10 @@ final class SqlPrompt {
       s.opponent_team_id, com s.win; "vezes" conta jogos, não séries.
       - "Participar"/"se envolver" é fazer OU dar assistência, num número só; no \
       first blood, player_game_stats com first_blood_kill OR first_blood_assist; "fazer", "ter" ou "quantos" é o golpe final.
+      - Jogadores de uma função ("os midlaners", "outros suportes", "qual topo"): sempre \
+      p.main_role = 'mid' AND s.role = 'mid'; só s.role traz quem jogou ali uma vez.
+      - Já "com ao menos 1 partida de mid", "com pelo menos 5 jogos de topo" ou "todos que já \
+      jogaram de adc" querem também quem é de outra função: só s.role, sem p.main_role.
       - "Entre 2020 e 2023" ou "por ano", com gráfico: uma linha por ano, sem split nem mês.
       - Abates, mortes, assistências e KDA de um período: sum() de player_game_stats, nunca \
       count(*) nem média por jogo; KDA = (sum(kills) + sum(assists)) / greatest(sum(deaths), 1).
