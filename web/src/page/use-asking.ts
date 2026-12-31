@@ -124,6 +124,11 @@ export function useAsking(options: PageOptions) {
       ? ""
       : (now.question ??
         (seen?.is === "answer" ? seen.question : now.shared ? "" : (readAddress().question ?? "")));
+    if (seen?.is === "answer" && now.question !== null && seen.question !== now.question) {
+      // Answered while the visitor was elsewhere: its entry still had it as typed.
+      question.value = seen.question;
+      places.rename(seen.question);
+    }
     if (seen) return;
     if (now.shared !== null) void openShared(now.shared, key);
     else if (now.question !== null) void restore(now.question);
