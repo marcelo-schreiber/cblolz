@@ -121,12 +121,12 @@ class AnalystTest {
     llm.thenSql("SELECT count(*) AS n FROM games").then("Ok.");
     llm.thenSql("SELECT count(*) AS n FROM games").then("Ok.");
 
-    analyst().ask("Compare o jogador com nome \"TINOWNS\" com outros");
+    analyst().ask("Compare o jogador chamado \"TINOWNS\" com outros");
     analyst().ask("Qual jogador mais jogou com tinowns?");
 
     assertThat(llm.calls().get(0).messages().getLast().text())
         .isEqualTo(
-            "Pergunta: Compare o jogador com nome \"TINOWNS\" com outros\nEstá em players.nickname, com esta grafia: \"tinowns\".");
+            "Pergunta: Compare o jogador chamado \"TINOWNS\" com outros\nEstá em players.nickname, com esta grafia: \"tinowns\".");
     assertThat(llm.calls().get(2).messages().getLast().text())
         .isEqualTo("Pergunta: Qual jogador mais jogou com tinowns?");
   }

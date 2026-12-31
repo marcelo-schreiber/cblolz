@@ -21,12 +21,15 @@ final class Nicknames {
 
   private static final Logger log = LoggerFactory.getLogger(Nicknames.class);
 
+  /**
+   * The name is only looked ahead at, as in "o jogador chamado Mago" one of these follows another.
+   */
   private static final Pattern AFTER_PLAYER =
       Pattern.compile(
           "(?iu)\\b(?:jogador(?:a|es|as)?|players?|nome|name|nick(?:name)?|apelido|chamad[oa]|called)"
-              + "\\s+[\"'“‘]?([\\p{L}\\p{N}]+)");
+              + "(?=\\s+[\"'“‘]?([\\p{L}\\p{N}]+))");
 
-  /** Keeps the line shorter than what the longest question reserves for wider letters. */
+  /** Enough to compare a few. Each call reserves its budget with the line already in the prompt. */
   private static final int MAX_NAMES = 3;
 
   private final SqlExecutor executor;

@@ -82,7 +82,7 @@ Visitors can mark an answer right or wrong. After a manual review, a useful vote
 
 ## Accuracy
 
-Most eval questions have a reference SQL and pass when the rows match it. The others check that the app refuses what it should, or says it has no data. No LLM grades another. Of the 60 reference answers with data, 31 were checked against another site, usually [gol.gg](https://gol.gg).
+Most eval questions have a reference SQL and pass when the rows match it. The others check that the app refuses what it should, or says it has no data. No LLM grades another. Of the 62 reference answers with data, 31 were checked against another site, usually [gol.gg](https://gol.gg).
 
 | Questions | Accuracy | What it says |
 | --- | --- | --- |
