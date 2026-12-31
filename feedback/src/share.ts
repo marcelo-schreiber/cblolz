@@ -9,8 +9,8 @@ import * as v from "valibot";
 /** The API's largest answer (256 KB of rows) as a token, or a conversation of ordinary ones. */
 export const MAX_SHARE_BYTES = 524_288;
 /** What the tokens may unpack to in all: bounds the memory, and D1 takes 2 MB a row. */
-const MAX_JSON_BYTES = 1_000_000;
-const MAX_TURNS = 10;
+const MAX_JSON_BYTES = 500_000;
+const MAX_TURNS = 50;
 
 /** Who opens it: nobody (it is removed), who has the link, or everyone once it is approved. */
 const Visibility = v.picklist(["none", "link", "public"]);

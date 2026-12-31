@@ -104,7 +104,7 @@ describe("a shared answer", () => {
     const token = sign(SHARED, env.SHARE_KEY);
     for (const body of [
       { tokens: [], visibility: "link" },
-      { tokens: Array(11).fill(token), visibility: "link" },
+      { tokens: Array(51).fill(token), visibility: "link" },
       { tokens: [token], visibility: "approved" },
       { tokens: [token] },
     ]) {
