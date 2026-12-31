@@ -77,6 +77,12 @@ function toLast(behavior: ScrollBehavior) {
   else turns[turns.length - 1]!.scrollIntoView({ behavior, block: "start" });
 }
 
+/** The next question can be written at once; on a phone the keyboard would cover the answer. */
+function toComposer() {
+  if (media("(pointer: coarse)")) (document.activeElement as HTMLElement | null)?.blur();
+  else composer.value?.focus();
+}
+
 /** "Nova conversa" led to the start: its box is next. */
 let writing = false;
 function askAnother() {
@@ -110,6 +116,8 @@ watch(place, async (now, before) => {
   } else if (before.game && opener?.isConnected && resultOf(now) === resultOf(before)) {
     opener.focus({ preventScroll: true });
   }
+  // Opened from the start: what was pressed is gone.
+  else if (resultOf(before) === "") toComposer();
 });
 
 /** Goes on with an example, in the same conversation. */
@@ -117,15 +125,14 @@ async function suggest(text: string) {
   await example(text);
   await nextTick();
   toLast(smooth());
+  toComposer();
 }
 
 watch(asking, async (now) => {
   if (now === null || now.id !== place.value.id) return;
   await nextTick();
   toLast(smooth());
-  // The next one can be written meanwhile; on a phone the keyboard would cover the answer.
-  if (media("(pointer: coarse)")) (document.activeElement as HTMLElement | null)?.blur();
-  else composer.value?.focus();
+  toComposer();
 });
 </script>
 
@@ -200,18 +207,13 @@ watch(asking, async (now) => {
         </div>
       </article>
     </section>
-    <AskForm
-      v-if="continues"
-      id="follow-up"
-      ref="composer"
-      v-model="more"
-      :busy
-      :cooldown
-      @submit="follow()"
-    />
     <!-- Here before the answer is: screen readers only tell what changes in a region they know. -->
     <p class="visually-hidden" role="status">{{ latest }}</p>
   </main>
+  <!-- As wide as the window, so out of the page's column. -->
+  <div v-if="continues" class="dock" :hidden="place.game !== null">
+    <AskForm id="follow-up" ref="composer" v-model="more" :busy :cooldown @submit="follow()" />
+  </div>
   <!-- A replay takes the screen on its own (three columns and a map need the whole width). -->
   <main v-if="place.game" id="replay-screen" class="replay-screen" tabindex="-1">
     <ReplayScreen

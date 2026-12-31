@@ -513,6 +513,9 @@ describe("the questions this browser asked", () => {
     await click("[data-home]");
     await until(atStart);
     await click("#history-clear");
+    // Whole conversations go: it asks first.
+    expect(localStorage.length).toBe(1);
+    await click("#history-clear");
     expect($("#examples").hidden).toBe(false);
     expect($("#history").hidden).toBe(true);
     expect(localStorage.length).toBe(0);

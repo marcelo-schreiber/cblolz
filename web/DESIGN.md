@@ -67,7 +67,7 @@ lives in `src/styles/tokens.css`; `src/styles/main.css` uses only tokens.
   after it says what the answer opens, "Gráfico", "Mapa" or "Replay" (at the right on phones). Once the browser has asked
   something, the visitor's own questions ("Suas conversas", at most two lines each) take the
   examples' place (four, then "Ver todas"), with "3 perguntas" in gold when the conversation has more than one and a
-  quiet "Apagar histórico" (`.btn-link`) on their title's line. A refusal shows the examples inside the
+  quiet "Apagar histórico" (`.btn-link`), which asks "Apagar tudo?" before it does, on their title's line. A refusal shows the examples inside the
   answer.
 - **Conversation** (`#conversation`): one column (`--talk-max`), as in any chat: what the visitor typed in a
   raised box at the right (`.said`), its answer in a frame under it, and the next question below. The box

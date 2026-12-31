@@ -17,6 +17,7 @@ const en: typeof pt = {
     questions: "{n} question | {n} questions",
     seeAll: "See all ({n})",
     clearHistory: "Clear history",
+    clearSure: "Clear all?",
     faq: "FAQ",
     faqMore: "Privacy and more questions",
     onlyCblol: "I only answer about CBLOL's games, teams and players. Try:",

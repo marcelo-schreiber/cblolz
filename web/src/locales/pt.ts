@@ -15,6 +15,7 @@ export default {
     questions: "{n} pergunta | {n} perguntas",
     seeAll: "Ver todas ({n})",
     clearHistory: "Apagar histórico",
+    clearSure: "Apagar tudo?",
     faq: "Perguntas frequentes",
     faqMore: "Privacidade e mais perguntas",
     onlyCblol: "Só respondo sobre os jogos, times e jogadores do CBLOL. Tente:",

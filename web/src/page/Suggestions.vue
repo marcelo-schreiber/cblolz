@@ -1,6 +1,7 @@
 <!-- Under the box at the start: the examples, or the visitor's own conversations once this browser has
      asked something. -->
 <script setup lang="ts">
+import { useTimeoutFn } from "@vueuse/core";
 import { ref } from "vue";
 import { t } from "../i18n";
 import Examples from "./Examples.vue";
@@ -15,6 +16,18 @@ const FIRST = 4;
 const all = ref(false);
 
 const emit = defineEmits<{ ask: [question: string]; open: [id: string]; clear: [] }>();
+
+/** Whole conversations go, for good: the first press only asks. */
+const sure = ref(false);
+const { start, stop } = useTimeoutFn(() => (sure.value = false), 4_000, { immediate: false });
+function clear() {
+  sure.value = !sure.value;
+  if (sure.value) start();
+  else {
+    stop();
+    emit("clear");
+  }
+}
 </script>
 
 <template>
@@ -33,8 +46,9 @@ const emit = defineEmits<{ ask: [question: string]; open: [id: string]; clear: [
       >
         {{ t("page.seeAll", { n: asked.length }) }}
       </button>
-      <button id="history-clear" class="btn-link" type="button" @click="emit('clear')">
-        {{ t("page.clearHistory") }}
+      <button id="history-clear" class="btn-link" :class="{ sure }" type="button" @click="clear">
+        <span>{{ t("page.clearHistory") }}</span>
+        <span>{{ t("page.clearSure") }}</span>
       </button>
     </div>
     <ul class="examples-list" aria-labelledby="history-title">

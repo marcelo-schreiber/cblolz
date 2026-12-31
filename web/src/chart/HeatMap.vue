@@ -163,7 +163,7 @@ defineExpose({ download });
 .heat {
   display: grid;
   /* The map, its legend and the answer over it fit on a laptop's screen. */
-  grid-template-columns: minmax(0, min(520px, 46svh)) minmax(0, 1fr);
+  grid-template-columns: minmax(0, min(520px, 40svh)) minmax(0, 1fr);
   gap: var(--space-6);
   align-items: start;
 }
@@ -231,7 +231,7 @@ figcaption {
 }
 ol {
   display: grid;
-  gap: var(--space-3);
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
