@@ -15,7 +15,7 @@ Here are some questions it can answer.
 - Onde o Robo mais morreu no mapa em 2024? (*Where on the map did Robo die the most in 2024?*)
 - Qual a taxa de vitória de quem tinha 5 mil de ouro de vantagem aos 15 minutos em 2026? (*How often did a team with a 5k gold lead at 15 minutes win in 2026?*)
 
-It gets about 93% of its 70 eval questions right, and 94% of the 32 that never shaped the prompt. A question costs about US$ 0.0001, and the API runs on Render's free plan, with 512 MB of RAM and a tenth of a CPU.
+It gets about 91% of its 70 eval questions right, and 91% of the 32 that never shaped the prompt. A question costs about US$ 0.0001, and the API runs on Render's free plan, with 512 MB of RAM and a tenth of a CPU.
 
 ## How it works
 
@@ -87,9 +87,9 @@ Most eval questions have a reference SQL and pass when the rows match it. The ot
 | Questions | Accuracy | What it says |
 | --- | --- | --- |
 | 38 `dev` | 92% | The prompt was tuned on these |
-| 32 `test` | 94% | These only measure. Expect something near this on a new question |
+| 32 `test` | 91% | These only measure. Expect something near this on a new question |
 
-Measured on 2026-12-31, with each question asked once. Runs vary by several points. An earlier run that day got 84% of the same `test` questions. 2 of the `test` questions are in English and 2 are follow-ups that only make sense after an earlier question. All 4 passed. One of the two misses fails on almost every run, and the other passes on some. CI reruns the evals when the prompt, schema or data code changes, and fails below 82.5%.
+Measured on 2026-12-31, with each question asked once. Runs vary by several points. An earlier run that day got 84% of the same `test` questions. 2 of the `test` questions are in English and 2 are follow-ups that only make sense after an earlier question. All 4 passed. Two of the three misses fail on almost every run, and the other passes on some. CI reruns the evals when the prompt, schema or data code changes, and fails below 82.5%.
 
 The default model came from an earlier comparison, on 25 questions × 2 runs with only the 2025 data.
 
