@@ -8,6 +8,7 @@ import { Saved, type SavedAnswer } from "./history";
 import { locale, lookup, t } from "./i18n";
 import { ShareId } from "./links";
 import { parseReplay, type Replay } from "./replay/parse";
+import { toSend, Turn } from "./thread";
 
 export interface AskError {
   /** "api": it answered {error, message}. "network": no usable answer. "timeout": we gave up. */
@@ -22,7 +23,8 @@ export interface AskError {
 }
 
 type Failure = { ok: false; error: AskError };
-export type AskOutcome = { ok: true; response: AskResponse } | Failure;
+/** `question`: the full one a follow-up was read as, or the one asked. */
+export type AskOutcome = { ok: true; question: string; response: AskResponse } | Failure;
 export type SharedOutcome = { ok: true; shared: SavedAnswer } | Failure;
 export type ReplayOutcome = { ok: true; replay: Replay } | Failure;
 
@@ -44,6 +46,8 @@ const WORKER_TIMEOUT_MS = 15_000;
 const MAX_RETRY_AFTER_SECONDS = 86_400;
 
 const ApiError = v.object({ error: v.string(), message: v.fallback(v.string(), "") });
+/** What the API read a follow-up as: null in the answer to any other question. */
+const ReadAs = v.object({ question: Turn.entries.question });
 const Status = v.object({ status: v.picklist(["ready", "starting", "unavailable"]) });
 
 function failure(kind: AskError["kind"], code: string, more: Partial<AskError> = {}): Failure {
@@ -94,16 +98,28 @@ async function call(
   }
 }
 
-export async function ask(question: string, options: CallOptions): Promise<AskOutcome> {
+/** `previous`: the conversation a follow-up belongs to, oldest first. */
+export async function ask(
+  question: string,
+  options: CallOptions,
+  previous: Turn[] = [],
+): Promise<AskOutcome> {
+  const sent = toSend(previous);
   const init = {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ question, language: locale.value }),
+    body: JSON.stringify({
+      question,
+      language: locale.value,
+      ...(sent.length > 0 && { previous: sent }),
+    }),
   };
   const outcome = await call("/api/ask", options, init, ASK_TIMEOUT_MS);
   if (!outcome.ok) return outcome;
   const response = parseAskResponse(outcome.body);
-  return response ? { ok: true, response } : failure("network", "BAD_RESPONSE", { status: 200 });
+  if (!response) return failure("network", "BAD_RESPONSE", { status: 200 });
+  const readAs = v.safeParse(ReadAs, outcome.body);
+  return { ok: true, question: readAs.success ? readAs.output.question : question, response };
 }
 
 /** One game to replay. */

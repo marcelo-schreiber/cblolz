@@ -41,6 +41,7 @@ function json(status: number, body: unknown, headers: Record<string, string> = {
  */
 function fakeApi(statuses: string[], answers: Reply[], statusDelayMs = 0, replay?: unknown) {
   const asked: string[] = [];
+  const previous: unknown[] = [];
   const replays: string[] = [];
   let statusCalls = 0;
   const fn = async (url: string | URL | Request, init?: RequestInit) => {
@@ -56,12 +57,14 @@ function fakeApi(statuses: string[], answers: Reply[], statusDelayMs = 0, replay
       if (replay) return json(200, replay);
       return json(404, { error: "NOT_FOUND", message: "Jogo não encontrado." });
     }
-    asked.push(JSON.parse(String(init?.body)).question);
+    const body = JSON.parse(String(init?.body));
+    asked.push(body.question);
+    previous.push(body.previous);
     const next = answers.shift();
     if (!next) throw new Error("unexpected question");
     return next();
   };
-  return { fetch: fn as typeof fetch, asked, replays, statusCalls: () => statusCalls };
+  return { fetch: fn as typeof fetch, asked, previous, replays, statusCalls: () => statusCalls };
 }
 
 const ANSWER = {
@@ -481,6 +484,109 @@ describe("the questions this browser asked", () => {
     expect($("#examples").hidden).toBe(false);
     expect($("#history").hidden).toBe(true);
     expect(localStorage.length).toBe(0);
+  });
+});
+
+describe("a follow-up", () => {
+  const FULL = "Quem mais matou em 2023?";
+  const FIRST = {
+    ...ANSWER,
+    answer: "Os que mais mataram:",
+    items: [
+      { label: "TitaN", value: "398 abates" },
+      { label: "Smiley", value: "368 abates" },
+    ],
+  };
+  const TURN = {
+    question: "Quem mais matou em 2024?",
+    answer: "Os que mais mataram:\n1. TitaN: 398 abates\n2. Smiley: 368 abates",
+  };
+  /** Named in a sentence: the order is in the rows. */
+  const RANKED = {
+    ...ANSWER,
+    answer: "Foram Bvoy e Route.",
+    data: {
+      columns: ["Jogador", "Abates"],
+      rows: [
+        ["Bvoy", 325],
+        ["Route", 295],
+      ],
+    },
+  };
+  async function follow(question: string) {
+    const box = $<HTMLInputElement>("#follow-up");
+    box.value = question;
+    box.dispatchEvent(new Event("input"));
+    $<HTMLFormElement>("#follow-up-form").requestSubmit();
+    await nextTick();
+    await until(() => $("#ask-button").textContent?.trim() !== "Perguntando…");
+  }
+  const lines = () =>
+    [...document.querySelectorAll(".thread-turn")].map((e) => e.textContent?.trim());
+
+  it("takes the answer before it along, and is then its full question everywhere", async () => {
+    const api = fakeApi(
+      ["ready"],
+      [
+        () => json(200, FIRST),
+        () => json(200, { ...RANKED, question: FULL }),
+        () => json(200, ANSWER),
+        () => json(200, ANSWER),
+      ],
+    );
+    launch(api);
+    await ready();
+    expect(document.querySelector("#follow-up")).toBeNull();
+    await ask(TURN.question);
+    await follow("E em 2023?");
+
+    expect(api.previous).toEqual([undefined, [TURN]]);
+    expect($(".result-question").textContent).toContain(FULL);
+    expect(new URL(window.location.href).searchParams.get("q")).toBe(FULL);
+    expect($<HTMLTextAreaElement>("#question").value).toBe(FULL);
+    expect(lines()).toEqual([TURN.question]);
+
+    // A reload keeps the conversation, its lines open their answers, and nothing is asked again.
+    app!.unmount();
+    document.body.innerHTML = `<div id="app">${html}</div>`;
+    launch(api);
+    await until(() => lines().length === 1);
+    await click("[data-turn]");
+    expect($(".result-answer").textContent).toBe(FIRST.answer);
+    expect(api.asked).toHaveLength(2);
+
+    window.history.back();
+    await until(() => lines().length === 1);
+    await ready();
+    await follow("E o segundo?");
+    const second = { question: FULL, answer: "Foram Bvoy e Route.\n1. Bvoy, 325\n2. Route, 295" };
+    expect(api.previous[2]).toEqual([TURN, second]);
+
+    // The box at the top starts another one.
+    await ask("Quantos jogos?");
+    expect(api.previous[3]).toBeUndefined();
+    expect(lines()).toEqual([]);
+  });
+
+  it("that fails waits in its box, with the conversation, to be tried again", async () => {
+    const api = fakeApi(
+      ["ready"],
+      [
+        () => json(200, FIRST),
+        () => json(503, { error: "BUSY", message: "Ocupado." }),
+        () => json(200, { ...ANSWER, question: FULL }),
+      ],
+    );
+    launch(api);
+    await ready();
+    await ask(TURN.question);
+    await follow("E em 2023?");
+
+    expect($<HTMLInputElement>("#follow-up").value).toBe("E em 2023?");
+    expect($<HTMLTextAreaElement>("#question").value).toBe("");
+    await follow("E em 2023?");
+    expect(api.previous.slice(1)).toEqual([[TURN], [TURN]]);
+    expect($(".result-question").textContent).toContain(FULL);
   });
 });
 

@@ -69,6 +69,10 @@ lives in `src/styles/tokens.css`; `src/styles/main.css` uses only tokens.
   examples' place (four, then "Ver todas"), with a quiet "Apagar histórico" (`.btn-link`) on their
   title's line. Under an answer the questions asked are cards in a row, over the
   examples; a refusal shows the examples inside the answer instead.
+- **Conversation**: under an answer, after a hairline, "Pergunte mais sobre isso" is a one-line field with
+  its own hex button (only its edge while the field is empty; on its own line on phones). The questions
+  before it are one line each above "Resposta", teal when they open their answer, grey when it is not at
+  hand. A follow-up's answer starts with "Entendi como: …", the question in full.
 - **FAQ**: opening an item only moves the ones below it (never spread the items to fill the box).
 - **Answer list** (`.answer-list`): name on the left, number in teal on the right, never broken in
   two. Short names sit side by side; if any is long or has a detail ("TitaN — INTZ x RED Canids"),

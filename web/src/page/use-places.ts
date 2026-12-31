@@ -31,6 +31,10 @@ const START: Place = { depth: 0, question: null, shared: null, game: null, scrol
 export const resultOf = ({ question, shared }: Place): string =>
   shared === null ? (question ?? "") : ` ${shared}`;
 
+/** The same entry of the browser's history, with its question now in full (`rename`). */
+export const renamed = (now: Place, before: Place): boolean =>
+  now.depth === before.depth && before.question !== null && resultOf(now) !== resultOf(before);
+
 /** `linked`: where the address leads, for who arrives by a link. */
 export function usePlaces(linked: () => Target | null) {
   const place = shallowRef(START);
@@ -50,6 +54,13 @@ export function usePlaces(linked: () => Target | null) {
     } catch {
       // Not worth failing a question over (Safari limits how many entries a page may add).
     }
+    place.value = next;
+  }
+
+  /** The question of the place on screen is now known in full: the same entry, with its own link. */
+  function rename(question: string) {
+    const next: Place = { ...place.value, question };
+    window.history.replaceState(next, "", addressOf(next));
     place.value = next;
   }
 
@@ -86,5 +97,5 @@ export function usePlaces(linked: () => Target | null) {
     go(target);
   });
 
-  return { place, go, back, home };
+  return { place, go, rename, back, home };
 }

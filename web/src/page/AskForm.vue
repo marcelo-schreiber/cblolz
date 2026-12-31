@@ -1,13 +1,13 @@
 <!-- The question box and its button. -->
 <script setup lang="ts">
-import { computed, useTemplateRef } from "vue";
+import { useTemplateRef } from "vue";
 import { t } from "../i18n";
 import { MAX_QUESTION_LENGTH } from "../config";
-import { formatWait } from "../format";
+import { askLabel } from "../format";
 import ControlIcon from "../replay/ControlIcon.vue";
 
 /** `cooldown`: seconds until another question may be asked. */
-const { busy, cooldown, answered } = defineProps<{
+defineProps<{
   busy: boolean;
   cooldown: number;
   /** The question on screen already: asking it again is not the next step. */
@@ -18,11 +18,6 @@ const question = defineModel<string>({ required: true });
 
 const box = useTemplateRef("box");
 defineExpose({ focus: () => box.value?.focus() });
-
-const label = computed(() => {
-  if (busy) return t("ask.asking");
-  return cooldown > 0 ? t("ask.wait", { time: formatWait(cooldown) }) : t("ask.ask");
-});
 
 // Not v-model on the textarea: it waits for the end of a composition, and on Android every word
 // being typed is one, so the counter would lag behind.
@@ -87,7 +82,7 @@ function onEnter(event: KeyboardEvent) {
         autocomplete="off"
         :disabled="busy || cooldown > 0"
       >
-        {{ label }}
+        {{ askLabel(busy, cooldown) }}
       </button>
     </div>
   </form>

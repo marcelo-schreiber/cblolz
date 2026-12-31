@@ -34,7 +34,8 @@ let app: App | undefined;
 afterEach(() => app?.unmount());
 
 function show(question: string, response: AskResponse): HTMLElement {
-  app = createApp(Answer, { question, response, from: { is: "api" }, options: { baseUrl: "" } });
+  const from = { is: "api" };
+  app = createApp(Answer, { question, previous: [], response, from, options: { baseUrl: "" } });
   const holder = document.createElement("div");
   app.mount(holder);
   return holder;

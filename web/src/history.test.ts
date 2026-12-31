@@ -14,6 +14,8 @@ const answer = (text: string): AskResponse => ({
   share: null,
 });
 
+const entry = (question: string) => ({ question, response: answer("1"), previous: [] });
+
 beforeEach(() => localStorage.clear());
 
 describe("history", () => {
@@ -44,9 +46,9 @@ describe("history", () => {
       },
       removeItem: (k: string) => void store.delete(k),
     } as unknown as Storage;
-    saveAnswer("first", answer("1"), full);
-    saveAnswer("second", answer("2"), full);
-    const kept = saveAnswer("third", answer("3"), full);
+    saveAnswer(entry("first"), full);
+    saveAnswer(entry("second"), full);
+    const kept = saveAnswer(entry("third"), full);
 
     expect(kept[0]!.question).toBe("third");
     expect(kept.length).toBeLessThan(3);

@@ -39,7 +39,7 @@ describe("ask", () => {
 
     const outcome = await ask("Quem?", { baseUrl: "https://api.example", fetch });
 
-    expect(outcome).toEqual({ ok: true, response: OK });
+    expect(outcome).toEqual({ ok: true, question: "Quem?", response: OK });
     expect(calls[0]!.url).toBe("https://api.example/api/ask");
     expect(calls[0]!.init?.method).toBe("POST");
     expect(calls[0]!.init?.credentials).toBe("omit");

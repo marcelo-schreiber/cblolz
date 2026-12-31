@@ -13,18 +13,36 @@ import ErrorState from "./ErrorState.vue";
 import Faq from "./Faq.vue";
 import LoadingState from "./LoadingState.vue";
 import ReplayScreen from "./ReplayScreen.vue";
+import FollowUp from "./FollowUp.vue";
 import StatusBadge from "./StatusBadge.vue";
+import Thread from "./Thread.vue";
 import WhatWorks from "./WhatWorks.vue";
 import Suggestions from "./Suggestions.vue";
 import { aboutPage, home } from "../links";
 import LanguageLink from "./LanguageLink.vue";
 import { useAsking, type PageOptions } from "./use-asking";
-import { resultOf } from "./use-places";
+import { renamed, resultOf } from "./use-places";
 
 const { options } = defineProps<{ options: PageOptions }>();
 
-const { question, view, places, status, busy, cooldown, asked, submit, open, example, forget } =
-  useAsking(options);
+const {
+  question,
+  more,
+  view,
+  thread,
+  refused,
+  places,
+  status,
+  busy,
+  cooldown,
+  asked,
+  submit,
+  follow,
+  open,
+  openable,
+  example,
+  forget,
+} = useAsking(options);
 const { place } = places;
 const title = useTemplateRef("title");
 const form = useTemplateRef("form");
@@ -41,13 +59,6 @@ const shown = computed(() => {
 const current = computed(() =>
   view.value && "question" in view.value ? view.value.question || null : null,
 );
-/** Nothing in the data answers it: what does work is the way on. */
-const refused = computed(() => {
-  if (view.value?.is === "error") return view.value.error.code === "NO_VALID_SQL";
-  if (view.value?.is !== "answer") return false;
-  const { data, items } = view.value.response;
-  return data === null && items.length === 0;
-});
 
 async function ask() {
   if (!(await submit())) form.value?.focus();
@@ -80,6 +91,7 @@ function watchGame(game: GameRef, button: HTMLElement) {
 }
 
 watch(place, async (now, before) => {
+  if (renamed(now, before)) return;
   await nextTick();
   if (now.scroll !== null) {
     // Seen before: the page is where it was left.
@@ -147,12 +159,20 @@ watch(place, async (now, before) => {
       :hidden="view === null"
       :aria-label="t('page.result')"
     >
+      <Thread
+        v-if="view !== null && view.previous.length > 0"
+        :turns="view.previous"
+        :openable
+        :busy
+        @open="open"
+      />
       <div id="result" ref="result">
         <LoadingState
           v-if="view?.is === 'loading'"
           :key="view.phase"
           :question="view.question"
           :phase="view.phase"
+          :follow-up="view.previous.length > 0"
         />
         <ErrorState v-else-if="view?.is === 'error'" :error="view.error" :cooldown />
         <!-- A new answer is a new element: its tab and its feedback start over. -->
@@ -168,6 +188,7 @@ watch(place, async (now, before) => {
         </Answer>
         <WhatWorks v-if="refused && view?.is === 'error'" :disabled="busy" @ask="example" />
       </div>
+      <FollowUp v-if="thread.length > 0" v-model="more" :busy :cooldown @submit="follow()" />
     </section>
     <!-- With a result on screen, the ways on are under it. -->
     <section v-if="view !== null" class="next" :aria-label="t('page.questions')">

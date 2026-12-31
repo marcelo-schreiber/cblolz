@@ -211,8 +211,9 @@ public final class Analyst implements AutoCloseable {
       throw AnalystException.invalidConversation();
     }
     QuestionRun run = new QuestionRun(nanoTime, properties, writeAnswer, costCapUsd);
+    String full = question;
     try {
-      String full = inFull(question, previous, language, run);
+      full = inFull(question, previous, language, run);
       Answer answer = answer(question, full, language, writeAnswer, run);
       if (!previous.isEmpty()) {
         answer = answer.to(full);
@@ -234,7 +235,7 @@ public final class Analyst implements AutoCloseable {
           run.llmCalls,
           run.cost().toPlainString(),
           e.getMessage(),
-          ReplyText.abbreviate(question));
+          ReplyText.abbreviate(full));
       throw e.withHeavyQueries(run.heavyQueries).withCostUsd(run.cost());
     }
   }

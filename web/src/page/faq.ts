@@ -62,7 +62,7 @@ const ABOUT_PORTUGUESE: readonly FaqItem[] = [
   {
     question: "Quem mais recebe meus dados?",
     answer:
-      "A pergunta vai para um serviço de IA, então não escreva dados pessoais. A Cloudflare conta as visitas, sem cookies.",
+      "A pergunta vai para um serviço de IA, com as duas anteriores se você perguntar mais sobre uma resposta. Então não escreva dados pessoais. A Cloudflare conta as visitas, sem cookies.",
   },
   {
     question: "Por que aparece 2027?",
@@ -80,7 +80,7 @@ const ABOUT_ENGLISH: readonly FaqItem[] = [
   {
     question: "Who else gets my data?",
     answer:
-      "The question goes to an AI service, so leave personal data out. Cloudflare counts visits, without cookies.",
+      "The question goes to an AI service, with the two before it if you ask more about an answer. So leave personal data out. Cloudflare counts visits, without cookies.",
   },
   {
     question: "Why does 2027 show up?",

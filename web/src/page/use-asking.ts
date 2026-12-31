@@ -9,9 +9,10 @@ import { clearHistory, loadHistory, MAX_SAVED, saveAnswer, type SavedAnswer } fr
 import { locale, t } from "../i18n";
 import { readAddress } from "../links";
 import { useServer } from "../server";
+import { MAX_BEFORE, turnOf, type Turn } from "../thread";
 import { EXAMPLES } from "./examples";
 import { readyAnswer, type ReadyAnswer } from "./ready";
-import { resultOf, usePlaces, type Target } from "./use-places";
+import { renamed, resultOf, usePlaces, type Target } from "./use-places";
 
 export interface PageOptions {
   baseUrl: string;
@@ -33,11 +34,12 @@ export interface PageOptions {
   feedbackUrl?: string;
 }
 
-/** What the result area shows. */
-export type View =
+/** What the result area shows, with the questions it follows (none for a first one). */
+export type View = { previous: Turn[] } & (
   | { is: "loading"; question: string; phase: "waking" | "asking" | "shared" }
   | { is: "error"; error: AskError }
-  | { is: "answer"; question: string; response: AskResponse; from: Source };
+  | { is: "answer"; question: string; response: AskResponse; from: Source }
+);
 
 /** Where an answer on screen came from: only "api" was asked just now. */
 export type Source =
@@ -61,6 +63,8 @@ export function useAsking(options: PageOptions) {
 
   /** The text in the box, with what was typed before the page's code arrived. */
   const question = ref(typedAlready());
+  /** The text in the box under an answer, which asks more about it. */
+  const more = ref("");
   /** The question being asked, if any. */
   const asking = ref<string | null>(null);
   const saved = shallowRef<SavedAnswer[]>([]);
@@ -78,6 +82,21 @@ export function useAsking(options: PageOptions) {
   );
   const busy = computed(() => asking.value !== null);
 
+  /** Nothing in the data answers it: what does work is the way on. */
+  const refused = computed(() => {
+    if (view.value?.is === "error") return view.value.error.code === "NO_VALID_SQL";
+    if (view.value?.is !== "answer") return false;
+    const { data, items } = view.value.response;
+    return data === null && items.length === 0;
+  });
+
+  /** What a question under the result follows: only what got an answer. Empty: nothing to follow. */
+  const thread = computed<Turn[]>(() => {
+    const now = view.value;
+    if (now?.is !== "answer" || refused.value) return now?.previous ?? [];
+    return [...now.previous, turnOf(now.question, now.response)].slice(-MAX_BEFORE);
+  });
+
   /**
    * The visitor's own questions. The one being asked is already on the list, so its answer arrives
    * without moving what is above it.
@@ -92,10 +111,19 @@ export function useAsking(options: PageOptions) {
     invalid.value = null;
     const key = resultOf(now);
     if (key === resultOf(before)) return;
+    // The same question, now in full: the box may have the next one already.
+    if (renamed(now, before)) {
+      question.value ||= now.question ?? "";
+      return;
+    }
     const seen = views.get(key);
-    question.value =
-      now.question ??
-      (seen?.is === "answer" ? seen.question : now.shared ? "" : (readAddress().question ?? ""));
+    // A follow-up without its answer says little on its own: it waits in the box it came from.
+    const partial = seen !== undefined && seen.is !== "answer" && seen.previous.length > 0;
+    more.value = partial && seen.is === "error" ? (now.question ?? "") : "";
+    question.value = partial
+      ? ""
+      : (now.question ??
+        (seen?.is === "answer" ? seen.question : now.shared ? "" : (readAddress().question ?? "")));
     if (seen) return;
     if (now.shared !== null) void openShared(now.shared, key);
     else if (now.question !== null) void restore(now.question);
@@ -112,16 +140,17 @@ export function useAsking(options: PageOptions) {
   }
 
   function showReady(text: string, { response, date }: ReadyAnswer) {
-    views.set(text, { is: "answer", question: text, response, from: { is: "ready", date } });
+    const from = { is: "ready", date } as const;
+    views.set(text, { is: "answer", question: text, previous: [], response, from });
   }
 
   async function openShared(id: string, key: string) {
-    views.set(key, { is: "loading", question: "", phase: "shared" });
+    views.set(key, { is: "loading", question: "", previous: [], phase: "shared" });
     const outcome = await fetchShared(id, { ...options, baseUrl: options.feedbackUrl ?? "" });
     if (!outcome.ok) {
       // Its wait is not the questions' own.
       const { retryAfterSeconds: _, ...error } = outcome.error;
-      views.set(key, { is: "error", error });
+      views.set(key, { is: "error", previous: [], error });
       return;
     }
     views.set(key, { is: "answer", ...outcome.shared, from: { is: "shared", id } });
@@ -161,8 +190,10 @@ export function useAsking(options: PageOptions) {
 
   /* ---------- asking ---------- */
 
-  function fail(question: string, error: AskError) {
-    views.set(question, { is: "error", error });
+  function fail(question: string, previous: Turn[], error: AskError) {
+    views.set(question, { is: "error", previous, error });
+    // To try it again, unless something else is being written.
+    if (previous.length > 0 && resultOf(place.value) === question) more.value ||= question;
     if (error.retryAfterSeconds !== undefined) {
       cooldownUntil = Date.now() + error.retryAfterSeconds * 1000;
       countdown.resume();
@@ -178,10 +209,10 @@ export function useAsking(options: PageOptions) {
    * True once the server is ready. A worker that failed to start is retried by the next question,
    * so only a server that is asleep or still starting is worth waiting for.
    */
-  async function awake(question: string): Promise<boolean> {
+  async function awake(question: string, previous: Turn[]): Promise<boolean> {
     server.expire();
     if (["ready", "unavailable"].includes(server.status.value)) return true;
-    views.set(question, { is: "loading", question, phase: "waking" });
+    views.set(question, { is: "loading", question, previous, phase: "waking" });
     return server.waitForReady(wakeTimeoutMs);
   }
 
@@ -191,41 +222,71 @@ export function useAsking(options: PageOptions) {
     const text = question.value.trim();
     if (text === "" || text.length > MAX_QUESTION_LENGTH) {
       const message = text === "" ? t("ask.empty") : t("ask.long", { n: MAX_QUESTION_LENGTH });
-      invalid.value = { is: "error", error: { kind: "api", code: "INVALID_QUESTION", message } };
+      const error: AskError = { kind: "api", code: "INVALID_QUESTION", message };
+      invalid.value = { is: "error", previous: [], error };
       return false;
     }
+    await run(text, []);
+    return true;
+  }
+
+  /** Asks more about what is on screen. */
+  async function follow() {
+    const text = more.value.trim();
+    if (busy.value || cooldown.value > 0 || text === "") return;
+    const now = view.value;
+    // Someone's answer opens again from the line of its question.
+    if (now?.is === "answer" && !views.has(now.question)) views.set(now.question, now);
+    more.value = "";
+    await run(text, thread.value);
+  }
+
+  async function run(text: string, previous: Turn[]) {
     asking.value = text;
-    views.set(text, { is: "loading", question: text, phase: "asking" });
+    views.set(text, { is: "loading", question: text, previous, phase: "asking" });
     places.go({ question: text });
     // The answer may bring a chart: its code arrives while the question runs.
     void import("../chart/AnswerChart.vue").catch(() => {});
     try {
-      if (!(await awake(text))) {
+      if (!(await awake(text, previous))) {
         const message = t("error.asleep");
-        fail(text, { kind: "network", code: "NETWORK", message });
-        return true;
+        fail(text, previous, { kind: "network", code: "NETWORK", message });
+        return;
       }
-      views.set(text, { is: "loading", question: text, phase: "asking" });
-      const outcome = await ask(text, options);
-      if (outcome.ok) {
-        saved.value = saveAnswer(text, outcome.response);
-        const { response } = outcome;
-        views.set(text, { is: "answer", question: text, response, from: { is: "api" } });
-      } else fail(text, outcome.error);
+      views.set(text, { is: "loading", question: text, previous, phase: "asking" });
+      const outcome = await ask(text, options, previous);
+      if (!outcome.ok) {
+        fail(text, previous, outcome.error);
+        return;
+      }
+      const { question, response } = outcome;
+      saved.value = saveAnswer({ question, response, previous });
+      const answer: View = { is: "answer", question, previous, response, from: { is: "api" } };
+      // A follow-up is known by its full question from here on; as typed, only to whoever left.
+      views.set(question, answer);
+      if (question !== text) {
+        views.set(text, answer);
+        if (resultOf(place.value) === text) places.rename(question);
+      }
     } finally {
       asking.value = null;
     }
-    return true;
   }
 
-  /** Shows a saved answer again: it costs nothing, so only a question running holds it back. */
+  /** Shows an answer again: it costs nothing, so only a question running holds it back. */
   function open(text: string) {
+    if (busy.value || !openable(text)) return;
     const entry = saved.value.find((s) => s.question === text);
-    if (!entry || busy.value) return;
     question.value = text;
-    views.set(text, { is: "answer", ...entry, from: { is: "browser" } });
+    if (entry) views.set(text, { is: "answer", ...entry, from: { is: "browser" } });
     places.go({ question: text });
   }
+
+  /** Whether its answer is at hand: saved, seen since the page opened, or an example's. */
+  const openable = (text: string) =>
+    saved.value.some((s) => s.question === text) ||
+    views.get(text)?.is === "answer" ||
+    isExample(text);
 
   /** Shows an example's ready answer; without one, the question is asked. */
   async function example(text: string) {
@@ -256,14 +317,19 @@ export function useAsking(options: PageOptions) {
 
   return {
     question,
+    more,
     view,
+    thread,
+    refused,
     places,
     status: server.shown,
     busy,
     cooldown,
     asked,
     submit,
+    follow,
     open,
+    openable,
     example,
     forget,
   };
@@ -283,5 +349,8 @@ function linked(): Target | null {
   const { question, shared, game } = readAddress();
   if (game) return { game };
   if (shared) return { shared };
-  return EXAMPLES[locale.value].some(([, example]) => example === question) ? { question } : null;
+  return question !== null && isExample(question) ? { question } : null;
 }
+
+const isExample = (question: string) =>
+  EXAMPLES[locale.value].some(([, example]) => example === question);
