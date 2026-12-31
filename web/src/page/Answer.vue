@@ -8,7 +8,7 @@ import { gameName } from "../format";
 import { addressOf } from "../links";
 import type { AskResponse, GameRef } from "../answer";
 import { isRefusal } from "../thread";
-import { chartOfList } from "../chart/from-list";
+import { chartOfRows } from "../chart/from-rows";
 import { resolveChart } from "../chart/resolve";
 import AnswerList from "./AnswerList.vue";
 import AnswerTable from "./AnswerTable.vue";
@@ -79,7 +79,9 @@ const chart = computed(() => {
   if (response.heatMap && data.value) {
     return { type: "map" as const, heat: response.heatMap, data: data.value };
   }
-  return resolveChart(response.chart ?? chartOfList(response.items, data.value), data.value);
+  // A list of games keeps its replay buttons in sight, not a tab away.
+  const ours = response.games === null ? chartOfRows(response.items, data.value) : null;
+  return resolveChart(response.chart ?? ours, data.value);
 });
 
 /** One game (a play, or several rows of the same game): one button under the answer. */
