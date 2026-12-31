@@ -6,10 +6,9 @@ import { t } from "../i18n";
 import { formatWait } from "../format";
 
 defineProps<{
-  question: string;
+  /** What is on its way, if nothing beside it says so. */
+  label?: string;
   phase: "waking" | "asking" | "replay" | "shared";
-  /** The box at the top does not say it. */
-  followUp?: boolean;
 }>();
 
 const start = Date.now();
@@ -21,7 +20,7 @@ useIntervalFn(() => (elapsed.value = Math.round((Date.now() - start) / 1000)), 1
   <article class="result result-state result-loading" aria-busy="true">
     <div class="ring" aria-hidden="true"></div>
     <h2 class="result-title">{{ t(`loading.${phase}`) }}</h2>
-    <p class="result-question" :class="{ shown: followUp }">{{ question }}</p>
+    <p v-if="label" class="result-question">{{ label }}</p>
     <p class="result-hint">
       <span class="timer" aria-hidden="true">{{ formatWait(elapsed) }}</span><br />{{
         t(`loadingHint.${phase}`)

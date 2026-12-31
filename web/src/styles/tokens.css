@@ -55,6 +55,8 @@
   --text-lg: 18px;
   --text-xl: 20px;
   --text-wordmark: 26px;
+  /* An answer in a conversation: over its question, under the page's title. */
+  --text-answer: clamp(20px, 2vw, 24px);
   --text-2xl: clamp(22px, 2.6vw, 30px);
   --text-display: clamp(34px, 4.2vw, 52px);
   --leading: 1.45;
@@ -80,6 +82,8 @@
   --replay-max: 1640px;
   /* /sobre and /about are for reading: narrower. */
   --about-max: 960px;
+  /* A conversation is one column of answers with charts and tables. */
+  --talk-max: 1040px;
   --side-width: 360px;
   --target-min: 44px;
   --card-min: 220px;

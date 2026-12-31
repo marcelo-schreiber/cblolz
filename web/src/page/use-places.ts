@@ -1,20 +1,23 @@
-// Where the visitor is, as entries of the browser's history: the start, a question's result, an
-// answer someone shared, the replay of a game. The browser's own back and forward then work as the
+// Where the visitor is, as entries of the browser's history: the start, a conversation, an answer
+// someone shared, the replay of a game. Asking more in a conversation stays in its entry. The browser's own back and forward then work as the
 // page's buttons do, and the address of each place is a link to it.
 import { useEventListener } from "@vueuse/core";
 import * as v from "valibot";
 import { onMounted, shallowRef } from "vue";
 import { Game } from "../answer";
 import { MAX_QUESTION_LENGTH } from "../config";
+import { ConversationId } from "../history";
 import { addressOf, home as start, ShareId } from "../links";
 
 /** Kept in history.state, so it survives a reload. */
 const Place = v.object({
   /** Entries between this one and the start. */
   depth: v.pipe(v.number(), v.integer(), v.minValue(0)),
-  /** The question whose result is on screen; null at the start. */
+  /** The visitor's conversation on screen; null for an example's answer or someone else's. */
+  id: v.nullish(ConversationId, null),
+  /** The first question of what is on screen; null at the start. */
   question: v.nullable(v.pipe(v.string(), v.maxLength(MAX_QUESTION_LENGTH))),
-  /** The id of the shared answer on screen, in place of a question of this visitor. */
+  /** The id of the shared answer on screen, in place of a conversation of this visitor. */
   shared: v.nullish(ShareId, null),
   /** The replay over that result, or over the start if a link led to it. */
   game: v.nullable(Game),
@@ -23,24 +26,29 @@ const Place = v.object({
 });
 export type Place = v.InferOutput<typeof Place>;
 /** Somewhere to go: what is left out is null. */
-export type Target = Partial<Pick<Place, "question" | "shared" | "game">>;
+export type Target = Partial<Pick<Place, "id" | "question" | "shared" | "game">>;
 
-const START: Place = { depth: 0, question: null, shared: null, game: null, scroll: null };
+const START: Place = {
+  depth: 0,
+  id: null,
+  question: null,
+  shared: null,
+  game: null,
+  scroll: null,
+};
 
-/** Which result a place shows ("" for none). A question is trimmed, so it is never a shared one's. */
-export const resultOf = ({ question, shared }: Place): string =>
-  shared === null ? (question ?? "") : ` ${shared}`;
-
-/** The same entry of the browser's history, with its question now in full (`rename`). */
-export const renamed = (now: Place, before: Place): boolean =>
-  now.depth === before.depth && before.question !== null && resultOf(now) !== resultOf(before);
+/** What a place shows ("" for the start): the three never give the same text. */
+export function resultOf({ id, question, shared }: Pick<Place, "id" | "question" | "shared">) {
+  if (shared !== null) return ` ${shared}`;
+  return id ?? (question === null ? "" : `?${question}`);
+}
 
 /** `linked`: where the address leads, for who arrives by a link. */
 export function usePlaces(linked: () => Target | null) {
   const place = shallowRef(START);
   const scrolls = new Map<number, number>();
 
-  /** A new entry; asking again what is on screen stays on the same one. */
+  /** A new entry; going to what is on screen stays on the same one. */
   function go(target: Target) {
     const { depth } = place.value;
     const next: Place = { ...START, ...target };
@@ -54,13 +62,6 @@ export function usePlaces(linked: () => Target | null) {
     } catch {
       // Not worth failing a question over (Safari limits how many entries a page may add).
     }
-    place.value = next;
-  }
-
-  /** The question of the place on screen is now known in full: the same entry, with its own link. */
-  function rename(question: string) {
-    const next: Place = { ...place.value, question };
-    window.history.replaceState(next, "", addressOf(next));
     place.value = next;
   }
 
@@ -97,5 +98,5 @@ export function usePlaces(linked: () => Target | null) {
     go(target);
   });
 
-  return { place, go, rename, back, home };
+  return { place, go, back, home };
 }

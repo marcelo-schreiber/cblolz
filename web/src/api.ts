@@ -4,11 +4,11 @@
  */
 import * as v from "valibot";
 import { GameId, parseAskResponse, type AskResponse } from "./answer";
-import { Saved, type SavedAnswer } from "./history";
+import { Turn } from "./history";
 import { locale, lookup, t } from "./i18n";
 import { ShareId } from "./links";
 import { parseReplay, type Replay } from "./replay/parse";
-import { toSend, Turn } from "./thread";
+import { toSend } from "./thread";
 
 export interface AskError {
   /** "api": it answered {error, message}. "network": no usable answer. "timeout": we gave up. */
@@ -25,7 +25,7 @@ export interface AskError {
 type Failure = { ok: false; error: AskError };
 /** `question`: the full one a follow-up was read as, or the one asked. */
 export type AskOutcome = { ok: true; question: string; response: AskResponse } | Failure;
-export type SharedOutcome = { ok: true; shared: SavedAnswer } | Failure;
+export type SharedOutcome = { ok: true; shared: Turn } | Failure;
 export type ReplayOutcome = { ok: true; replay: Replay } | Failure;
 
 /** What GET /api/status says, plus "offline" when it could not be read at all. */
@@ -98,13 +98,13 @@ async function call(
   }
 }
 
-/** `previous`: the conversation a follow-up belongs to, oldest first. */
+/** `turns`: the conversation so far, oldest first. */
 export async function ask(
   question: string,
   options: CallOptions,
-  previous: Turn[] = [],
+  turns: Turn[] = [],
 ): Promise<AskOutcome> {
-  const sent = toSend(previous);
+  const sent = toSend(turns);
   const init = {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -147,7 +147,7 @@ export async function shareAnswer(token: string, options: CallOptions): Promise<
 export async function fetchShared(id: string, options: CallOptions): Promise<SharedOutcome> {
   const outcome = await call(`/share/${id}`, options, {}, WORKER_TIMEOUT_MS);
   if (!outcome.ok) return outcome;
-  const shared = v.safeParse(Saved, outcome.body);
+  const shared = v.safeParse(Turn, outcome.body);
   if (!shared.success) return failure("network", "BAD_RESPONSE", { status: 200 });
   return { ok: true, shared: shared.output };
 }

@@ -13,11 +13,11 @@ const { error, cooldown = null } = defineProps<{
 
 const title = computed(() => lookup("errorTitle", error.code) ?? t("errorTitle.other"));
 /** Some messages of the API start with what the title already says. */
-const message = computed(() =>
-  error.message.startsWith(`${title.value}. `)
-    ? error.message.slice(title.value.length + 2)
-    : error.message,
-);
+const message = computed(() => {
+  const rest = error.message.startsWith(title.value) ? error.message.slice(title.value.length) : "";
+  if (!/^[.,] ./.test(rest)) return error.message;
+  return rest.charAt(2).toUpperCase() + rest.slice(3);
+});
 const left = computed(() => cooldown ?? error.retryAfterSeconds ?? 0);
 </script>
 

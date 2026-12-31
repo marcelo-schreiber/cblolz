@@ -162,7 +162,8 @@ defineExpose({ download });
 <style scoped>
 .heat {
   display: grid;
-  grid-template-columns: minmax(0, 520px) minmax(0, 1fr);
+  /* The map, its legend and the answer over it fit on a laptop's screen. */
+  grid-template-columns: minmax(0, min(520px, 40svh)) minmax(0, 1fr);
   gap: var(--space-6);
   align-items: start;
 }
@@ -230,7 +231,7 @@ figcaption {
 }
 ol {
   display: grid;
-  gap: var(--space-3);
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -264,7 +265,11 @@ li rect {
 @media (max-width: 900px) {
   .heat {
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-5);
+    gap: var(--space-4);
+  }
+  /* The first region shows under it: there is a list. */
+  figure {
+    margin-inline: var(--space-4);
   }
 }
 </style>

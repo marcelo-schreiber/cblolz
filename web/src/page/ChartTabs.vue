@@ -1,7 +1,7 @@
 <!-- "Gráfico" and "Dados" as tabs (the APG tabs pattern: arrows, Home and End move between them).
      The chart draws the rows; the slot is the same rows as a table. -->
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef } from "vue";
+import { computed, nextTick, onMounted, ref, shallowRef, useId, useTemplateRef } from "vue";
 import { t } from "../i18n";
 import ControlIcon from "../replay/ControlIcon.vue";
 import type { AnswerData, AnswerHeatMap } from "../answer";
@@ -22,6 +22,8 @@ const plain = computed(() => (chart.type === "map" ? null : chart));
 
 type Tab = "chart" | "data";
 const tab = ref<Tab>("chart");
+/** Several answers share the page. */
+const id = useId();
 const tabs = useTemplateRef("tabs");
 const plot = useTemplateRef<{ download(question: string): void }>("plot");
 
@@ -64,11 +66,11 @@ async function onKeydown(event: KeyboardEvent) {
       >
         <button
           v-for="which in ['chart', 'data'] as const"
-          :id="`tab-${which}`"
+          :id="`${id}-tab-${which}`"
           :key="which"
           role="tab"
           type="button"
-          :aria-controls="`panel-${which}`"
+          :aria-controls="`${id}-panel-${which}`"
           :aria-selected="tab === which"
           :tabindex="tab === which ? 0 : -1"
           @click="tab = which"
@@ -90,7 +92,12 @@ async function onKeydown(event: KeyboardEvent) {
         <ControlIcon name="download" /> {{ t("chart.download") }}
       </button>
     </div>
-    <div id="panel-chart" role="tabpanel" aria-labelledby="tab-chart" :hidden="tab !== 'chart'">
+    <div
+      :id="`${id}-panel-chart`"
+      role="tabpanel"
+      :aria-labelledby="`${id}-tab-chart`"
+      :hidden="tab !== 'chart'"
+    >
       <component :is="AnswerChart" v-if="AnswerChart && plain" ref="plot" :chart="plain" :answer />
       <component
         :is="HeatMap"
@@ -101,7 +108,13 @@ async function onKeydown(event: KeyboardEvent) {
       />
       <div v-else class="chart-wait"></div>
     </div>
-    <div id="panel-data" role="tabpanel" aria-labelledby="tab-data" :hidden="tab !== 'data'">
+    <div
+      :id="`${id}-panel-data`"
+      role="tabpanel"
+      :aria-labelledby="`${id}-tab-data`"
+      data-panel="data"
+      :hidden="tab !== 'data'"
+    >
       <slot></slot>
     </div>
   </section>

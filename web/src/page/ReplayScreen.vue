@@ -70,6 +70,6 @@ onMounted(async () => {
     </div>
     <component :is="loaded.Replay" v-if="loaded" :replay="loaded.replay" :game />
     <ErrorState v-else-if="error" class="replay-wait" :error />
-    <LoadingState v-else class="replay-wait" :question="label" phase="replay" />
+    <LoadingState v-else class="replay-wait" :label phase="replay" />
   </section>
 </template>

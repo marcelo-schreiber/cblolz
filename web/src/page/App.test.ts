@@ -116,14 +116,39 @@ function launch(api: Pick<ReturnType<typeof fakeApi>, "fetch">, extra: Partial<P
 const status = () => $("#server-status").textContent;
 const ready = () => until(() => status() === "Pronto");
 
-/** Types a question, sends it and waits for what comes back. */
-async function ask(question: string) {
-  const box = $<HTMLTextAreaElement>("#question");
-  box.value = question;
-  box.dispatchEvent(new Event("input"));
-  $<HTMLFormElement>("#ask-form").requestSubmit();
+/** Types in a box, sends it and waits for what comes back. */
+async function send(box: "question" | "follow-up", question: string) {
+  const field = $<HTMLTextAreaElement>(`#${box}`);
+  field.value = question;
+  field.dispatchEvent(new Event("input"));
   await nextTick();
-  await until(() => $("#ask-button").textContent?.trim() !== "Perguntando…");
+  $<HTMLFormElement>(`#${box}-form`).requestSubmit();
+  await nextTick();
+  await until(() => $("#question-button").textContent?.trim() !== "Perguntando…");
+}
+/** A new conversation, from the start. */
+const ask = async (question: string) => {
+  if (document.querySelector("[data-new]")) {
+    await click("[data-new]");
+    await until(atStart);
+  }
+  await send("question", question);
+};
+const follow = (question: string) => send("follow-up", question);
+
+const atStart = () =>
+  !$(".hero").hidden &&
+  document.querySelector("#conversation") === null &&
+  document.querySelector("#replay-screen") === null;
+/** Every question on screen, as typed, and every answer. */
+const said = () => [...document.querySelectorAll(".said")].map((e) => e.textContent);
+const answers = () => [...document.querySelectorAll(".result-answer")].map((e) => e.textContent);
+
+/** Closes the page and opens it again at the same address, as a reload does. */
+function reload(api: Parameters<typeof launch>[0], extra: Partial<PageOptions> = {}) {
+  app!.unmount();
+  document.body.innerHTML = `<div id="app">${html}</div>`;
+  launch(api, extra);
 }
 
 async function click(selector: string) {
@@ -194,7 +219,7 @@ describe("the page", () => {
 
     expect($("#question")).toBe(box);
     expect(box.value).toBe("Digitado antes");
-    expect($("#counter").textContent).toBe("14/500");
+    expect($(".ask-counter").textContent).toBe("14/500");
     expect(warn.mock.calls.filter(([message]) => /Vue warn/.test(message))).toEqual([]);
   });
 
@@ -206,11 +231,12 @@ describe("the page", () => {
     await ask("  Quantos jogos?  ");
 
     expect(api.asked).toEqual(["Quantos jogos?"]);
-    expect($("#result-band").hidden).toBe(false);
+    expect($(".hero").hidden).toBe(true);
+    expect(said()).toEqual(["Quantos jogos?"]);
     expect($(".result-answer").textContent).toBe("Houve 194 jogos.");
     expect($("td").textContent).toBe("194");
     expect(new URL(window.location.href).searchParams.get("q")).toBe("Quantos jogos?");
-    expect($<HTMLButtonElement>("#ask-button").disabled).toBe(false);
+    expect($<HTMLButtonElement>("#follow-up-button").disabled).toBe(false);
   });
 
   it("waits for a sleeping server to wake before asking", async () => {
@@ -233,14 +259,12 @@ describe("the page", () => {
     await ready();
 
     await ask("Um?");
-    await ask("Dois?");
+    await follow("Dois?");
 
     expect(api.asked).toEqual(["Um?"]);
-    const button = $<HTMLButtonElement>("#ask-button");
+    const button = $<HTMLButtonElement>("#follow-up-button");
     expect(button.disabled).toBe(true);
     expect(button.textContent?.trim()).toBe("Aguarde 30 s");
-    // An example costs nothing: its answer is ready.
-    expect($<HTMLButtonElement>("[data-example]").disabled).toBe(false);
     expect($(".result-error").textContent).toContain("Muitas perguntas seguidas");
   });
 
@@ -251,7 +275,7 @@ describe("the page", () => {
     await ready();
 
     expect($<HTMLTextAreaElement>("#question").value).toBe("Quem ganhou?");
-    expect($("#counter").textContent).toBe("12/500");
+    expect($(".ask-counter").textContent).toBe("12/500");
     expect(api.asked).toEqual([]);
   });
 });
@@ -281,11 +305,11 @@ describe("a replay from an answer", () => {
     await click("[data-replay]");
     // The replay's screen opens at once, with the way back; the answer stays as it was behind it.
     expect($("#replay-screen [data-back]")).not.toBeNull();
-    expect($("#result .result-answer").textContent).toBe("Tutsz abriu o jogo aos 7:28.");
+    expect($(".result-answer").textContent).toBe("Tutsz abriu o jogo aos 7:28.");
     await until(() => document.querySelector(".result-error") !== null);
 
     expect(api.replays).toEqual([`/api/games/${GAME}/replay`]);
-    expect($(".result-error .result-title").textContent).toBe("Algo deu errado");
+    expect($(".result-error .result-title").textContent).toBe("Não encontrado");
     await click("[data-back]");
     await until(() => document.querySelector("#replay-screen") === null);
 
@@ -326,9 +350,6 @@ describe("a replay from an answer", () => {
 describe("links", () => {
   const ID = "abcdefgh_-123456";
   const SHARED = { question: "Quantos jogos?", response: { ...ANSWER, answer: "Houve 7." } };
-  const atStart = () =>
-    $("#result-band").hidden && document.querySelector("#replay-screen") === null;
-
   /** The feedback Worker next to the API: stores one answer and gives it back. */
   function withWorker(api: ReturnType<typeof fakeApi>, tokens: string[] = []) {
     const fetch = (async (url: string | URL | Request, init?: RequestInit) => {
@@ -353,19 +374,34 @@ describe("links", () => {
 
     expect($(".result-answer").textContent).toBe("Houve 7.");
     expect($(".result-saved").textContent).toContain("Pode estar errada");
-    expect($<HTMLTextAreaElement>("#question").value).toBe("Quantos jogos?");
+    expect(said()).toEqual(["Quantos jogos?"]);
     expect(window.location.search).toBe(`?r=${ID}`);
     // Someone else's question is not on this visitor's list.
     expect(localStorage.length).toBe(0);
 
-    app!.unmount();
-    document.body.innerHTML = `<div id="app">${html}</div>`;
-    launch(withWorker(api), WORKER);
+    reload(withWorker(api), WORKER);
     await until(() => document.querySelector(".result-answer") !== null);
     await click("[data-home]");
     await until(atStart);
     expect(window.location.search).toBe("");
     expect(api.asked).toEqual([]);
+  });
+
+  it("to an answer go on in a copy of the visitor's own", async () => {
+    window.history.replaceState(null, "", `/?r=${ID}`);
+    const api = fakeApi(["ready"], [() => json(200, { ...ANSWER, question: "E em 2023?" })]);
+    launch(withWorker(api), WORKER);
+    await until(() => document.querySelector(".result-answer") !== null);
+    await ready();
+    await follow("E em 2023?");
+
+    expect(answers()).toEqual(["Houve 7.", "Houve 194 jogos."]);
+    expect(api.previous[0]).toMatchObject([{ question: "Quantos jogos?" }]);
+    expect(window.location.search).toBe(addressOf({ question: "Quantos jogos?" }).search);
+    window.history.back();
+    await until(() => window.location.search === `?r=${ID}`);
+    await nextTick();
+    expect(answers()).toEqual(["Houve 7."]);
   });
 
   it("to an answer that is gone say so", async () => {
@@ -449,7 +485,7 @@ describe("the examples", () => {
 
     await ask(question);
     expect(api.asked).toEqual([question]);
-    expect($(".result-answer").textContent).toBe("Houve 194 jogos.");
+    expect(answers()).toEqual(["Houve 194 jogos."]);
   });
 });
 
@@ -464,10 +500,8 @@ describe("the questions this browser asked", () => {
     await ask("Quantos jogos?");
 
     expect($("#examples").hidden).toBe(true);
-    // Under its own answer it leads nowhere new: at the start it does.
-    expect(document.querySelector("[data-history]")).toBeNull();
     await click("[data-home]");
-    await until(() => document.querySelector("[data-history]") !== null);
+    await until(atStart);
     expect($("#history").hidden).toBe(false);
     const saved = $<HTMLButtonElement>("[data-history]");
     expect(saved.textContent?.trim()).toBe("Quantos jogos?");
@@ -475,11 +509,12 @@ describe("the questions this browser asked", () => {
     await click("[data-history]");
     expect(api.asked).toEqual(["Quantos jogos?"]);
     expect($(".result-answer").textContent).toBe("Houve 194 jogos.");
-    expect($(".result-saved")).not.toBeNull();
-    expect($<HTMLTextAreaElement>("#question").value).toBe("Quantos jogos?");
 
     await click("[data-home]");
-    await until(() => document.querySelector("#history-clear") !== null);
+    await until(atStart);
+    await click("#history-clear");
+    // Whole conversations go: it asks first.
+    expect(localStorage.length).toBe(1);
     await click("#history-clear");
     expect($("#examples").hidden).toBe(false);
     expect($("#history").hidden).toBe(true);
@@ -487,7 +522,7 @@ describe("the questions this browser asked", () => {
   });
 });
 
-describe("a follow-up", () => {
+describe("a conversation", () => {
   const FULL = "Quem mais matou em 2023?";
   const FIRST = {
     ...ANSWER,
@@ -513,25 +548,16 @@ describe("a follow-up", () => {
       ],
     },
   };
-  async function follow(question: string) {
-    const box = $<HTMLInputElement>("#follow-up");
-    box.value = question;
-    box.dispatchEvent(new Event("input"));
-    $<HTMLFormElement>("#follow-up-form").requestSubmit();
-    await nextTick();
-    await until(() => $("#ask-button").textContent?.trim() !== "Perguntando…");
-  }
-  const lines = () =>
-    [...document.querySelectorAll(".thread-turn")].map((e) => e.textContent?.trim());
+  const reply = (answer: string) => () => json(200, { ...ANSWER, answer });
 
-  it("takes the answer before it along, and is then its full question everywhere", async () => {
+  it("keeps every answer on the page, also after a reload, and goes on from there", async () => {
     const api = fakeApi(
       ["ready"],
       [
         () => json(200, FIRST),
         () => json(200, { ...RANKED, question: FULL }),
-        () => json(200, ANSWER),
-        () => json(200, ANSWER),
+        reply("Três."),
+        reply("Outra."),
       ],
     );
     launch(api);
@@ -541,34 +567,44 @@ describe("a follow-up", () => {
     await follow("E em 2023?");
 
     expect(api.previous).toEqual([undefined, [TURN]]);
+    expect(said()).toEqual([TURN.question, "E em 2023?"]);
+    expect(answers()).toEqual([FIRST.answer, RANKED.answer]);
     expect($(".result-question").textContent).toContain(FULL);
-    expect(new URL(window.location.href).searchParams.get("q")).toBe(FULL);
-    expect($<HTMLTextAreaElement>("#question").value).toBe(FULL);
-    expect(lines()).toEqual([TURN.question]);
+    // The whole conversation is one place, with the address of its first question.
+    expect(new URL(window.location.href).searchParams.get("q")).toBe(TURN.question);
 
-    // A reload keeps the conversation, its lines open their answers, and nothing is asked again.
-    app!.unmount();
-    document.body.innerHTML = `<div id="app">${html}</div>`;
-    launch(api);
-    await until(() => lines().length === 1);
-    await click("[data-turn]");
-    expect($(".result-answer").textContent).toBe(FIRST.answer);
-    expect(api.asked).toHaveLength(2);
-
-    window.history.back();
-    await until(() => lines().length === 1);
+    reload(api);
+    await until(() => said().length === 2);
+    expect(answers()).toEqual([FIRST.answer, RANKED.answer]);
     await ready();
     await follow("E o segundo?");
     const second = { question: FULL, answer: "Foram Bvoy e Route.\n1. Bvoy, 325\n2. Route, 295" };
     expect(api.previous[2]).toEqual([TURN, second]);
+    expect(answers()).toHaveLength(3);
 
-    // The box at the top starts another one.
+    // Back leaves the conversation, whole, and forward brings it back.
+    window.history.back();
+    await until(atStart);
+    window.history.forward();
+    await until(() => answers().length === 3);
+
+    // A new question starts another one, and the list has both.
     await ask("Quantos jogos?");
     expect(api.previous[3]).toBeUndefined();
-    expect(lines()).toEqual([]);
+    expect(answers()).toEqual(["Outra."]);
+    await click("[data-home]");
+    await until(atStart);
+    const list = [...document.querySelectorAll<HTMLElement>("[data-history]")];
+    expect(list.map((e) => e.textContent?.trim())).toEqual([
+      "Quantos jogos?",
+      `${TURN.question}3 perguntas`,
+    ]);
+    list[1]!.click();
+    await until(() => answers().length === 3);
+    expect(api.asked).toHaveLength(4);
   });
 
-  it("that fails waits in its box, with the conversation, to be tried again", async () => {
+  it("keeps its answers when a question fails, which waits in the box to be tried again", async () => {
     const api = fakeApi(
       ["ready"],
       [
@@ -582,75 +618,49 @@ describe("a follow-up", () => {
     await ask(TURN.question);
     await follow("E em 2023?");
 
-    expect($<HTMLInputElement>("#follow-up").value).toBe("E em 2023?");
-    expect($<HTMLTextAreaElement>("#question").value).toBe("");
+    expect(answers()).toEqual([FIRST.answer]);
+    expect(document.querySelector(".result-error")).not.toBeNull();
+    expect($<HTMLTextAreaElement>("#follow-up").value).toBe("E em 2023?");
     await follow("E em 2023?");
     expect(api.previous.slice(1)).toEqual([[TURN], [TURN]]);
-    expect($(".result-question").textContent).toContain(FULL);
+    expect(said()).toEqual([TURN.question, "E em 2023?"]);
+    expect(document.querySelector(".result-error")).toBeNull();
   });
-});
 
-describe("back and forward", () => {
-  const title = () => document.querySelector(".result-answer")?.textContent;
-  const reply = (answer: string) => () => json(200, { ...ANSWER, answer });
-  const atStart = () => $("#result-band").hidden === true;
-
-  it("go through the results without asking again, and the button goes to the start", async () => {
-    const api = fakeApi(["ready"], [reply("Um."), reply("Dois.")]);
+  it("goes on with an example from a refusal, which leaves nothing behind", async () => {
+    const refusal = { ...ANSWER, answer: "Os dados não respondem.", data: null };
+    const api = fakeApi(["ready"], [reply("Um."), () => json(200, refusal)]);
     launch(api);
     await ready();
-    expect(document.querySelector("[data-home]")).toBeNull();
     await ask("Um?");
-    await ask("Dois?");
+    await follow("Qual a capital da França?");
+    await click("#conversation [data-example]");
+    await until(() => answers().length === 3);
 
-    window.history.back();
-    await until(() => title() === "Um.");
-    expect($<HTMLTextAreaElement>("#question").value).toBe("Um?");
-    window.history.back();
-    await until(atStart);
-    expect($<HTMLTextAreaElement>("#question").value).toBe("");
-    expect(window.location.search).toBe("");
-    window.history.go(2);
-    await until(() => title() === "Dois.");
-
-    await click("[data-home]");
-    await until(atStart);
-    expect(window.location.search).toBe("");
-    expect(api.asked).toEqual(["Um?", "Dois?"]);
+    expect(answers().slice(0, 2)).toEqual(["Um.", "Os dados não respondem."]);
+    expect(document.querySelector("#conversation [data-example]")).toBeNull();
+    expect(api.asked).toHaveLength(2);
+    reload(api);
+    await until(() => answers().length === 3);
   });
 
-  it("an answer that arrives after going back does not take the screen", async () => {
+  it("gets an answer that arrives after leaving it, without taking the screen", async () => {
     let answer!: (response: Response) => void;
-    const api = fakeApi(["ready"], [() => new Promise((resolve) => (answer = resolve))]);
+    const api = fakeApi(["ready"], [reply("Um."), () => new Promise((done) => (answer = done))]);
     launch(api);
     await ready();
-    const asking = ask("Um?");
-    await until(() => api.asked.length === 1);
+    await ask("Um?");
+    const asking = follow("Dois?");
+    await until(() => api.asked.length === 2);
     await click("[data-home]");
     await until(atStart);
 
-    answer(reply("Um.")());
+    answer(reply("Dois.")());
     await asking;
 
     expect(atStart()).toBe(true);
-    window.history.forward();
-    await until(() => title() === "Um.");
-  });
-
-  it("a reload shows the saved answer without asking again", async () => {
-    const api = fakeApi(["ready"], [reply("Um.")]);
-    launch(api);
-    await ready();
-    await ask("Um?");
-    app!.unmount();
-    document.body.innerHTML = `<div id="app">${html}</div>`;
-
-    launch(api);
-    await until(() => title() === "Um.");
-
-    expect(api.asked).toEqual(["Um?"]);
-    await click("[data-home]");
-    await until(atStart);
+    await click("[data-history]");
+    expect(answers()).toEqual(["Um.", "Dois."]);
   });
 });
 
@@ -712,7 +722,8 @@ describe("in English", () => {
     await until(() => status() === "Ready");
     $<HTMLTextAreaElement>("#question").value = "Who won in 2024?";
     $("#question").dispatchEvent(new Event("input"));
-    $<HTMLFormElement>("#ask-form").requestSubmit();
+    await nextTick();
+    $<HTMLFormElement>("#question-form").requestSubmit();
     await until(() => document.querySelector(".result-error") !== null);
 
     expect($(".result-message").textContent).toBe("Try again in a few seconds.");
