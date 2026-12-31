@@ -548,7 +548,7 @@ textarea:focus {
   border-color: var(--color-gold-1);
 }
 .data-table .btn-replay {
-  min-height: 0;
+  min-height: var(--target-min);
   padding: var(--space-1) var(--space-3);
   white-space: nowrap;
 }
@@ -1181,7 +1181,6 @@ details.result-data > summary {
     order: -1;
     padding-inline: 10px;
     letter-spacing: 0.06em;
-    min-height: var(--target-min);
   }
 }
 .data-table tr:hover td {
@@ -1491,6 +1490,10 @@ details.result-data > summary {
   }
   .composer {
     padding-inline: var(--space-4);
+  }
+  /* On one line from 320 px. */
+  .composer textarea {
+    padding-inline: var(--space-3);
   }
   .composer .ask-row .btn-hex {
     min-width: 128px;
