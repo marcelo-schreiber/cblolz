@@ -65,14 +65,16 @@ lives in `src/styles/tokens.css`; `src/styles/main.css` uses only tokens.
 - **Example** (`.example`): a one-line outlined chip that asks its question (a full-width row on phones),
   words only: no drawings and no champion art (user decisions, 2026-12-25 and 26). A small gold word
   after it says what the answer opens, "Gráfico", "Mapa" or "Replay" (at the right on phones). Once the browser has asked
-  something, the visitor's own questions ("Suas perguntas", at most two lines each) take the
-  examples' place (four, then "Ver todas"), with "+2" in teal when more were asked in the same conversation and a
+  something, the visitor's own questions ("Suas conversas", at most two lines each) take the
+  examples' place (four, then "Ver todas"), with "3 perguntas" in gold when the conversation has more than one and a
   quiet "Apagar histórico" (`.btn-link`) on their title's line. A refusal shows the examples inside the
   answer.
 - **Conversation** (`#conversation`): one column (`--talk-max`), as in any chat: what the visitor typed in a
   raised box at the right (`.said`), its answer in a frame under it, and the next question below. The box
   for the next one (`.composer`) is stuck to the foot of the screen, one line that grows, with its button
-  beside it on phones too. The newest question goes to the top of the screen, with room kept under it. A
+  beside it on phones too. The newest question goes near the top of the screen, with the end of the
+  answer before it over it (nothing was lost) and room kept under it. Answers are smaller
+  (`--text-answer`) than a page's title, and the wait starts where the answer will, at the left. A
   follow-up's answer starts with "Entendi como: …", the question in full.
 - **FAQ**: opening an item only moves the ones below it (never spread the items to fill the box).
 - **Answer list** (`.answer-list`): name on the left, number in teal on the right, never broken in
@@ -136,7 +138,7 @@ lives in `src/styles/tokens.css`; `src/styles/main.css` uses only tokens.
 - Content up to `--content-max`. From 1100 px, the start is the question beside the FAQ
   (`--side-width`). A conversation takes their place, in its own column.
 - In a conversation, the top bar has the way back in its left corner, where the replay has its own
-  ("Voltar ao início"; "Voltar" on phones), and "Nova pergunta" at the right, by the status. The wordmark
+  ("Voltar ao início"; "Voltar" on phones), and "Nova conversa", without a frame, as the composer is the one boxed action, at the right, by the status. The wordmark
   moves to the middle, or leaves below 1100 px, and goes to the start too.
 - `/sobre` is one reading column (`--about-max`), sections apart by their titles, no frames; the
   replay's picture alone takes the content's width, to be read. Its hex button leads to the question box. The home's top bar links to it and to GitHub (on phones GitHub

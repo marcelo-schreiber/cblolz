@@ -68,6 +68,7 @@ const continues = computed(
 /* ---------- from one place to another ---------- */
 
 const media = (query: string) => window.matchMedia(query).matches;
+const smooth = () => (media("(prefers-reduced-motion: reduce)") ? "instant" : "smooth");
 
 /** To the last question, at the top of the screen with its answer under it. */
 function toLast(behavior: ScrollBehavior) {
@@ -76,7 +77,7 @@ function toLast(behavior: ScrollBehavior) {
   else turns[turns.length - 1]!.scrollIntoView({ behavior, block: "start" });
 }
 
-/** "Nova pergunta" led to the start: its box is next. */
+/** "Nova conversa" led to the start: its box is next. */
 let writing = false;
 function askAnother() {
   writing = true;
@@ -111,10 +112,17 @@ watch(place, async (now, before) => {
   }
 });
 
+/** Goes on with an example, in the same conversation. */
+async function suggest(text: string) {
+  await example(text);
+  await nextTick();
+  toLast(smooth());
+}
+
 watch(asking, async (now) => {
   if (now === null || now.id !== place.value.id) return;
   await nextTick();
-  toLast(media("(prefers-reduced-motion: reduce)") ? "instant" : "smooth");
+  toLast(smooth());
   // The next one can be written meanwhile; on a phone the keyboard would cover the answer.
   if (media("(pointer: coarse)")) (document.activeElement as HTMLElement | null)?.blur();
   else composer.value?.focus();
@@ -159,7 +167,7 @@ watch(asking, async (now) => {
     <Faq :hidden="talk !== null" />
     <section v-if="talk" id="conversation" ref="conversation" :aria-label="t('page.conversation')">
       <h1 class="visually-hidden">{{ name }}</h1>
-      <article v-for="turn in talk.turns" :key="turn.key" class="turn">
+      <article v-for="(turn, i) in talk.turns" :key="turn.key" class="turn">
         <h2 class="said">{{ turn.typed ?? turn.question }}</h2>
         <Answer
           class="frame"
@@ -170,7 +178,11 @@ watch(asking, async (now) => {
           :options
           @watch-game="watchGame"
         >
-          <WhatWorks v-if="isRefusal(turn.response)" @ask="example" />
+          <!-- What to ask instead, until something else is asked. -->
+          <WhatWorks
+            v-if="isRefusal(turn.response) && !talk.tail && i === talk.turns.length - 1"
+            @ask="suggest"
+          />
         </Answer>
       </article>
       <article v-if="talk.tail" class="turn">
@@ -183,7 +195,7 @@ watch(asking, async (now) => {
           />
           <template v-else>
             <ErrorState :error="talk.tail.error" :cooldown />
-            <WhatWorks v-if="talk.tail.error.code === 'NO_VALID_SQL'" @ask="example" />
+            <WhatWorks v-if="talk.tail.error.code === 'NO_VALID_SQL'" @ask="suggest" />
           </template>
         </div>
       </article>

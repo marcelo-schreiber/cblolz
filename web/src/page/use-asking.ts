@@ -68,8 +68,8 @@ export interface Talk {
 export interface Asked {
   id: string;
   question: string;
-  /** Questions after the first. */
-  more: number;
+  /** How many questions it has. */
+  count: number;
 }
 
 const DELAYS: Record<ServerStatus, number> = {
@@ -119,7 +119,7 @@ export function useAsking(options: PageOptions) {
     const list = saved.value.map(({ id, turns }) => ({
       id,
       question: turns[0]!.question,
-      more: turns.length - 1,
+      count: turns.length,
     }));
     const now = asking.value;
     if (now === null || list.some(({ id }) => id === now.id)) return list;
@@ -138,7 +138,11 @@ export function useAsking(options: PageOptions) {
     const byQuestion = () => saved.value.find(({ turns }) => turns[0]!.question === first);
     const kept = id === null ? undefined : (saved.value.find((s) => s.id === id) ?? byQuestion());
     if (kept) return openSaved(kept, key);
-    if (await openReady(first)) return;
+    const ready = await readyTurn(first);
+    if (ready) {
+      if (!talks.has(key)) talks.set(key, { turns: [ready], tail: null });
+      return;
+    }
     const same = byQuestion();
     if (same) openSaved(same, key);
     // Its answer is gone: the question waits in the box.
@@ -148,16 +152,12 @@ export function useAsking(options: PageOptions) {
   const openSaved = ({ turns }: Conversation, key: string) =>
     void talks.set(key, { turns: turns.map((turn) => show(turn, { is: "browser" })), tail: null });
 
-  /** An example's answer, made ahead. False if there is none. */
-  async function openReady(text: string): Promise<boolean> {
-    const ready = await readyAnswer(text);
-    if (!ready) return false;
-    const key = resultOf({ id: null, question: text, shared: null });
-    const turn = { question: text, typed: null, response: ready.response };
-    if (!talks.has(key)) {
-      talks.set(key, { turns: [show(turn, { is: "ready", date: ready.date })], tail: null });
-    }
-    return true;
+  /** An example with its answer, made ahead. */
+  async function readyTurn(question: string): Promise<ShownTurn | null> {
+    const ready = await readyAnswer(question);
+    if (!ready) return null;
+    const { date, response } = ready;
+    return show({ question, typed: null, response }, { is: "ready", date });
   }
 
   async function openShared(id: string, key: string) {
@@ -237,7 +237,7 @@ export function useAsking(options: PageOptions) {
     const { turns } = talks.get(id)!;
     const wait = (phase: "waking" | "asking") =>
       talks.set(id, { turns, tail: { is: "loading", question: text, phase } });
-    asking.value = { id, question: turns[0]?.question ?? text, more: turns.length };
+    asking.value = { id, question: turns[0]?.question ?? text, count: turns.length + 1 };
     wait("asking");
     // The answer may bring a chart: its code arrives while the question runs.
     void import("../chart/AnswerChart.vue").catch(() => {});
@@ -255,15 +255,19 @@ export function useAsking(options: PageOptions) {
       }
       const { question, response } = outcome;
       const turn = { question, typed: question === text ? null : text, response };
-      const all = [...turns, show(turn, { is: "api" })];
-      talks.set(id, { turns: all, tail: null });
-      saved.value = saveConversation({
-        id,
-        turns: all.map(({ question, typed, response }) => ({ question, typed, response })),
-      });
+      keep(id, [...turns, show(turn, { is: "api" })]);
     } finally {
       asking.value = null;
     }
+  }
+
+  /** Shows a conversation with its new answer, and saves it. */
+  function keep(id: string, turns: ShownTurn[]) {
+    talks.set(id, { turns, tail: null });
+    saved.value = saveConversation({
+      id,
+      turns: turns.map(({ question, typed, response }) => ({ question, typed, response })),
+    });
   }
 
   /**
@@ -300,14 +304,27 @@ export function useAsking(options: PageOptions) {
     if (first !== undefined) places.go({ id, question: first });
   }
 
-  /** Shows an example's ready answer; without one, the question is asked. */
+  /**
+   * Shows an example's ready answer: on its own from the start, or next in the conversation on screen.
+   * Without one, the question is asked.
+   */
   async function example(text: string) {
-    if (await openReady(text)) {
-      places.go({ question: text });
-      return;
+    const ready = await readyTurn(text);
+    const now = talk.value;
+    if (now === null) {
+      const key = resultOf({ id: null, question: text, shared: null });
+      if (ready && !talks.has(key)) talks.set(key, { turns: [ready], tail: null });
+      if (ready) places.go({ question: text });
+      else {
+        question.value = text;
+        await submit();
+      }
+    } else if (ready) {
+      keep(place.value.id ?? start(now.turns, now.turns[0]!.question), [...now.turns, ready]);
+    } else {
+      more.value = text;
+      await follow();
     }
-    question.value = text;
-    await submit();
   }
 
   function forget() {

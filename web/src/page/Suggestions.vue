@@ -38,12 +38,10 @@ const emit = defineEmits<{ ask: [question: string]; open: [id: string]; clear: [
       </button>
     </div>
     <ul class="examples-list" aria-labelledby="history-title">
-      <li v-for="{ id, question, more } in all ? asked : asked.slice(0, FIRST)" :key="id">
+      <li v-for="{ id, question, count } in all ? asked : asked.slice(0, FIRST)" :key="id">
         <button class="example" type="button" data-history @click="emit('open', id)">
           <span class="example-text" :title="question">{{ question }}</span>
-          <span v-if="more > 0" class="example-more" :aria-label="t('page.moreQuestions', more)"
-            >+{{ more }}</span
-          >
+          <span v-if="count > 1" class="example-count">{{ t("page.questions", count) }}</span>
         </button>
       </li>
     </ul>

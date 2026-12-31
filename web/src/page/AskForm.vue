@@ -90,7 +90,8 @@ function onEnter(event: KeyboardEvent) {
         autocomplete="off"
         :disabled="busy || cooldown > 0"
       >
-        {{ askLabel(busy, cooldown) }}
+        <!-- In a conversation, the question on its way says so itself. -->
+        {{ askLabel(busy && id === "question", cooldown) }}
       </button>
     </div>
     <p v-if="problem" class="ask-problem" role="alert">{{ problem }}</p>

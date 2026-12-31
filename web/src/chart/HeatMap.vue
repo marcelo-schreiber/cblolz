@@ -162,7 +162,8 @@ defineExpose({ download });
 <style scoped>
 .heat {
   display: grid;
-  grid-template-columns: minmax(0, 520px) minmax(0, 1fr);
+  /* The map, its legend and the answer over it fit on a laptop's screen. */
+  grid-template-columns: minmax(0, min(520px, 46svh)) minmax(0, 1fr);
   gap: var(--space-6);
   align-items: start;
 }

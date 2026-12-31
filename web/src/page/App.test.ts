@@ -594,7 +594,7 @@ describe("a conversation", () => {
     const list = [...document.querySelectorAll<HTMLElement>("[data-history]")];
     expect(list.map((e) => e.textContent?.trim())).toEqual([
       "Quantos jogos?",
-      `${TURN.question}+2`,
+      `${TURN.question}3 perguntas`,
     ]);
     list[1]!.click();
     await until(() => answers().length === 3);
@@ -622,6 +622,23 @@ describe("a conversation", () => {
     expect(api.previous.slice(1)).toEqual([[TURN], [TURN]]);
     expect(said()).toEqual([TURN.question, "E em 2023?"]);
     expect(document.querySelector(".result-error")).toBeNull();
+  });
+
+  it("goes on with an example from a refusal, which leaves nothing behind", async () => {
+    const refusal = { ...ANSWER, answer: "Os dados não respondem.", data: null };
+    const api = fakeApi(["ready"], [reply("Um."), () => json(200, refusal)]);
+    launch(api);
+    await ready();
+    await ask("Um?");
+    await follow("Qual a capital da França?");
+    await click("#conversation [data-example]");
+    await until(() => answers().length === 3);
+
+    expect(answers().slice(0, 2)).toEqual(["Um.", "Os dados não respondem."]);
+    expect(document.querySelector("#conversation [data-example]")).toBeNull();
+    expect(api.asked).toHaveLength(2);
+    reload(api);
+    await until(() => answers().length === 3);
   });
 
   it("gets an answer that arrives after leaving it, without taking the screen", async () => {
