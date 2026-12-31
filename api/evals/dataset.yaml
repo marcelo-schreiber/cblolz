@@ -1200,7 +1200,7 @@
         3. Brance: 351 abates
   question: qual campeão o segundo mais jogou?
   reference_sql: |
-    SELECT s.champion, count(*) AS games
+    SELECT s.champion
     FROM player_game_stats s
     JOIN players p ON p.id = s.player_id
     JOIN games g ON g.id = s.game_id
@@ -1252,3 +1252,41 @@
   verified: false
   notes: >
     "He" and "that year", in English. 71 games. "Before 10 minutes" must not come along.
+
+- id: follow-up-player-named-like-a-class
+  subset: dev
+  category: trap
+  previous:
+    - question: Quantos jogos tem o jogador tinowns e qual seu KDA?
+      answer: O jogador tinowns tem 372 jogos e um KDA de 5,65.
+  question: procure pelo jogador mago
+  reference_sql: |
+    SELECT count(*) AS games,
+      round((sum(s.kills) + sum(s.assists)) / greatest(sum(s.deaths), 1), 2) AS kda
+    FROM player_game_stats s
+    JOIN players p ON p.id = s.player_id
+    WHERE p.nickname = 'Mago'
+  order_matters: false
+  verified: false
+  notes: >
+    From the user (2026-12-31): Mago is a player and was read as the champions' class (7,725 games).
+    Also a name swapped by "look for", which was glued to the end of the question before. Without
+    "jogador", mago may mean either (user decision).
+
+- id: best-kda-midlaner
+  subset: dev
+  category: trap
+  question: Qual midlaner tem o melhor KDA do CBLOL entre 2018 e 2026?
+  reference_sql: |
+    SELECT p.nickname,
+      round((sum(s.kills) + sum(s.assists)) / greatest(sum(s.deaths), 1), 2) AS kda
+    FROM player_game_stats s
+    JOIN players p ON p.id = s.player_id
+    WHERE p.main_role = 'mid' AND s.role = 'mid'
+    GROUP BY p.id, p.nickname
+    QUALIFY rank() OVER (ORDER BY kda DESC) = 1
+  order_matters: false
+  verified: false
+  notes: >
+    From the user (2026-12-31): Absolut, an ADC with one game as a mid laner (Flamengo swapped roles
+    in the last game of the 2020 split 1 regular season), came first with 5.67. tinowns, 5.65.

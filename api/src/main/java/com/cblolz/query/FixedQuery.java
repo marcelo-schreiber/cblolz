@@ -1,13 +1,13 @@
 package com.cblolz.query;
 
 /**
- * Queries written here, never by the LLM: the labels of every game, the names with a dot and those
- * closest to a misspelled one. The app names one and, if it takes one, gives its argument; the
- * worker runs the SQL below as a prepared statement with the argument bound, so no text of the app
- * becomes SQL. They skip {@link SqlValidator} (they may read the {@code media} schema, which
- * generated SQL may not) but keep everything else: the worker's memory cap, the statement timeout,
- * the deadline after which the app kills the worker, and a row and size limit of their own (far
- * more than {@code query.max-rows}).
+ * Queries written here, never by the LLM: the labels of every game, the nicknames, the names with a
+ * dot and those closest to a misspelled one. The app names one and, if it takes one, gives its
+ * argument; the worker runs the SQL below as a prepared statement with the argument bound, so no
+ * text of the app becomes SQL. They skip {@link SqlValidator} (they may read the {@code media}
+ * schema, which generated SQL may not) but keep everything else: the worker's memory cap, the
+ * statement timeout, the deadline after which the app kills the worker, and a row and size limit of
+ * their own (far more than {@code query.max-rows}).
  */
 public enum FixedQuery {
   /** Every game, to name the ones an answer is about. */
@@ -24,6 +24,8 @@ public enum FixedQuery {
       LEFT JOIN media.game_vods v ON v.game_id = g.id
       ORDER BY g.id
       """),
+  /** Every player's nickname, to tell the ones that are also ordinary words (Mago). */
+  NICKNAMES(1000, 0, "SELECT DISTINCT nickname FROM players"),
   /** The names with a dot, some of which look like a web address (INTZ.Genesis). */
   DOTTED_NAMES(
       1000,

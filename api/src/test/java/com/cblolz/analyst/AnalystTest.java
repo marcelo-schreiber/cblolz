@@ -113,6 +113,24 @@ class AnalystTest {
     return new DailyBudget(new BigDecimal(limit), Clock.systemUTC());
   }
 
+  /**
+   * "o jogador mago" was read as a champion of the class mage: the model has no list of players.
+   */
+  @Test
+  void aWordAfterPlayerIsSaidToBeANickname() {
+    llm.thenSql("SELECT count(*) AS n FROM games").then("Ok.");
+    llm.thenSql("SELECT count(*) AS n FROM games").then("Ok.");
+
+    analyst().ask("Compare o jogador com nome \"TINOWNS\" com outros");
+    analyst().ask("Qual jogador mais jogou com tinowns?");
+
+    assertThat(llm.calls().get(0).messages().getLast().text())
+        .isEqualTo(
+            "Pergunta: Compare o jogador com nome \"TINOWNS\" com outros\nEstá em players.nickname, com esta grafia: \"tinowns\".");
+    assertThat(llm.calls().get(2).messages().getLast().text())
+        .isEqualTo("Pergunta: Qual jogador mais jogou com tinowns?");
+  }
+
   /** The page's language decides, in both calls and in every sentence of ours. */
   @Test
   void anAnswerInEnglishIsEnglishThroughout() {

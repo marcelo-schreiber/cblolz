@@ -45,6 +45,8 @@ public final class FollowUp {
       - Copie a pergunta anterior e troque só o que a nova muda (ano, split, jogador, time, o que se \
       conta): o resto fica igual. Depois de "Quem mais deu assistências na fase regular do split 2 de \
       2023?", "E em 2024?" vira "Quem mais deu assistências na fase regular do split 2 de 2024?".
+      - "Procure por Robo" ou "não, o Robo" também só troca o nome na pergunta anterior: "Quantas \
+      kills tem o jogador Ranger?" vira "Quantas kills tem o jogador Robo?".
       - "Ele", "esse time" ou "os dois" são nomes da conversa, muitas vezes da resposta: escreva \
       cada nome dizendo o que é (%s). "O primeiro" ou "o terceiro" é o nome no item 1 ou 3 da \
       lista da resposta, e só ele entra: %s
