@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.cblolz.Language;
+import com.cblolz.analyst.FollowUp;
 import com.cblolz.eval.EvalItem.Category;
 import com.cblolz.eval.EvalItem.Expectation;
 import com.cblolz.eval.EvalItem.Subset;
@@ -70,6 +71,9 @@ class EvalDatasetTest {
               subset: dev
               category: trap
               question: "  Quantos abates?  "
+              previous:
+                - question: Quantas mortes?
+                  answer: Foram 3.
               reference_sql: |
                 SELECT 1 AS n
               order_matters: true
@@ -92,6 +96,7 @@ class EvalDatasetTest {
                 Subset.DEV,
                 Category.TRAP,
                 "Quantos abates?",
+                List.of(new FollowUp.Turn("Quantas mortes?", "Foram 3.")),
                 Expectation.DATA,
                 "SELECT 1 AS n",
                 true,

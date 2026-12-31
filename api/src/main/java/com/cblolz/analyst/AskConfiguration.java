@@ -44,7 +44,7 @@ class AskConfiguration {
       throws Exception {
     ObjectMapper pretty = json.copy().enable(SerializationFeature.INDENT_OUTPUT);
     try {
-      Answer answer = analyst.ask(question, language, true);
+      Answer answer = analyst.ask(question, List.of(), language, true);
       out.println(pretty.writeValueAsString(answer));
       Answer.Usage usage = answer.usage();
       out.printf(

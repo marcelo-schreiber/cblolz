@@ -59,6 +59,15 @@ public final class AnalystException extends RuntimeException {
         null);
   }
 
+  /** The site only sends what fits, so this is for whoever calls the API on their own. */
+  static AnalystException invalidConversation() {
+    return new AnalystException(
+        Kind.INVALID_QUESTION,
+        "A conversa anterior não é válida ou é longa demais.",
+        "Invalid previous questions",
+        null);
+  }
+
   public Kind kind() {
     return kind;
   }

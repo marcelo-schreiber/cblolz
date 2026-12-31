@@ -15,7 +15,7 @@ Here are some questions it can answer.
 - Onde o Robo mais morreu no mapa em 2024? (*Where on the map did Robo die the most in 2024?*)
 - Qual a taxa de vitória de quem tinha 5 mil de ouro de vantagem aos 15 minutos em 2026? (*How often did a team with a 5k gold lead at 15 minutes win in 2026?*)
 
-It gets about 97% of its 75 eval questions right, and 95% of the 39 that never shaped the prompt. A question costs about US$ 0.0001, and the API runs on Render's free plan, with 512 MB of RAM and a tenth of a CPU.
+It gets about 90% of its 83 eval questions right, and 88% of the 42 that never shaped the prompt. A question costs about US$ 0.0001, and the API runs on Render's free plan, with 512 MB of RAM and a tenth of a CPU.
 
 ## How it works
 
@@ -70,7 +70,7 @@ The model's SQL is handled as if a stranger had written it. A validator allows o
 
 ### Every question has a budget
 
-A question gets at most 3 SQL attempts, 4 LLM calls and 60 seconds. Spending is limited to US$ 0.11 a day in total and US$ 0.01 a day per visitor.
+A question gets at most 3 SQL attempts, 5 LLM calls and 60 seconds. Spending is limited to US$ 0.11 a day in total and US$ 0.0125 a day per visitor.
 
 ### Most of the work happens at build time
 
@@ -82,14 +82,14 @@ Visitors can mark an answer right or wrong. After a manual review, a useful vote
 
 ## Accuracy
 
-Most eval questions have a reference SQL and pass when the rows match it. The others check that the app refuses what it should, or says it has no data. No LLM grades another. Of the 59 reference answers with data, 35 were checked against another site, usually [gol.gg](https://gol.gg).
+Most eval questions have a reference SQL and pass when the rows match it. The others check that the app refuses what it should, or says it has no data. No LLM grades another. Of the 66 reference answers with data, 35 were checked against another site, usually [gol.gg](https://gol.gg).
 
 | Questions | Accuracy | What it says |
 | --- | --- | --- |
-| 36 `dev` | 100% | The prompt was tuned on these |
-| 39 `test` | 95% | These only measure. Expect something near this on a new question |
+| 41 `dev` | 93% | The prompt was tuned on these |
+| 42 `test` | 88% | These only measure. Expect something near this on a new question |
 
-Measured on 2026-12-30, with each question asked once. Runs vary by a few points. 7 of the `test` questions are in English, and all of them passed. The two misses are questions it gets right on some runs only. CI reruns the evals when the prompt, schema or data code changes, and fails below 82.5%.
+Measured on 2026-12-31, with each question asked once. Runs vary by several points. The day before, the same prompt got 95% of the `test` questions it had then. 7 of the `test` questions are in English and 3 are follow-ups that only make sense after an earlier question. All 10 passed. Two of the five misses fail on almost every run, and the other three pass on some. CI reruns the evals when the prompt, schema or data code changes, and fails below 82.5%.
 
 The default model came from an earlier comparison, on 25 questions × 2 runs with only the 2025 data.
 

@@ -1,6 +1,7 @@
 package com.cblolz.eval;
 
 import com.cblolz.Language;
+import com.cblolz.analyst.FollowUp;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
@@ -9,6 +10,8 @@ import java.util.Objects;
  * One question of evals/dataset.yaml and what counts as a right answer. Field values are the
  * dataset's codes ({@code easy}, {@code no_data}...), shown as they are in reports.
  *
+ * @param previous the questions before it in its conversation, with their answers; none for a
+ *     question of its own
  * @param referenceSql the query whose result is the right one; only for DATA and NO_DATA
  * @param orderMatters whether the rows must come in the reference's order
  * @param verified whether the reference answer was checked against an independent source
@@ -22,6 +25,7 @@ public record EvalItem(
     Subset subset,
     Category category,
     String question,
+    List<FollowUp.Turn> previous,
     Expectation expectation,
     String referenceSql,
     boolean orderMatters,
@@ -36,10 +40,11 @@ public record EvalItem(
     Objects.requireNonNull(category, "category");
     Objects.requireNonNull(question, "question");
     Objects.requireNonNull(expectation, "expect");
+    previous = List.copyOf(previous);
     forbidden = List.copyOf(forbidden);
   }
 
-  /** An item in Portuguese whose chart is not checked. */
+  /** A question of its own, in Portuguese, whose chart is not checked. */
   public EvalItem(
       String id,
       Subset subset,
@@ -55,6 +60,7 @@ public record EvalItem(
         subset,
         category,
         question,
+        List.of(),
         expectation,
         referenceSql,
         orderMatters,

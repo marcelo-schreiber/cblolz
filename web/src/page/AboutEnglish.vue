@@ -106,9 +106,9 @@ QUALIFY rank() OVER (ORDER BY ip.game_time_seconds ASC) = 1`;
       <h2 id="numbers" class="section-title">How well it works</h2>
       <dl class="about-data">
         <div>
-          <dt>73 of 75</dt>
+          <dt>75 of 83</dt>
           <dd>
-            Test questions answered right on December 30, 2026. Most are graded by comparing the
+            Test questions answered right on December 31, 2026. Most are graded by comparing the
             rows with those of a query written by hand, and none by another AI.
           </dd>
         </div>

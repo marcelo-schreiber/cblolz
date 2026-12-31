@@ -16,8 +16,9 @@ import java.util.List;
  * answer's language, what a limit cut from the result. {@code chart} names columns of the rows to
  * draw; {@code heatMap} counts the plays by place, for the site to draw over the map; {@code games}
  * says which game each row is about (from the rows, never from the LLM), so the site can open its
- * replay. {@code share} is what the site sends to share the answer ({@link ShareTokens}), null when
- * sharing is off. The SQL, cost and tokens stay on the server.
+ * replay. {@code question} is a follow-up written in full, as it was answered, and null for a
+ * question that followed no other. {@code share} is what the site sends to share the answer ({@link
+ * ShareTokens}), null when sharing is off. The SQL, cost and tokens stay on the server.
  */
 public record AskResponse(
     String answer,
@@ -28,6 +29,7 @@ public record AskResponse(
     Chart chart,
     HeatMap heatMap,
     AnswerGames games,
+    String question,
     String share) {
 
   /** The rows of the query, with the column names. */
@@ -45,6 +47,7 @@ public record AskResponse(
           null,
           null,
           null,
+          answer.question(),
           null);
     }
     return new AskResponse(
@@ -59,10 +62,12 @@ public record AskResponse(
         answer.chart(),
         answer.heatMap(),
         games,
+        answer.question(),
         null);
   }
 
   AskResponse withShare(String token) {
-    return new AskResponse(answer, items, assumptions, data, notes, chart, heatMap, games, token);
+    return new AskResponse(
+        answer, items, assumptions, data, notes, chart, heatMap, games, question, token);
   }
 }

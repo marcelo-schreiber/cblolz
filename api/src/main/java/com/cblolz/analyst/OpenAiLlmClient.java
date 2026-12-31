@@ -96,6 +96,17 @@ public final class OpenAiLlmClient implements LlmClient {
       }\
       """;
 
+  /** What the call that writes a follow-up in full must return. */
+  static final String FOLLOW_UP_SCHEMA =
+      """
+      {
+        "type": "object",
+        "properties": {"question": {"type": "string"}},
+        "required": ["question"],
+        "additionalProperties": false
+      }\
+      """;
+
   private static final BigDecimal MILLION = BigDecimal.valueOf(1_000_000);
   private static final ObjectMapper JSON = new ObjectMapper();
 
@@ -205,19 +216,35 @@ public final class OpenAiLlmClient implements LlmClient {
         }
       }
     }
-    // Both calls return JSON: the SQL plan, or the answer as a text or a list.
+    // Every call returns JSON: the SQL plan, the answer as a text or a list, or a question.
     ObjectNode format = body.putObject("response_format");
     if (profile.structuredOutput() == StructuredOutput.JSON_SCHEMA) {
       format
           .put("type", "json_schema")
           .putObject("json_schema")
-          .put("name", mode == Mode.SQL ? "sql_plan" : "answer")
+          .put("name", schemaName(mode))
           .put("strict", true)
-          .set("schema", JSON.readTree(mode == Mode.SQL ? SQL_SCHEMA : ANSWER_SCHEMA));
+          .set("schema", JSON.readTree(schema(mode)));
     } else {
       format.put("type", "json_object");
     }
     return body;
+  }
+
+  private static String schemaName(Mode mode) {
+    return switch (mode) {
+      case SQL -> "sql_plan";
+      case ANSWER -> "answer";
+      case FOLLOW_UP -> "follow_up";
+    };
+  }
+
+  private static String schema(Mode mode) {
+    return switch (mode) {
+      case SQL -> SQL_SCHEMA;
+      case ANSWER -> ANSWER_SCHEMA;
+      case FOLLOW_UP -> FOLLOW_UP_SCHEMA;
+    };
   }
 
   /**

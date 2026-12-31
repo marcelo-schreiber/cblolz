@@ -136,7 +136,8 @@ public final class EvalRunner {
     Grade grade;
     Boolean cites = null;
     try {
-      answer = contender.analyst().ask(item.question(), item.language(), writeAnswer);
+      answer =
+          contender.analyst().ask(item.question(), item.previous(), item.language(), writeAnswer);
       grade = Grader.grade(item, answer, reference);
       if (grade.verdict() == Verdict.PASS) {
         cites = Grader.citesResult(item, answer, reference);

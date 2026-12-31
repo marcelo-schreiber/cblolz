@@ -72,6 +72,7 @@ class GraderTest {
             base.subset(),
             base.category(),
             base.question(),
+            base.previous(),
             base.expectation(),
             base.referenceSql(),
             false,

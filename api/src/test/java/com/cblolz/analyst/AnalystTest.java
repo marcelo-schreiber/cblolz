@@ -122,7 +122,8 @@ class AnalystTest {
         .then("There were 999 kills.");
 
     Answer answer =
-        analyst().ask("Where do kills happen?", Language.ENGLISH, new BigDecimal("0.01"));
+        analyst()
+            .ask("Where do kills happen?", List.of(), Language.ENGLISH, new BigDecimal("0.01"));
 
     assertThat(answer.answer()).isEqualTo("See the result below.");
     assertThat(answer.data().columns().getFirst().name()).isEqualTo("Map region");
@@ -134,7 +135,7 @@ class AnalystTest {
     assertThat(llm.calls().get(1).messages().getFirst().text()).contains("inglês dos EUA", "46.7%");
 
     llm.then("{\"cannot_answer\": \"x\", \"sql\": null}");
-    assertThat(analyst().ask("Who won Worlds?", Language.ENGLISH, true).answer())
+    assertThat(analyst().ask("Who won Worlds?", List.of(), Language.ENGLISH, true).answer())
         .isEqualTo("cblolz's data cannot answer that question.");
   }
 
@@ -183,6 +184,70 @@ class AnalystTest {
     assertThat(llm.modes()).containsExactly(Mode.SQL, Mode.ANSWER);
     assertThat(llm.calls().get(1).lastUserText())
         .contains("Entendi \"tinows\" como o jogador tinowns.");
+  }
+
+  private static final FollowUp.Turn BEFORE =
+      new FollowUp.Turn("Quantos jogos o Robo fez em 2025?", "O Robo fez 1 jogo.");
+
+  /**
+   * "E o tinows?" becomes a question of its own, which is all the other calls read; the typo is
+   * still explained, though the model wrote the name right.
+   */
+  @Test
+  void aFollowUpIsWrittenInFullBeforeItIsAnswered() {
+    String full = "Quantos jogos o tinowns fez em 2025?";
+    llm.then("{\"question\": \"" + full + "\"}")
+        .thenSql(
+            "SELECT p.nickname, count(*) AS games FROM player_game_stats s JOIN players p"
+                + " ON p.id = s.player_id WHERE lower(p.nickname) LIKE '%tinowns%'"
+                + " GROUP BY p.nickname")
+        .then("O tinowns fez 1 jogo.");
+
+    Answer answer =
+        analyst().ask("E o tinows?", List.of(BEFORE), Language.PORTUGUESE, new BigDecimal("0.01"));
+
+    assertThat(llm.modes()).containsExactly(Mode.FOLLOW_UP, Mode.SQL, Mode.ANSWER);
+    assertThat(llm.calls().get(0).lastUserText())
+        .contains(BEFORE.question(), BEFORE.answer(), "E o tinows?");
+    // The SQL call of a follow-up is the one the question alone would get, and so is its cache.
+    assertThat(llm.calls().get(1).messages())
+        .containsExactly(
+            LlmClient.Message.system(new SqlPrompt(engine.schema()).sqlSystem()),
+            LlmClient.Message.user("Pergunta: " + full));
+    assertThat(llm.calls().get(2).lastUserText()).contains(full).doesNotContain("E o tinows?");
+    assertThat(answer.question()).isEqualTo(full);
+    assertThat(answer.assumptions()).contains("Entendi \"tinows\" como o jogador tinowns.");
+    assertThat(answer.usage().costUsd())
+        .isEqualByComparingTo(ScriptedLlm.COST.multiply(new BigDecimal(3)));
+  }
+
+  /**
+   * What is not a question, or does not fit, ends there: nothing is asked with half the context.
+   */
+  @Test
+  void aFollowUpThatCannotBeWrittenInFullIsNotAsked() {
+    for (String reply :
+        List.of(
+            "{\"question\": \"\"}", "{\"question\": \"" + "x".repeat(301) + "\"}", "Um poema")) {
+      llm.then(reply);
+      assertThatThrownBy(
+              () -> analyst().ask("E em 2024?", List.of(BEFORE), Language.PORTUGUESE, false))
+          .isInstanceOfSatisfying(
+              AnalystException.class, e -> assertThat(e.kind()).isEqualTo(Kind.NO_VALID_SQL));
+    }
+    int calls = llm.calls().size();
+    for (List<FollowUp.Turn> previous :
+        List.of(
+            List.of(BEFORE, BEFORE, BEFORE),
+            List.of(new FollowUp.Turn("Quantos jogos?", "€".repeat(FollowUp.MAX_BYTES / 3))),
+            List.of(new FollowUp.Turn("Quantos jogos?", "Um\u0007")),
+            List.of(new FollowUp.Turn("Quantos jogos?", null)),
+            java.util.Collections.<FollowUp.Turn>singletonList(null))) {
+      assertThatThrownBy(() -> analyst().ask("E em 2024?", previous, Language.PORTUGUESE, false))
+          .isInstanceOfSatisfying(
+              AnalystException.class, e -> assertThat(e.kind()).isEqualTo(Kind.INVALID_QUESTION));
+    }
+    assertThat(llm.calls()).hasSize(calls);
   }
 
   @Test
@@ -266,7 +331,7 @@ class AnalystTest {
   void canSkipWritingTheAnswer() {
     llm.thenSql("SELECT 1 AS n");
 
-    Answer answer = analyst().ask("Teste?", Language.PORTUGUESE, false);
+    Answer answer = analyst().ask("Teste?", List.of(), Language.PORTUGUESE, false);
 
     assertThat(answer.answer()).isNull();
     assertThat(answer.sql()).isEqualTo("SELECT 1 AS n");
@@ -785,14 +850,26 @@ class AnalystTest {
   @Test
   void aQuestionCappedAtItsWorstCaseCanMakeEveryCall() {
     Analyst analyst = analyst();
-    BigDecimal worst = analyst.worstCaseQuestionUsd();
+    BigDecimal worst = analyst.worstCaseQuestionUsd(false);
     llm.thenSql("SELECT * FROM jogos").thenSql("SELECT * FROM jogos").thenSql("SELECT 1 AS n");
     llm.then("Um.");
 
-    Answer answer = analyst.ask("Teste?", Language.PORTUGUESE, worst);
+    Answer answer = analyst.ask("Teste?", List.of(), Language.PORTUGUESE, worst);
 
     assertThat(answer.answer()).isEqualTo("Um.");
     assertThat(llm.calls()).hasSize(4);
+
+    // A follow-up: one more call, with the longest conversation there can be.
+    String wide = "€".repeat(FollowUp.MAX_CHARS);
+    llm.then("{\"question\": \"" + wide + "\"}");
+    llm.thenSql("SELECT * FROM jogos").thenSql("SELECT * FROM jogos").thenSql("SELECT 1 AS n");
+    llm.then("Um.");
+    List<FollowUp.Turn> longest =
+        List.of(new FollowUp.Turn("€", "€".repeat(FollowUp.MAX_BYTES / 3 - 1)));
+
+    analyst.ask(wide, longest, Language.PORTUGUESE, analyst.worstCaseQuestionUsd(true));
+
+    assertThat(llm.calls()).hasSize(9);
   }
 
   /** A call whose worst case could take the question past its cap is not made (PI-001). */
@@ -803,7 +880,7 @@ class AnalystTest {
 
     assertThatThrownBy(() ->
             analyst(engine, properties(), budget)
-                .ask("Teste?", Language.PORTUGUESE, new BigDecimal("0.0001")))
+                .ask("Teste?", List.of(), Language.PORTUGUESE, new BigDecimal("0.0001")))
         .isInstanceOfSatisfying(
             AnalystException.class, e -> assertThat(e.kind()).isEqualTo(Kind.BUDGET_EXCEEDED));
     assertThat(llm.calls()).isEmpty();
@@ -812,16 +889,16 @@ class AnalystTest {
 
   /**
    * With application.yml's models and limits, a question's worst case stays well under a client's
-   * daily share (api.per-ip-daily-usd, US$ 0.01): someone who asked nothing today can always ask.
+   * daily share (api.per-ip-daily-usd, US$ 0.0125): someone who asked nothing today can always ask.
    */
   @Test
   void theProductionWorstCaseFitsAClientsShare() throws Exception {
     LlmProperties production = LlmPropertiesTest.bind(Map.of());
 
-    BigDecimal worst = analyst(engine, production, budget("0.11")).worstCaseQuestionUsd();
+    BigDecimal worst = analyst(engine, production, budget("0.11")).worstCaseQuestionUsd(true);
 
-    // ~US$ 0.0074 with the real database (2026-12-22): a client may ask until it spent ~0.0026
-    // (~18 questions at the usual ~0.00014).
+    // ~US$ 0.0077 for a follow-up (2026-12-31): a client may ask until it spent ~0.0048 (~25
+    // follow-ups at the usual ~0.00019).
     assertThat(worst).isLessThan(new BigDecimal("0.0078"));
     // Two at once (api.max-concurrent-questions) fit while the day's spending is unknown.
     assertThat(worst.multiply(BigDecimal.TWO))

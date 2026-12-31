@@ -78,7 +78,7 @@ final class EvalTestSupport {
         Duration.ofSeconds(60),
         Duration.ZERO,
         3,
-        4,
+        5,
         500,
         new BigDecimal("0.11"),
         new BigDecimal("0.11"),

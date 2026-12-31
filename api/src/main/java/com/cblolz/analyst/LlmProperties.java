@@ -34,7 +34,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param answerReserve time kept for the answer call: a SQL call never eats into it, and a new SQL
  *     attempt only starts while more than this is left
  * @param maxSqlAttempts SQL attempts per question (the first plus corrections)
- * @param maxLlmCalls LLM calls per question
+ * @param maxLlmCalls LLM calls per question: the SQL attempts, the answer and, in a follow-up, the
+ *     one that writes the question in full
  * @param maxQuestionLength characters of a question
  * @param dailyBudgetUsd estimated spending per UTC day, for all questions together
  * @param dailyBudgetUntilKnownUsd the part of it the web app may spend after a start, until the
@@ -97,7 +98,7 @@ public record LlmProperties(
       requireProfile(models, "llm.model-priority", name);
     }
     if (maxSqlAttempts < 1
-        || maxLlmCalls <= maxSqlAttempts
+        || maxLlmCalls < maxSqlAttempts + 2
         || sqlMaxTokens < 1
         || answerMaxTokens < 1
         || answerReserve.isNegative()
@@ -105,8 +106,8 @@ public record LlmProperties(
         || maxQuestionLength < 1
         || rateLimitRetries < 0) {
       throw new IllegalArgumentException(
-          "llm limits must be positive, with max-llm-calls above max-sql-attempts and"
-              + " answer-reserve below question-timeout");
+          "llm limits must be positive, with max-llm-calls at least 2 above"
+              + " max-sql-attempts and answer-reserve below question-timeout");
     }
   }
 
@@ -196,11 +197,13 @@ public record LlmProperties(
     }
   }
 
-  /** Output tokens a call may use: the SQL (plus the thinking budget when on) or the answer. */
+  /** Output tokens a call may use; the SQL's has the thinking budget too when it is on. */
   public int maxOutputTokens(LlmClient.Mode mode) {
-    return mode == LlmClient.Mode.SQL
-        ? sqlMaxTokens + (thinking == Thinking.ON ? thinkingBudget : 0)
-        : answerMaxTokens;
+    return switch (mode) {
+      case SQL -> sqlMaxTokens + (thinking == Thinking.ON ? thinkingBudget : 0);
+      case ANSWER -> answerMaxTokens;
+      case FOLLOW_UP -> FollowUp.MAX_TOKENS;
+    };
   }
 
   /**

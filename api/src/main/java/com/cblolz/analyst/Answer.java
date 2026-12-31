@@ -11,6 +11,8 @@ import java.util.List;
  *
  * @param heatMap where on the map the plays of the question happened, or null; {@code data} then
  *     has how many in each region
+ * @param question a follow-up written in full, as it was asked to the data; null for a question
+ *     that followed no other
  * @param textRefused whether the model wrote something that is not from the rows, so its text or
  *     its list was left out (for the API's counts; the response does not say it)
  */
@@ -23,11 +25,26 @@ public record Answer(
     Usage usage,
     Chart chart,
     HeatMap heatMap,
-    boolean textRefused) {
+    boolean textRefused,
+    String question) {
 
   public Answer {
     items = List.copyOf(items);
     assumptions = List.copyOf(assumptions);
+  }
+
+  /** The answer to a question that followed no other. */
+  public Answer(
+      String answer,
+      List<Item> items,
+      String sql,
+      List<String> assumptions,
+      QueryResult data,
+      Usage usage,
+      Chart chart,
+      HeatMap heatMap,
+      boolean textRefused) {
+    this(answer, items, sql, assumptions, data, usage, chart, heatMap, textRefused, null);
   }
 
   /** An answer whose text was accepted. */
@@ -57,6 +74,12 @@ public record Answer(
   public Answer(
       String answer, String sql, List<String> assumptions, QueryResult data, Usage usage) {
     this(answer, List.of(), sql, assumptions, data, usage);
+  }
+
+  /** This answer, to a follow-up that in full is {@code question}. */
+  Answer to(String question) {
+    return new Answer(
+        answer, items, sql, assumptions, data, usage, chart, heatMap, textRefused, question);
   }
 
   /** One line of a list answer: a name and its number, already formatted ("46,7%"). */
