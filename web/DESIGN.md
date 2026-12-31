@@ -54,10 +54,10 @@ lives in `src/styles/tokens.css`; `src/styles/main.css` uses only tokens.
 ## Components
 
 - **Frame** (`.frame`): a panel with a 1 px gold border and two gold corner brackets (top-left and
-  bottom-right) around the question or, once there is one, its answer. The FAQ and the visitor's
-  questions are plain boxes (no background, no brackets), so the framed one stands out. Not nested.
+  bottom-right) around the question box at the start and around each answer. The FAQ is a plain box (no
+  background, no brackets), so the framed one stands out. Not nested.
 - **Hex button** (`.btn-hex`): the one primary action, a solid teal hexagon with dark text; only its edge
-  while the field holds the question already on screen, or while disabled (grey). Focus draws inside
+  while a conversation's field is empty, or while disabled (grey). Focus draws inside
   the shape (clip-path cuts outlines).
 - **Ghost button** (`.btn-ghost`): secondary actions ("Certa", "Errada", "Voltar à resposta"), an
   outlined rectangle with tracked capitals.
@@ -66,13 +66,14 @@ lives in `src/styles/tokens.css`; `src/styles/main.css` uses only tokens.
   words only: no drawings and no champion art (user decisions, 2026-12-25 and 26). A small gold word
   after it says what the answer opens, "Gráfico", "Mapa" or "Replay" (at the right on phones). Once the browser has asked
   something, the visitor's own questions ("Suas perguntas", at most two lines each) take the
-  examples' place (four, then "Ver todas"), with a quiet "Apagar histórico" (`.btn-link`) on their
-  title's line. Under an answer the questions asked are cards in a row, over the
-  examples; a refusal shows the examples inside the answer instead.
-- **Conversation**: under an answer, after a hairline, "Pergunte mais sobre isso" is a one-line field with
-  its own hex button (only its edge while the field is empty; on its own line on phones). The questions
-  before it are one line each above "Resposta", teal when they open their answer, grey when it is not at
-  hand. A follow-up's answer starts with "Entendi como: …", the question in full.
+  examples' place (four, then "Ver todas"), with "+2" in teal when more were asked in the same conversation and a
+  quiet "Apagar histórico" (`.btn-link`) on their title's line. A refusal shows the examples inside the
+  answer.
+- **Conversation** (`#conversation`): one column (`--talk-max`), as in any chat: what the visitor typed in a
+  raised box at the right (`.said`), its answer in a frame under it, and the next question below. The box
+  for the next one (`.composer`) is stuck to the foot of the screen, one line that grows, with its button
+  beside it on phones too. The newest question goes to the top of the screen, with room kept under it. A
+  follow-up's answer starts with "Entendi como: …", the question in full.
 - **FAQ**: opening an item only moves the ones below it (never spread the items to fill the box).
 - **Answer list** (`.answer-list`): name on the left, number in teal on the right, never broken in
   two. Short names sit side by side; if any is long or has a detail ("TitaN — INTZ x RED Canids"),
@@ -88,8 +89,8 @@ lives in `src/styles/tokens.css`; `src/styles/main.css` uses only tokens.
 - **Replay button** (`.btn-replay`): opens a game's replay. Outlined in teal, tracked capitals: under
   the answer when it is about one game ("Assistir ao jogo", "Assistir ao lance (m:ss)", with the
   game's name beside it), or a "Replay" column of the table when each row is a game (button and game's name).
-- **Share** (`ShareButton.vue`): a quiet `.btn-link` at the right of "Resposta" and of the replay's
-  head; its own words say what happened ("Link copiado"). The link itself shows only if it cannot be copied.
+- **Share** (`ShareButton.vue`): a quiet `.btn-link` at the foot of each answer, beside "Certa/Errada", and at the right of the
+  replay's head; its own words say what happened ("Link copiado"). The link itself shows only if it cannot be copied.
 - **Replay** (`replay/`, Vue, PixiJS map + uPlot gold chart): the score bar, both rosters with
   Data Dragon icons, the map, the controls (play, previous/next event, minute slider, speed, the
   YouTube link) and the gold lead with objective markers. It has its own screen
@@ -132,15 +133,14 @@ lives in `src/styles/tokens.css`; `src/styles/main.css` uses only tokens.
 
 ## Layout
 
-- Content up to `--content-max`. From 1100 px, the home is the question beside the FAQ
-  (`--side-width`). With a result there is one column: the question on one line (with a way to
-  clear it), the answer, the visitor's questions, the examples, and the FAQ behind a link.
-- With a result, the top bar has the way back in its left corner, where the replay has its own
-  ("Voltar ao início"; "Voltar" on phones). The wordmark moves to the middle, or leaves below
-  1100 px, and goes to the start too.
+- Content up to `--content-max`. From 1100 px, the start is the question beside the FAQ
+  (`--side-width`). A conversation takes their place, in its own column.
+- In a conversation, the top bar has the way back in its left corner, where the replay has its own
+  ("Voltar ao início"; "Voltar" on phones), and "Nova pergunta" at the right, by the status. The wordmark
+  moves to the middle, or leaves below 1100 px, and goes to the start too.
 - `/sobre` is one reading column (`--about-max`), sections apart by their titles, no frames; the
   replay's picture alone takes the content's width, to be read. Its hex button leads to the question box. The home's top bar links to it and to GitHub (on phones GitHub
-  is only in the footer); with a result those links leave.
+  is only in the footer); in a conversation those links leave.
 - The replay has no top bar: the way back, the game's name and the wordmark share one line.
 - One column below 1100 px; 44 px targets (`--target-min`) below 760 px.
 - Spacing from `--space-1` (4 px) to `--space-8` (64 px); related things closer than unrelated.

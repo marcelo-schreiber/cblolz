@@ -3,13 +3,12 @@
 import { t } from "../i18n";
 import Examples from "./Examples.vue";
 
-defineProps<{ disabled: boolean }>();
 const emit = defineEmits<{ ask: [question: string] }>();
 </script>
 
 <template>
   <section class="result-block">
     <p class="result-hint">{{ t("page.onlyCblol") }}</p>
-    <Examples :disabled @ask="emit('ask', $event)" />
+    <Examples @ask="emit('ask', $event)" />
   </section>
 </template>

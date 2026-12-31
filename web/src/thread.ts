@@ -1,19 +1,16 @@
 /**
- * A conversation: the questions a follow-up comes after, with what the page answered. The API keeps
- * none of it, so the browser sends the last ones with each follow-up (api: FollowUp.java).
+ * What the API needs of a conversation to understand the next question. It keeps none of it, so the
+ * browser sends the last turns with each follow-up (api: FollowUp.java).
  */
-import * as v from "valibot";
 import type { AskResponse } from "./answer";
-import { MAX_QUESTION_LENGTH } from "./config";
+import type { Turn } from "./history";
 
-export const Turn = v.object({
-  question: v.pipe(v.string(), v.minLength(1), v.maxLength(MAX_QUESTION_LENGTH)),
-  answer: v.string(),
-});
-export type Turn = v.InferOutput<typeof Turn>;
+/** A question and its answer in words, as the API takes them. */
+export interface Said {
+  question: string;
+  answer: string;
+}
 
-/** Questions kept before the one on screen. */
-export const MAX_BEFORE = 9;
 /** What the API takes: more is refused. */
 const MAX_SENT = 2;
 const MAX_SENT_BYTES = 1_500;
@@ -39,22 +36,29 @@ function listed({ items, data, games }: AskResponse): string[] {
   );
 }
 
-/** An answer as a turn: its list is numbered, as the next question may ask about "the third". */
-export function turnOf(question: string, response: AskResponse): Turn {
-  const list = listed(response).map((line, i) => `${i + 1}. ${line}`);
-  return { question, answer: fit([response.answer, ...list].join("\n"), MAX_SENT_BYTES) };
+/** Its list is numbered, as the next question may ask about "the third". */
+function words(response: AskResponse): string {
+  return [response.answer, ...listed(response).map((line, i) => `${i + 1}. ${line}`)].join("\n");
 }
 
-/** The last turns, as much of them as the API takes: the newest one goes first for the room. */
-export function toSend(turns: Turn[]): Turn[] {
-  const sent: Turn[] = [];
+/** Nothing in the data answers it: it says what is missing, with no rows. */
+export const isRefusal = ({ data, items }: AskResponse): boolean =>
+  data === null && items.length === 0;
+
+/**
+ * The last turns with an answer, as much of them as the API takes: the newest goes first for the
+ * room.
+ */
+export function toSend(turns: Pick<Turn, "question" | "response">[]): Said[] {
+  const sent: Said[] = [];
   let room = MAX_SENT_BYTES;
-  for (const { question, answer } of turns.slice(-MAX_SENT).reverse()) {
+  const answered = turns.filter(({ response }) => !isRefusal(response));
+  for (const { question, response } of answered.slice(-MAX_SENT).reverse()) {
     room -= bytes(question);
     if (room < 0) break;
-    const cut = fit(answer, room);
-    room -= bytes(cut);
-    sent.unshift({ question, answer: cut });
+    const answer = fit(words(response), room);
+    room -= bytes(answer);
+    sent.unshift({ question, answer });
   }
   return sent;
 }

@@ -1,9 +1,25 @@
 import { expect, it } from "vitest";
+import type { AskResponse } from "./answer";
 import { toSend } from "./thread";
+
+const ANSWER: AskResponse = {
+  answer: "",
+  items: [],
+  assumptions: [],
+  data: { columns: ["n"], rows: [[1]] },
+  notes: [],
+  chart: null,
+  heatMap: null,
+  games: null,
+  share: null,
+};
 
 it("sends no more than the API takes (2 turns, 1,500 bytes), the newest first for the room", () => {
   const list = Array.from({ length: 50 }, (_, i) => `${i + 1}. João: ${i} abates`).join("\n");
-  const turn = (question: string, answer: string) => ({ question, answer });
+  const turn = (question: string, answer: string) => ({
+    question,
+    response: { ...ANSWER, answer },
+  });
 
   const sent = toSend([turn("a", "1"), turn("b", list), turn("ç".repeat(400), list)]);
 

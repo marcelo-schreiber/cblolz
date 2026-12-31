@@ -35,7 +35,7 @@ afterEach(() => app?.unmount());
 
 function show(question: string, response: AskResponse): HTMLElement {
   const from = { is: "api" };
-  app = createApp(Answer, { question, previous: [], response, from, options: { baseUrl: "" } });
+  app = createApp(Answer, { question, typed: null, response, from, options: { baseUrl: "" } });
   const holder = document.createElement("div");
   app.mount(holder);
   return holder;
@@ -46,7 +46,6 @@ describe("an answer", () => {
   it("shows the answer, the rows and the assumptions, never SQL", () => {
     const view = show("Quem?", answer());
 
-    expect(view.querySelector(".result-question")?.textContent).toBe("Quem?");
     expect(view.querySelector(".result-answer")?.textContent).toBe("Disamis, com 7.");
     expect([...view.querySelectorAll("th")].map(text)).toEqual(["player", "first bloods"]);
     expect([...view.querySelectorAll("td")].map((td) => td.textContent)).toEqual(["Disamis", "7"]);
@@ -127,8 +126,8 @@ describe("an answer", () => {
     expect(tabs.map((t) => t.textContent?.trim())).toEqual(["Gráfico de barras", "Dados (2)"]);
     expect(tabs.map((t) => t.getAttribute("aria-selected"))).toEqual(["true", "false"]);
     await vi.waitFor(() => expect(view.querySelector("canvas")).not.toBeNull());
-    expect(view.querySelector<HTMLElement>("#panel-data")?.hidden).toBe(true);
-    expect(view.querySelectorAll("#panel-data td")).toHaveLength(4);
+    expect(view.querySelector<HTMLElement>("[data-panel=data]")?.hidden).toBe(true);
+    expect(view.querySelectorAll("[data-panel=data] td")).toHaveLength(4);
     expect(view.querySelector(".answer-list")).toBeNull();
   });
 

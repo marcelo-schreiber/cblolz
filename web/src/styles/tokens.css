@@ -80,6 +80,8 @@
   --replay-max: 1640px;
   /* /sobre and /about are for reading: narrower. */
   --about-max: 960px;
+  /* A conversation is one column of answers with charts and tables. */
+  --talk-max: 1040px;
   --side-width: 360px;
   --target-min: 44px;
   --card-min: 220px;

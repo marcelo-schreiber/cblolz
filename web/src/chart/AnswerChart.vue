@@ -3,7 +3,7 @@
 <script setup lang="ts">
 import { useElementSize } from "@vueuse/core";
 import Chart from "chart.js/auto";
-import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from "vue";
+import { computed, onBeforeUnmount, ref, useId, useTemplateRef, watch } from "vue";
 import { t } from "../i18n";
 import { columnLabel } from "../format";
 import { credit, save, titleLines } from "./card";
@@ -15,6 +15,8 @@ const { chart, answer } = defineProps<{ chart: ResolvedChart; answer: string }>(
 const title = (column: number) => columnLabel(chart.columns[column]!);
 const summary = t("chart.by", { y: chart.y.map(title).join(", "), x: title(chart.x) });
 
+/** Several answers share the page. */
+const help = useId();
 const box = useTemplateRef("box");
 const canvas = useTemplateRef("canvas");
 let plot: Chart | undefined;
@@ -153,12 +155,12 @@ defineExpose({ download });
     role="group"
     :aria-roledescription="t('chart.role')"
     :aria-label="t('chart.label', { summary })"
-    aria-describedby="chart-help"
+    :aria-describedby="help"
     @keydown="onKeydown"
     @blur="onBlur"
   >
     <canvas ref="canvas" aria-hidden="true"></canvas>
   </div>
-  <p id="chart-help" class="visually-hidden">{{ t("chart.help") }}</p>
+  <p :id="help" class="visually-hidden">{{ t("chart.help") }}</p>
   <p class="visually-hidden" aria-live="polite">{{ spoken }}</p>
 </template>

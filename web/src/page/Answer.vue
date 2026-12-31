@@ -7,6 +7,7 @@ import { shareAnswer } from "../api";
 import { gameName } from "../format";
 import { addressOf } from "../links";
 import type { AskResponse, GameRef } from "../answer";
+import { isRefusal } from "../thread";
 import { chartOfList } from "../chart/from-list";
 import { resolveChart } from "../chart/resolve";
 import AnswerList from "./AnswerList.vue";
@@ -15,24 +16,24 @@ import ChartTabs from "./ChartTabs.vue";
 import Feedback from "./Feedback.vue";
 import ReplayButton from "./ReplayButton.vue";
 import ShareButton from "./ShareButton.vue";
-import type { Turn } from "../thread";
 import type { PageOptions, Source } from "./use-asking";
 
-const { question, previous, response, from, options, refused } = defineProps<{
+const { question, typed, response, from, options } = defineProps<{
+  /** In full. */
   question: string;
-  /** The questions it followed. */
-  previous: Turn[];
+  /** As it was typed, when it was read as something else. */
+  typed: string | null;
   response: AskResponse;
   from: Source;
   options: PageOptions;
-  /** It only says that the data does not answer. */
-  refused?: boolean;
 }>();
 const emit = defineEmits<{ watchGame: [game: GameRef, button: HTMLElement] }>();
 
-/** Where it came from, when it was not asked just now. */
+/** It only says that the data does not answer. */
+const refused = computed(() => isRefusal(response));
+
+/** Where it came from, when this visitor did not ask it. */
 const origin = computed(() => {
-  if (from.is === "browser") return t("answer.fromBrowser");
   if (from.is === "ready") return t("answer.fromReady", { date: from.date });
   if (from.is === "shared") return t("answer.fromShared");
   return null;
@@ -44,6 +45,10 @@ const shareable = computed(
     from.is === "shared" ||
     from.is === "ready" ||
     (response.share !== null && options.feedbackUrl !== undefined),
+);
+/** Asked for "right or wrong" once: a saved one was asked when it came. */
+const judged = computed(
+  () => (from.is === "api" || from.is === "shared") && options.feedbackUrl !== undefined,
 );
 async function link(): Promise<URL | null> {
   if (from.is === "shared") return addressOf({ shared: from.id });
@@ -95,15 +100,8 @@ const open = (game: GameRef, button: HTMLElement) => emit("watchGame", game, but
 
 <template>
   <article class="result">
-    <div class="result-head">
-      <h2 class="section-title">{{ t("answer.title") }}</h2>
-      <ShareButton v-if="shareable" :link :title="question" />
-    </div>
     <!-- A follow-up was written in full by the LLM: whoever asked sees what was answered. -->
-    <p v-if="previous.length > 0" class="result-question shown">
-      {{ t("answer.readAs") }} {{ question }}
-    </p>
-    <p v-else class="result-question">{{ question }}</p>
+    <p v-if="typed !== null" class="result-question">{{ t("answer.readAs") }} {{ question }}</p>
     <p v-if="origin" class="result-saved">{{ origin }}</p>
     <p class="result-answer">{{ response.answer }}</p>
     <p v-if="single" class="replay-open">
@@ -144,12 +142,9 @@ const open = (game: GameRef, button: HTMLElement) => emit("watchGame", game, but
       </section>
     </template>
     <slot></slot>
-    <Feedback
-      v-if="(from.is === 'api' || from.is === 'shared') && options.feedbackUrl !== undefined"
-      :question
-      :response
-      :options
-      :refused
-    />
+    <div v-if="judged || shareable" class="result-foot">
+      <Feedback v-if="judged" :question :response :options :refused />
+      <ShareButton v-if="shareable" :link :title="question" />
+    </div>
   </article>
 </template>
