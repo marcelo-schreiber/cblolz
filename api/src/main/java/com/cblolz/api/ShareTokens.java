@@ -1,5 +1,6 @@
 package com.cblolz.api;
 
+import com.cblolz.Language;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.ByteArrayOutputStream;
@@ -7,6 +8,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
+import java.time.Instant;
 import java.util.Base64;
 import java.util.zip.GZIPOutputStream;
 import javax.crypto.Mac;
@@ -16,8 +18,9 @@ import javax.crypto.spec.SecretKeySpec;
  * Signs an answer so that it can be shared: the Worker in {@code feedback/} stores only what
  * carries this signature, so a shared link shows something the API did answer, never a text made up
  * by whoever sends it. The token holds the question and the answer: {@code base64url(gzip(json)) +
- * "." + base64url(HMAC-SHA256(key, first part))}. Without a key there are no tokens, and the site
- * offers no sharing.
+ * "." + base64url(HMAC-SHA256(key, first part))}. Only who asked gets it, so it also proves to the
+ * Worker whose answer it is: the time makes it another one for whoever asks the same. Without a key
+ * there are no tokens, and the site offers no sharing.
  */
 class ShareTokens {
 
@@ -28,7 +31,7 @@ class ShareTokens {
   private static final Base64.Encoder BASE64 = Base64.getUrlEncoder().withoutPadding();
 
   /** What a token holds. */
-  private record Shared(String question, AskResponse response) {}
+  private record Shared(String question, String at, Language language, AskResponse response) {}
 
   private final SecretKeySpec key;
   private final ObjectMapper json;
@@ -44,11 +47,12 @@ class ShareTokens {
   }
 
   /** The answer with its token, or as it is when there is no key. */
-  AskResponse sign(String question, AskResponse response) {
+  AskResponse sign(String question, Language language, AskResponse response) {
     if (key == null) {
       return response;
     }
-    String body = BASE64.encodeToString(gzip(new Shared(question.strip(), response)));
+    String at = Instant.now().toString();
+    String body = BASE64.encodeToString(gzip(new Shared(question.strip(), at, language, response)));
     try {
       Mac mac = Mac.getInstance(ALGORITHM);
       mac.init(key);

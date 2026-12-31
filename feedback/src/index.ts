@@ -1,12 +1,12 @@
 /**
  * cblolz feedback: POST /feedback stores a visitor's "right/wrong" on an answer in D1, as a
- * candidate for the eval dataset. POST /share stores an answer to share and GET /share/{id} gives it
- * to who opens the link. It runs on Cloudflare, apart from the API, so Render does no work
+ * candidate for the eval dataset. POST /share stores a conversation to share, changes who sees it or
+ * removes it, and GET /share/{id} gives it to who opens the link. It runs on Cloudflare, apart from the API, so Render does no work
  * for it. On a schedule, it also keeps the API awake. Errors use the API's {error, message} shape
  * (messages in Portuguese: the site may show them).
  */
 import { MAX_BODY_BYTES, parseFeedback, type Feedback } from "./payload";
-import { MAX_SHARE_BYTES, readToken, SHARE_ID } from "./share";
+import { MAX_SHARE_BYTES, parseShare, readTokens, SHARE_ID } from "./share";
 
 /** The parts of Cloudflare's D1 binding this Worker uses. */
 export interface D1Statement {
@@ -63,14 +63,19 @@ const COUNT_CLIENT = `INSERT INTO feedback_clients (day, client, received)
 
 const FORGET_CLIENTS = `DELETE FROM feedback_clients WHERE day < ?1`;
 
-// An answer already shared stays as it is. A client needs no cap of its own: each row takes a new
-// answer signed by the API, which limits how many a client gets.
-const INSERT_SHARE = `INSERT INTO shares (id, created_at, shared)
-  SELECT ?1, ?2, ?3
-  WHERE (SELECT count(*) FROM shares WHERE created_at >= ?4) < ?5
-  ON CONFLICT (id) DO NOTHING`;
+// What is shared already only changes who sees it: what was approved is what stays listed. A client
+// needs no cap of its own: each row takes a new answer signed by the API, which limits how many a
+// client gets.
+const STORE_SHARE = `INSERT INTO shares (id, created_at, shared, earlier, visibility)
+  SELECT ?1, ?2, ?3, ?4, ?5
+  WHERE EXISTS (SELECT 1 FROM shares WHERE id = ?1)
+    OR (SELECT count(*) FROM shares WHERE created_at >= ?6) < ?7
+  ON CONFLICT (id) DO UPDATE SET visibility = excluded.visibility
+  RETURNING visibility, review`;
 
-const READ_SHARE = "SELECT shared FROM shares WHERE id = ?1";
+const DELETE_SHARE = "DELETE FROM shares WHERE id = ?1";
+
+const READ_SHARE = "SELECT shared, earlier FROM shares WHERE id = ?1";
 
 function allowedOrigins(env: Env): Set<string> {
   return new Set(
@@ -248,30 +253,41 @@ async function postFeedback(
   return new Response(null, { status: 204, headers: { ...cors, "Cache-Control": "no-store" } });
 }
 
-/** Stores a signed answer and answers with the id of its link. */
+/** Stores, changes or removes what is shared, and answers with its link's id and who sees it. */
 async function postShare(request: Request, env: Env, now: Date, cors: Headers): Promise<Response> {
   const body = await readJson(request, MAX_SHARE_BYTES, cors);
   if ("refused" in body) return body.refused;
-  const token = (body.json as { token?: unknown } | null)?.token;
+  const share = parseShare(body.json);
+  if (share === null) return error(400, "INVALID_REQUEST", "Resposta inválida.", cors);
+  const answered = (state: object) =>
+    Response.json(state, { status: 201, headers: { ...cors, "Cache-Control": "no-store" } });
   try {
-    const shared = await readToken(token, env.SHARE_KEY);
-    if (shared === null) return error(400, "INVALID_REQUEST", "Resposta inválida.", cors);
-    const insert = env.DB.prepare(INSERT_SHARE).bind(
-      shared.id,
-      now.toISOString(),
-      shared.json,
-      now.toISOString().slice(0, 10),
-      limitOf(env.SHARE_DAILY_LIMIT),
-    );
-    const [result] = await env.DB.batch([insert]);
-    // Nothing written: it was there already, or the day is over its cap.
-    if (!result?.meta.changes && !(await env.DB.prepare(READ_SHARE).bind(shared.id).first())) {
+    const turns = await readTokens(share.tokens, env.SHARE_KEY);
+    if (turns === "unsigned") return error(400, "INVALID_REQUEST", "Resposta inválida.", cors);
+    if (turns === "too large") {
+      return error(413, "PAYLOAD_TOO_LARGE", "Conversa grande demais para compartilhar.", cors);
+    }
+    const { id, json } = turns.at(-1)!;
+    if (share.visibility === "none") {
+      await env.DB.batch([env.DB.prepare(DELETE_SHARE).bind(id)]);
+      return answered({ id, visibility: "none" });
+    }
+    const earlier = turns.slice(0, -1).map((turn) => turn.json);
+    const stored = await env.DB.prepare(STORE_SHARE)
+      .bind(
+        id,
+        now.toISOString(),
+        json,
+        earlier.length > 0 ? `[${earlier.join(",")}]` : null,
+        share.visibility,
+        now.toISOString().slice(0, 10),
+        limitOf(env.SHARE_DAILY_LIMIT),
+      )
+      .first();
+    if (stored === null) {
       return dailyLimit("Limite diário de respostas compartilhadas atingido.", now, cors);
     }
-    return Response.json(
-      { id: shared.id },
-      { status: 201, headers: { ...cors, "Cache-Control": "no-store" } },
-    );
+    return answered({ id, ...stored });
   } catch (cause) {
     if (!env.SHARE_KEY) console.error("SHARE_KEY is not set: wrangler secret put SHARE_KEY");
     return unavailable("SHARE_STORE_FAILED", cause, "Não deu para compartilhar agora.", cors);
@@ -286,13 +302,15 @@ async function getShare(id: string, env: Env, cors: Headers): Promise<Response> 
     return unavailable("SHARE_READ_FAILED", cause, "Não deu para abrir a resposta agora.", cors);
   }
   if (row === null) return error(404, "NOT_FOUND", "Esta resposta não existe.", cors);
-  return new Response(String(row.shared), {
+  const shared = String(row.shared);
+  const thread = row.earlier === null ? shared : `${shared.slice(0, -1)},"earlier":${row.earlier}}`;
+  return new Response(thread, {
     headers: {
       ...cors,
       "Content-Type": "application/json",
       "X-Content-Type-Options": "nosniff",
-      // It never changes, but may be deleted.
-      "Cache-Control": "private, max-age=3600",
+      // It never changes, but its author may remove it.
+      "Cache-Control": "private, max-age=60",
     },
   });
 }
