@@ -20,7 +20,7 @@ ARG JRE_IMAGE=eclipse-temurin:25-jre-noble@sha256:22979b66470fe2b26bfe2716793388
 ARG DATA_TAG=data-cblol-v6
 ARG DATA_FILE=raw-cblol.tar.zst
 ARG DATA_SHA256=b62b8904497168cdfab3f32c7fb257898d506fc30ee0fc25f88e27463d6359df
-ARG DATA_URL=https://github.com/marcelo-schreiber/cblolz/releases/download
+ARG DATA_URL=https://github.com/marcelo-schreiber/gume.lol/releases/download
 
 # --- The jar --------------------------------------------------------------------------------------
 FROM ${JDK_IMAGE} AS build

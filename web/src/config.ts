@@ -21,7 +21,7 @@ export const FEEDBACK_URL: string = (
 export const MAX_QUESTION_LENGTH = 500;
 
 /** The source code, linked from both pages. */
-export const GITHUB_URL = "https://github.com/marcelo-schreiber/cblolz";
+export const GITHUB_URL = "https://github.com/marcelo-schreiber/gume.lol";
 
 /** The MCP server, which people add to their own assistant. Always the live one. */
 export const MCP_URL = "https://api.gume.lol/mcp";
