@@ -179,6 +179,24 @@ class McpServerIT {
     assertThat(forged.statusCode()).isEqualTo(200);
     assertThat(log.getAll()).doesNotContain("FORGED LINE");
 
+    // Refused inside the SDK, before any tool: it would send its own exception's message.
+    for (String malformed :
+        List.of(
+            "null",
+            """
+            {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"run_query","arguments":"x"}}\
+            """,
+            """
+            {"jsonrpc":"2.0","id":1,"method":"tools/call"}\
+            """,
+            """
+            {"jsonrpc":"2.0","id":1,"method":"initialize"}\
+            """)) {
+      assertThat(post(malformed, "Accept", both).body())
+          .contains(McpConfiguration.INTERNAL)
+          .doesNotContain("java", "McpSchema", "null");
+    }
+
     assertThat(post("x".repeat(9000), "Accept", both).statusCode()).isEqualTo(413);
   }
 

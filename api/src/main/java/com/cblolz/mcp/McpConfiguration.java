@@ -3,13 +3,19 @@ package com.cblolz.mcp;
 import com.cblolz.AnswersQuestions;
 import com.cblolz.query.SqlExecutor;
 import com.cblolz.replay.GameCatalog;
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonIncludeProperties;
+import com.fasterxml.jackson.core.JsonGenerator;
+import com.fasterxml.jackson.databind.JsonSerializer;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializerProvider;
+import com.fasterxml.jackson.databind.module.SimpleModule;
 import io.modelcontextprotocol.json.jackson2.JacksonMcpJsonMapper;
 import io.modelcontextprotocol.server.McpServer;
 import io.modelcontextprotocol.server.transport.DefaultServerTransportSecurityValidator;
 import io.modelcontextprotocol.server.transport.HttpServletStatelessServerTransport;
 import io.modelcontextprotocol.spec.McpError;
+import io.modelcontextprotocol.spec.McpSchema.ErrorCodes;
+import io.modelcontextprotocol.spec.McpSchema.JSONRPCResponse.JSONRPCError;
 import io.modelcontextprotocol.spec.McpSchema.ServerCapabilities;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -40,9 +46,31 @@ class McpConfiguration {
       "Match data of CBLOL, the Brazilian League of Legends championship, since 2018. Call"
           + " get_schema once, then run_query with your own SQL.";
 
+  static final String INTERNAL = "Invalid request or internal error";
+
   /** The SDK answers a bad request with its exception as JSON, stack trace included. */
-  @JsonIgnoreProperties({"stackTrace", "cause", "suppressed", "localizedMessage"})
-  private interface WithoutTrace {}
+  @JsonIncludeProperties("jsonRpcError")
+  private interface OnlyTheError {}
+
+  /**
+   * Every error the SDK sends goes through here. An internal one has the message of whatever
+   * exception it was, so the client gets a fixed text instead.
+   */
+  private static final class SafeError extends JsonSerializer<JSONRPCError> {
+
+    @Override
+    public void serialize(JSONRPCError error, JsonGenerator out, SerializerProvider provider)
+        throws IOException {
+      boolean internal = error.code() == ErrorCodes.INTERNAL_ERROR;
+      out.writeStartObject();
+      out.writeNumberField("code", error.code());
+      out.writeStringField("message", internal ? INTERNAL : error.message());
+      if (!internal && error.data() != null) {
+        out.writeObjectField("data", error.data());
+      }
+      out.writeEndObject();
+    }
+  }
 
   @Bean
   McpTools mcpTools(
@@ -55,7 +83,10 @@ class McpConfiguration {
   @Bean
   ServletRegistrationBean<HttpServletStatelessServerTransport> mcpServlet(
       McpTools tools, ObjectMapper json) {
-    ObjectMapper safe = json.copy().addMixIn(McpError.class, WithoutTrace.class);
+    ObjectMapper safe =
+        json.copy()
+            .addMixIn(McpError.class, OnlyTheError.class)
+            .registerModule(new SimpleModule().addSerializer(JSONRPCError.class, new SafeError()));
     HttpServletStatelessServerTransport transport =
         HttpServletStatelessServerTransport.builder()
             .messageEndpoint(PATH)
