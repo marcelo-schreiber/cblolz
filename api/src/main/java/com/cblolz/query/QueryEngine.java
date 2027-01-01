@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -37,6 +38,9 @@ import org.slf4j.LoggerFactory;
 public final class QueryEngine implements SqlExecutor {
 
   private static final Logger log = LoggerFactory.getLogger(QueryEngine.class);
+
+  /** In the log, in place of a visitor's SQL ({@link SqlExecutor#runUnlogged}). */
+  static final String NOT_LOGGED = "(not logged)";
 
   /** Types returned as they are: small and JSON-friendly. */
   private static final Pattern PLAIN_TYPE =
@@ -61,6 +65,15 @@ public final class QueryEngine implements SqlExecutor {
 
   @Override
   public QueryResult run(String sql) {
+    return run(sql, true);
+  }
+
+  @Override
+  public QueryResult runUnlogged(String sql) {
+    return run(sql, false);
+  }
+
+  private QueryResult run(String sql, boolean logged) {
     try (Connection connection = connect()) {
       String canonical = validator.validate(connection, sql, database.tables());
       List<Column> columns = columns(connection, canonical);
@@ -71,12 +84,17 @@ public final class QueryEngine implements SqlExecutor {
     } catch (QueryRejectedException e) {
       log.warn(
           "Query rejected: {} | sql: {}",
-          WorkerProtocol.oneLine(e.getMessage(), MAX_LOG_DETAIL_CHARS),
-          abbreviate(sql));
+          logged ? WorkerProtocol.oneLine(e.getMessage(), MAX_LOG_DETAIL_CHARS) : codes(e),
+          logged ? abbreviate(sql) : NOT_LOGGED);
       throw e;
     } catch (SQLException e) {
-      throw failure(e, sql);
+      throw failure(e, sql, logged);
     }
+  }
+
+  /** The problems without their arguments, which quote the SQL. */
+  private static String codes(QueryException e) {
+    return e.problems().stream().map(p -> p.code().name()).collect(Collectors.joining(", "));
   }
 
   /**
@@ -101,7 +119,7 @@ public final class QueryEngine implements SqlExecutor {
         return read(rs, columns, query.maxRows(), FixedQuery.MAX_BYTES);
       }
     } catch (SQLException e) {
-      throw failure(e, query.name());
+      throw failure(e, query.name(), true);
     }
   }
 
@@ -269,7 +287,7 @@ public final class QueryEngine implements SqlExecutor {
     };
   }
 
-  private QueryFailedException failure(SQLException e, String sql) {
+  private QueryFailedException failure(SQLException e, String sql, boolean logged) {
     String message = String.valueOf(e.getMessage());
     DuckDbError error = DuckDbError.parse(message);
     Kind kind;
@@ -286,7 +304,7 @@ public final class QueryEngine implements SqlExecutor {
       // opened again at the next query.
       log.error(
           "The database stopped working after a query: {}",
-          WorkerProtocol.oneLine(message, MAX_LOG_DETAIL_CHARS));
+          logged ? WorkerProtocol.oneLine(message, MAX_LOG_DETAIL_CHARS) : NOT_LOGGED);
       return unavailable(e);
     } else {
       kind = Kind.ERROR;
@@ -297,8 +315,8 @@ public final class QueryEngine implements SqlExecutor {
     log.warn(
         "Query failed ({}): {} | sql: {}",
         kind,
-        WorkerProtocol.oneLine(message, MAX_LOG_DETAIL_CHARS),
-        abbreviate(sql));
+        logged ? WorkerProtocol.oneLine(message, MAX_LOG_DETAIL_CHARS) : problem.code(),
+        logged ? abbreviate(sql) : NOT_LOGGED);
     return new QueryFailedException(kind, problem, e);
   }
 

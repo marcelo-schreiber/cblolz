@@ -13,6 +13,7 @@ Live and complete: data pipeline (Leaguepedia → raw JSON → DuckDB), sandboxe
 - **English (US)** for everything that does not reach the user: code, comments, logs, tests, scripts, CI, docs, this file, red team agents, the eval dataset's fields/ids/notes, reports.
 - **Portuguese (pt-BR)** for what the user sees or what talks to the LLM: the website, `answer`/`assumptions`/`message`, `SqlPrompt`, the schema COMMENTs, `analyst.QueryFeedback` (the query layer has no Portuguese) and the eval questions (3 are in English). Changing any of these changes accuracy: rerun the evals.
 - **The site is also in English at `/en`** (user request, 2026-12-30: the CV link, for visitors who read no Portuguese). The page's words are in `web/src/locales/` (`web.md`), and the page sends its language with each question, which decides the answer's (`analyst.md`). The prompts and COMMENTs stay in Portuguese.
+- **The MCP server speaks English** to the visitor's assistant (user decision, 2026-12-31; `mcp.md`).
 - Database names and category values are English (`side` = 'blue', `role` = 'support', `league` = 'LTA South'); COMMENTs translate the question's terms.
 
 ## Stack (pinned versions)
@@ -72,6 +73,7 @@ The details of each area are in `.claude/rules/`. Claude Code loads a file when 
 - `analyst.md`: Analyst, LLM provider.
 - `evals.md`: Evals.
 - `api.md`: API.
+- `mcp.md`: MCP server.
 - `web.md`: Front end.
 - `feedback.md`: Feedback.
 - `deploy.md`: Deploy.
@@ -98,6 +100,7 @@ The details of each area are in `.claude/rules/`. Claude Code loads a file when 
 
 - **17** English for visitors from abroad: 17.1 the page and the replay at `/en` (done 2026-12-30); 17.2 answers in English (done 2026-12-30); 17.3 `/about`, the English `/sobre`, with one question followed from the SQL to the answer (done 2026-12-30).
 - **18** Follow-up questions and shared threads (approved 2026-12-31, one PR each): 18.1 the API and its evals (done 2026-12-31); 18.2 the page: a conversation is one continuous page with the box for the next question at its foot, "Entendi como: …" (done 2026-12-31); 18.3 sharing a thread as not shared (default), link only or public, changed or removed from the same browser, with every answer signed by the API and existing links kept link-only (the API and the Worker done 2026-12-31; the page comes after the Worker is deployed); 18.4 `/comunidade` and `/community`, where a public thread shows **only after the user approves it** (user decision), pinned first, no comments, votes or names; 18.5 red team on the prompt and the site before the 2027 Cup.
+- **19** MCP server, for Claude and ChatGPT (approved 2026-12-31, one PR each, `mcp.md`): 19.1 the server, off by default (done 2027-01-01); 19.2 its limits and usage counts; 19.3 image checks, red team, English 403 and 405 on `/mcp` (today `/error` says "Use POST /api/ask." in Portuguese) and switching it on; 19.4 accuracy with and without the guide; 19.5 install page and privacy policy; 19.6 the catalogs; then charts in the chat.
 - **14.8** CBLOL 2027 Cup: the `Data refresh` workflow brings each round from 2027-01-25; the first PR needs the SEO/FAQ copy (the FAQ item on 2027 being only the promotion is gone since 2026-12-31, user request).
 - **14.5** 2016–2017 (partial Riot JSON; 2018–2021 done on 2026-12-23): masteries instead of runes, bo2 draws, tiebreaker and relegation tabs.
 - **14.7** Evals for every period: 2018–2021, renames and Cup vs split done on 2026-12-27; bo2 draws come with 14.5.

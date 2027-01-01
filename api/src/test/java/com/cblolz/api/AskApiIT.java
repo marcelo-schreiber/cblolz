@@ -115,6 +115,20 @@ class AskApiIT {
     assertThat(body.path("assumptions").get(0).asText()).contains("todos os jogos");
   }
 
+  /** Off unless MCP_ENABLED: see com.cblolz.mcp.McpServerIT for the server itself. */
+  @Test
+  void theMcpServerDoesNotExistByDefault() throws Exception {
+    HttpResponse<String> response =
+        http.send(
+            HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/mcp"))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString("{}"))
+                .build(),
+            HttpResponse.BodyHandlers.ofString());
+
+    assertThat(response.statusCode()).isEqualTo(404);
+  }
+
   /** After a start, in the background: the test's app asked as soon as it was ready. */
   @Test
   void theDaysSpendingIsAskedOnceAtTheStart() throws Exception {

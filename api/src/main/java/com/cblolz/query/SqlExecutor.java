@@ -15,6 +15,14 @@ public interface SqlExecutor {
   QueryResult run(String sql);
 
   /**
+   * Like {@link #run}, for SQL a visitor's own assistant wrote (MCP): the log gets only the codes
+   * of its problems, never its text nor DuckDB's message, which quotes it.
+   */
+  default QueryResult runUnlogged(String sql) {
+    throw new UnsupportedOperationException("No unlogged queries here");
+  }
+
+  /**
    * Runs one of the app's own queries with {@code argument} bound (never LLM text as SQL).
    *
    * @param argument null for a query that takes none

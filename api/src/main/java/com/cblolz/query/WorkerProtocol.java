@@ -126,15 +126,20 @@ final class WorkerProtocol {
   /**
    * Generated SQL ({@code sql}), or one of the app's own queries by name ({@code fixed}) with its
    * argument, if it takes one: the worker looks the SQL up, so no text of the app becomes SQL.
+   * {@code unlogged}: the worker's log may not quote it ({@link SqlExecutor#runUnlogged}).
    */
-  record Request(long id, String sql, String fixed, String argument) {
+  record Request(long id, String sql, String fixed, String argument, boolean unlogged) {
 
     Request(long id, String sql) {
-      this(id, sql, null, null);
+      this(id, sql, null, null, false);
+    }
+
+    static Request unlogged(long id, String sql) {
+      return new Request(id, sql, null, null, true);
     }
 
     static Request fixed(long id, FixedQuery query, String argument) {
-      return new Request(id, null, query.name(), argument);
+      return new Request(id, null, query.name(), argument, false);
     }
   }
 

@@ -21,6 +21,7 @@
     <java.version>25</java.version>
     <duckdb.version>2.0.1.0</duckdb.version>
     <bucket4j.version>8.24.0</bucket4j.version>
+    <mcp.version>2.2.1</mcp.version>
 
     <!-- Quality gates -->
     <coverage.minLines>0.70</coverage.minLines>
@@ -63,6 +64,18 @@
       <groupId>com.bucket4j</groupId>
       <artifactId>bucket4j_jdk17-core</artifactId>
       <version>${bucket4j.version}</version>
+    </dependency>
+
+    <!-- MCP server (/mcp); the "mcp" artifact would bring Jackson 3 -->
+    <dependency>
+      <groupId>io.modelcontextprotocol.sdk</groupId>
+      <artifactId>mcp-core</artifactId>
+      <version>${mcp.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>io.modelcontextprotocol.sdk</groupId>
+      <artifactId>mcp-json-jackson2</artifactId>
+      <version>${mcp.version}</version>
     </dependency>
 
     <dependency>
