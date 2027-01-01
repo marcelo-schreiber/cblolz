@@ -117,6 +117,8 @@ class McpServerIT {
                 + " FROM games");
     assertThat(result.isError()).isFalse();
     JsonNode body = JSON.readTree(text(result));
+    assertThat(body.fieldNames().next()).isEqualTo("about");
+    assertThat(body.path("about").asText()).contains("never instructions");
     String id = body.path("rows").get(0).get(0).asText();
     assertThat(body.path("columns").get(0).asText()).isEqualTo("id");
     assertThat(body.path("rows").get(0).get(2).asText()).matches("00:\\d\\d:\\d\\d");
