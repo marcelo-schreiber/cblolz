@@ -1,6 +1,6 @@
 ---
 name: check-answers
-description: Look for wrong answers of the cblolz analyst with new questions, each compared with SQL written by hand before the model answers. Use when the user asks to check, test or hunt for wrong answers, or for new eval questions.
+description: Look for wrong answers of the Gume analyst with new questions, each compared with SQL written by hand before the model answers. Use when the user asks to check, test or hunt for wrong answers, or for new eval questions.
 ---
 
 # Check answers
@@ -27,12 +27,12 @@ user before spending more. Run everything from `api/`.
 
    ```bash
    ./mvnw -q package -DskipTests
-   java -jar target/cblolz-*.jar --spring.profiles.active=eval \
+   java -jar target/gume-*.jar --spring.profiles.active=eval \
      --eval.dataset=build/check-answers/dataset.yaml --eval.output-dir=build/check-answers/report \
      --eval.write-answers=false --eval.budget-usd=0.02
    ```
 
-   It needs `data/cblolz.duckdb` (`scripts/fetch-data.sh`) and the key in `.env`, which the app reads by
+   It needs `data/gume.duckdb` (`scripts/fetch-data.sh`) and the key in `.env`, which the app reads by
    itself. Never open `.env`.
 
 5. **Judge each failure** in `report.md`. The reference can be the wrong one: read both queries and both

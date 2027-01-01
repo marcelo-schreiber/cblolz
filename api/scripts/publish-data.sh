@@ -63,4 +63,4 @@ fi
 # the workflow's token a Release on a commit that changes workflow files.
 gh release create "$tag" --repo "$REPO" --target "$commit" \
   --title "Dados do CBLOL ($tag)" --notes-file "$OUT/release-notes.md" \
-  "$OUT/$RAW" "$OUT/cblolz.duckdb.zst" "$OUT/SHA256SUMS"
+  "$OUT/$RAW" "$OUT/gume.duckdb.zst" "$OUT/SHA256SUMS"

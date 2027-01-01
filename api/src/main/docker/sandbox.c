@@ -1,8 +1,8 @@
 /*
- * cblolz-sandbox: runs a program under a seccomp filter, with no privilege at all (so it works on
+ * gume-sandbox: runs a program under a seccomp filter, with no privilege at all (so it works on
  * Render, which gives the container no capabilities but no seccomp filter either).
  *
- *   cblolz-sandbox -- program [args...]
+ *   gume-sandbox -- program [args...]
  *
  * The app starts the SQL worker through it. If a bug in DuckDB ever let a query run native code in
  * the worker, that code could still not:
@@ -30,7 +30,7 @@
 #include <unistd.h>
 
 static void fail(const char *what, int error) {
-  fprintf(stderr, "cblolz-sandbox: %s: %s\n", what, strerror(error));
+  fprintf(stderr, "gume-sandbox: %s: %s\n", what, strerror(error));
   exit(126);
 }
 
@@ -43,7 +43,7 @@ static void rule(scmp_filter_ctx ctx, uint32_t action, const char *name, unsigne
   int rc = count == 0 ? seccomp_rule_add(ctx, action, nr, 0)
                       : seccomp_rule_add_array(ctx, action, nr, count, arg);
   if (rc < 0) {
-    fprintf(stderr, "cblolz-sandbox: rule for %s: %s\n", name, strerror(-rc));
+    fprintf(stderr, "gume-sandbox: rule for %s: %s\n", name, strerror(-rc));
     exit(126);
   }
 }
@@ -73,7 +73,7 @@ static const char *const DENIED[] = {
 
 int main(int argc, char **argv) {
   if (argc < 3 || strcmp(argv[1], "--") != 0) {
-    fprintf(stderr, "usage: cblolz-sandbox -- program [args...]\n");
+    fprintf(stderr, "usage: gume-sandbox -- program [args...]\n");
     return 2;
   }
   /* execve keeps the pid: the program run below is this process. */

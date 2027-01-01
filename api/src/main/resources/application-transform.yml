@@ -3,13 +3,13 @@ spring:
   main:
     web-application-type: none
 
-# Only builds data: no SQL executor, no analyst (see com.cblolz.AnswersQuestions).
-cblolz:
+# Only builds data: no SQL executor, no analyst (see lol.gume.AnswersQuestions).
+gume:
   answers-questions: false
 
 transform:
   raw-dir: raw/cblol
-  output: data/cblolz.duckdb
+  output: data/gume.duckdb
   # games.league and games.split come from each tournament page's name; clubs (teams.organization)
   # from Leaguepedia's TeamRenames. Overrides, only for clubs TeamRenames gets wrong:
   #   organizations:

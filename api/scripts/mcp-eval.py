@@ -7,7 +7,7 @@ it at a local server, never at the live site, whose limits on everyone it would 
 
   docker run --rm -p 127.0.0.1:18080:8080 -e EMPIRIOLABS_API_KEY=x -e LLM_BASE_URL=http://127.0.0.1:9 \\
     -e MCP_ENABLED=true -e MCP_PERMINUTE=100000 -e MCP_PERHOUR=100000 -e MCP_WORKPERMINUTE=1h \\
-    -e MCP_HEAVYCHARGE=0s -e MCP_SLOTWAIT=60s -e MCP_REQUESTSPERMINUTE=100000 -e MCP_BYTESPERDAY=10GB cblolz:dev
+    -e MCP_HEAVYCHARGE=0s -e MCP_SLOTWAIT=60s -e MCP_REQUESTSPERMINUTE=100000 -e MCP_BYTESPERDAY=10GB gume:dev
   scripts/mcp-eval.py                       # the guide of that server
   scripts/mcp-eval.py --guide my-guide.md   # another one, to compare; an empty file is no guide
 

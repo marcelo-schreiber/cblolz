@@ -1,13 +1,13 @@
 # syntax=docker/dockerfile:1.7
 #
-# cblolz: the API, its SQL worker (same jar) and the database in one image.
+# Gume: the API, its SQL worker (same jar) and the database in one image.
 #
-#   docker build -t cblolz .                                  # downloads the raw data from the Release
-#   docker build -t cblolz --build-context release=dist .     # uses dist/ (scripts/package-data.sh)
-#   docker run --rm -p 8080:8080 -m 512m -e EMPIRIOLABS_API_KEY cblolz
+#   docker build -t gume .                                  # downloads the raw data from the Release
+#   docker build -t gume --build-context release=dist .     # uses dist/ (scripts/package-data.sh)
+#   docker run --rm -p 8080:8080 -m 512m -e EMPIRIOLABS_API_KEY gume
 #
 # One behaviour everywhere, the one Render allows: it takes CAP_SETUID away, so the worker that runs
-# the generated SQL shares the app's user (cblolz). What keeps the API key from code running in the
+# the generated SQL shares the app's user (gume). What keeps the API key from code running in the
 # worker needs no privilege: the app is non-dumpable and no process has the key in its
 # environment (see the last stage). scripts/docker-check.sh tests it with restrictions equal to or
 # looser than Render's, never stricter.
@@ -36,8 +36,8 @@ RUN ./mvnw -B -ntp -q dependency:go-offline -Dmaven.test.skip=true
 COPY src/main/ src/main/
 # Tests and quality gates run in CI (./mvnw verify); here only the jar is built.
 RUN ./mvnw -B -ntp -q package -Dmaven.test.skip=true -Djacoco.skip=true \
- && java -Djarmode=tools -jar target/cblolz-*.jar extract --destination /out \
- && mv /out/cblolz-*.jar /out/cblolz.jar
+ && java -Djarmode=tools -jar target/gume-*.jar extract --destination /out \
+ && mv /out/gume-*.jar /out/gume.jar
 # DuckDB's driver carries its native library for 4 platforms (~240 MB) and inflates the one it needs
 # into /tmp on every start of the worker: 71 MB, ~5 of the ~13 s a worker took at Render's 0.1 CPU.
 # Only this platform's library goes in, already extracted: with none left in the jar, the driver
@@ -77,10 +77,10 @@ COPY --from=build /out/ /app/
 RUN echo "${DATA_SHA256}  ${DATA_FILE}" | sha256sum -c - \
  && mkdir raw data \
  && zstd -q -d -c "${DATA_FILE}" | tar -C raw -xf - \
- && java --enable-native-access=ALL-UNNAMED -Djava.library.path=/app/native -jar /app/cblolz.jar \
+ && java --enable-native-access=ALL-UNNAMED -Djava.library.path=/app/native -jar /app/gume.jar \
       --spring.profiles.active=transform \
       --transform.raw-dir="$(ls -d raw/*/)" \
-      --transform.output=data/cblolz.duckdb
+      --transform.output=data/gume.duckdb
 
 # --- The worker's seccomp launcher (src/main/docker/sandbox.c) ------------------------------------
 # Static, so the image needs neither gcc nor libseccomp: only this binary goes in.
@@ -90,7 +90,7 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 COPY src/main/docker/sandbox.c /src/
 RUN mkdir /out \
- && gcc -std=c11 -O2 -Wall -Wextra -Werror -static -o /out/cblolz-sandbox /src/sandbox.c -lseccomp
+ && gcc -std=c11 -O2 -Wall -Wextra -Werror -static -o /out/gume-sandbox /src/sandbox.c -lseccomp
 
 # --- The image ------------------------------------------------------------------------------------
 FROM ${JRE_IMAGE}
@@ -108,9 +108,9 @@ RUN set -eux \
  && apt-get update \
  && apt-get install -y --no-install-recommends tini libc6 libc-bin locales login passwd \
  && rm -rf /var/lib/apt/lists/* \
- && groupadd --system --gid 10001 cblolz \
- && useradd --system --uid 10001 --gid cblolz --home-dir /nonexistent --no-create-home \
-      --shell /usr/sbin/nologin cblolz \
+ && groupadd --system --gid 10001 gume \
+ && useradd --system --uid 10001 --gid gume --home-dir /nonexistent --no-create-home \
+      --shell /usr/sbin/nologin gume \
  && chmod 0711 /opt/java/openjdk/bin/java /usr/bin/tini \
  && find / -xdev -type f -perm /6000 -exec chmod ug-s {} + \
  && test -z "$(find / -xdev -type f -perm /6000)"
@@ -118,16 +118,16 @@ RUN set -eux \
 WORKDIR /app
 # Owned by root and read-only: neither the app nor the worker can change the code or the data.
 COPY --from=build --chown=root:root --chmod=a=rX /out/ /app/
-COPY --from=data --chown=root:root --chmod=a=r /work/data/cblolz.duckdb /app/data/cblolz.duckdb
+COPY --from=data --chown=root:root --chmod=a=r /work/data/gume.duckdb /app/data/gume.duckdb
 COPY --from=data --chown=root:root --chmod=a=rX /work/data/replays/ /app/data/replays/
-COPY --chown=root:root --chmod=0755 src/main/docker/entrypoint.sh /usr/local/bin/cblolz-entrypoint
-COPY --from=sandbox --chown=root:root --chmod=0755 /out/cblolz-sandbox /usr/local/bin/cblolz-sandbox
+COPY --chown=root:root --chmod=0755 src/main/docker/entrypoint.sh /usr/local/bin/gume-entrypoint
+COPY --from=sandbox --chown=root:root --chmod=0755 /out/gume-sandbox /usr/local/bin/gume-sandbox
 
-# The worker starts through cblolz-sandbox (seccomp: no network, no new processes, no signals to
+# The worker starts through gume-sandbox (seccomp: no network, no new processes, no signals to
 # other processes...); the app refuses a worker that reports no filter.
-ENV QUERY_DATABASE=/app/data/cblolz.duckdb \
+ENV QUERY_DATABASE=/app/data/gume.duckdb \
     QUERY_WORKER_REQUIRE_NON_DUMPABLE_APP=true \
-    QUERY_WORKER_SANDBOX=/usr/local/bin/cblolz-sandbox \
+    QUERY_WORKER_SANDBOX=/usr/local/bin/gume-sandbox \
     QUERY_WORKER_JVM_OPTIONS=-XX:AOTCache=/app/cds/worker.aot,-XX:+UseCompactObjectHeaders,-Djava.library.path=/app/native
 
 # The AOT caches (JDK 25) of the app and the worker, made here because they only serve
@@ -140,14 +140,14 @@ RUN --mount=type=bind,source=src/main/docker/cds-train.sh,target=/cds-train.sh \
       --enable-native-access=ALL-UNNAMED \
  && rm -rf /tmp/*
 
-USER cblolz:cblolz
+USER gume:gume
 EXPOSE 8080
 # Sized for 512 MB in all: this JVM ~150-200 MB, the worker ~210-250 MB resident under its 320 MB
 # RLIMIT_DATA (which also counts memory mapped but not in use).
 # The entrypoint moves the API keys from the environment into files the app reads and deletes,
 # then runs tini -- java with these arguments.
-ENTRYPOINT ["/usr/local/bin/cblolz-entrypoint", "-XX:AOTCache=/app/cds/app.aot", \
+ENTRYPOINT ["/usr/local/bin/gume-entrypoint", "-XX:AOTCache=/app/cds/app.aot", \
   "-XX:+UseCompactObjectHeaders", "-XX:+UseSerialGC", "-Xmx128m", "-Xss512k", "-XX:MaxMetaspaceSize=128m", \
   "-XX:ReservedCodeCacheSize=48m", "-XX:MaxDirectMemorySize=32m", "-XX:TieredStopAtLevel=1", \
   "-XX:+ExitOnOutOfMemoryError", "-XX:-UsePerfData", "-Dfile.encoding=UTF-8", \
-  "--enable-native-access=ALL-UNNAMED", "-jar", "/app/cblolz.jar"]
+  "--enable-native-access=ALL-UNNAMED", "-jar", "/app/gume.jar"]

@@ -60,12 +60,12 @@ jobs:
           gh release download "$tag" --repo "${{ github.repository }}" --pattern 'raw-*.tar.zst' --dir dist
 
       - name: Build the image
-        run: docker build -t cblolz:ci --build-context release=dist .
+        run: docker build -t gume:ci --build-context release=dist .
 
       # With restrictions equal to or looser than Render's: key out of the worker's reach, worker
       # replacement, API and memory under 512 MB.
       - name: Check the image
-        run: scripts/docker-check.sh cblolz:ci
+        run: scripts/docker-check.sh gume:ci
 
       # Known vulnerabilities with a fix, HIGH or CRITICAL, in the image (OS packages and the jars)
       # and in the front-end's and the feedback Worker's lockfiles. A finding that does not apply goes to api/.trivyignore with
@@ -85,7 +85,7 @@ jobs:
       - name: Scan the image and the pnpm lockfiles (Trivy)
         run: |
           "$RUNNER_TEMP/trivy" image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 \
-            --ignorefile .trivyignore cblolz:ci
+            --ignorefile .trivyignore gume:ci
           "$RUNNER_TEMP/trivy" fs --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed \
             --exit-code 1 ../web
           "$RUNNER_TEMP/trivy" fs --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed \

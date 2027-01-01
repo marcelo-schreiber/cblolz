@@ -7,22 +7,22 @@ on:
   push:
     branches: [main]
     paths:
-      - "api/src/main/java/com/cblolz/analyst/**"
+      - "api/src/main/java/lol/gume/analyst/**"
       # The command-line `ask` runner does not change the answers.
-      - "!api/src/main/java/com/cblolz/analyst/AskConfiguration.java"
-      - "api/src/main/java/com/cblolz/query/**"
+      - "!api/src/main/java/lol/gume/analyst/AskConfiguration.java"
+      - "api/src/main/java/lol/gume/query/**"
       # Process plumbing and logging (worker process, protocol, executor slots, credentials) cannot
       # change an answer. What decides them stays in: validator, engine, database, schema, results
       # and the error messages the model reads. A new file in query/ triggers the evals by default.
-      - "!api/src/main/java/com/cblolz/query/WorkerProcess.java"
-      - "!api/src/main/java/com/cblolz/query/QueryWorker.java"
-      - "!api/src/main/java/com/cblolz/query/WorkerProtocol.java"
-      - "!api/src/main/java/com/cblolz/query/SafeQueryExecutor.java"
-      - "!api/src/main/java/com/cblolz/query/ProcessCredentials.java"
-      - "!api/src/main/java/com/cblolz/query/ProcessEnvironment.java"
-      - "!api/src/main/java/com/cblolz/query/QueryConfiguration.java"
-      - "api/src/main/java/com/cblolz/transform/**"
-      - "api/src/main/java/com/cblolz/eval/**"
+      - "!api/src/main/java/lol/gume/query/WorkerProcess.java"
+      - "!api/src/main/java/lol/gume/query/QueryWorker.java"
+      - "!api/src/main/java/lol/gume/query/WorkerProtocol.java"
+      - "!api/src/main/java/lol/gume/query/SafeQueryExecutor.java"
+      - "!api/src/main/java/lol/gume/query/ProcessCredentials.java"
+      - "!api/src/main/java/lol/gume/query/ProcessEnvironment.java"
+      - "!api/src/main/java/lol/gume/query/QueryConfiguration.java"
+      - "api/src/main/java/lol/gume/transform/**"
+      - "api/src/main/java/lol/gume/eval/**"
       - "api/src/main/resources/db/**"
       - "api/src/main/resources/application.yml"
       - "api/src/main/resources/application-eval.yml"
@@ -89,8 +89,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           scripts/fetch-data.sh   # the Release the Dockerfile names
-          rm -f data/cblolz.duckdb
-          java -jar target/cblolz-*.jar --spring.profiles.active=transform
+          rm -f data/gume.duckdb
+          java -jar target/gume-*.jar --spring.profiles.active=transform
 
       # With no models given, the run measures the first model of llm.model-priority the provider
       # serves now (EVAL_MODEL line): a provider outage for one model does not fail the gate, and
@@ -116,7 +116,7 @@ jobs:
             "--eval.write-answers=$WRITE_ANSWERS")
           if [[ -n $MODELS ]]; then args+=("--eval.models=$MODELS"); fi
           # 2 s between LLM calls: leaves part of the account's 50 requests/minute to the live app.
-          java -jar target/cblolz-*.jar "${args[@]}" --eval.min-call-interval=2s | tee eval.log
+          java -jar target/gume-*.jar "${args[@]}" --eval.min-call-interval=2s | tee eval.log
 
       - name: Report in the job summary
         if: always()

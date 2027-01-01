@@ -32,7 +32,7 @@ OUT=${OUT:-$WORK/out}
 for tool in gh jq java zstd; do
   command -v "$tool" >/dev/null || { echo "Missing program: $tool" >&2; exit 1; }
 done
-JAR=${JAR:-$(ls target/cblolz-*.jar 2>/dev/null | head -n 1)}
+JAR=${JAR:-$(ls target/gume-*.jar 2>/dev/null | head -n 1)}
 [[ -f $JAR ]] || { echo "No jar in target/: run ./mvnw package -DskipTests" >&2; exit 1; }
 REPO=${REPO:-$(gh repo view --json nameWithOwner --jq .nameWithOwner)}
 
@@ -119,11 +119,11 @@ new_pages=$(comm -13 <(jq -r '.[].OverviewPage' "$WORK/games-before.json" | sort
   <(jq -r '.[].OverviewPage' "$games" | sort -u))
 
 java -jar "$JAR" --spring.profiles.active=transform --transform.raw-dir="$raw" \
-  --transform.output="$WORK/data/cblolz.duckdb"
-RAW_DIR=$raw DB=$WORK/data/cblolz.duckdb OUT=$OUT scripts/package-data.sh
+  --transform.output="$WORK/data/gume.duckdb"
+RAW_DIR=$raw DB=$WORK/data/gume.duckdb OUT=$OUT scripts/package-data.sh
 
 count=$(jq length "$games")
-size=$(du -m --apparent-size "$WORK/data/cblolz.duckdb" | cut -f1)
+size=$(du -m --apparent-size "$WORK/data/gume.duckdb" | cut -f1)
 number_added=$(grep -c . <<<"$added" || true)
 {
   echo "New data: \`$tag\`, $count games ($number_added new since \`data-cblol-v$last\`), database $size MB."

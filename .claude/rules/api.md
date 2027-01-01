@@ -1,13 +1,13 @@
 ---
 paths:
-  - "api/src/main/java/com/cblolz/api/**"
-  - "api/src/test/java/com/cblolz/api/**"
-  - "api/src/main/java/com/cblolz/replay/**"
-  - "api/src/test/java/com/cblolz/replay/**"
+  - "api/src/main/java/lol/gume/api/**"
+  - "api/src/test/java/lol/gume/api/**"
+  - "api/src/main/java/lol/gume/replay/**"
+  - "api/src/test/java/lol/gume/replay/**"
   - "api/src/main/resources/application.yml"
 ---
 
-## API (`com.cblolz.api`)
+## API (`lol.gume.api`)
 
 - `POST /api/ask` `{"question": "...", "language": "en"}` (`language` is optional: `pt-BR`, the default, or `en`; anything else is 400; body ≤ 8 KB, ≤ 500 chars, JSON string). Errors as `{error, message}`: 400/415 `INVALID_REQUEST`, 400 `INVALID_QUESTION`, 413, 403 `ORIGIN_NOT_ALLOWED`, 429 `RATE_LIMITED`/`DAILY_LIMIT`, 422 `NO_VALID_SQL`, 503 `BUSY`/`UNAVAILABLE`, 504 `TIMEOUT`, 404/405, 500 `INTERNAL` (`ApiExceptionHandler`).
 - `previous` in the request (optional, 2026-12-31): the turns before a follow-up, `[{"question", "answer"}]`, oldest first, at most 2 and 1,500 bytes of text in all, no control characters, or 400. `question` in the answer is then the full question it was read as (`analyst.md`), null for a first question. `share` signs the full question. `API_STATS` counts them as `FOLLOW_UP`.

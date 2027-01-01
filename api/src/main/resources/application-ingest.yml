@@ -3,8 +3,8 @@ spring:
   main:
     web-application-type: none
 
-# Only builds data: no SQL executor, no analyst (see com.cblolz.AnswersQuestions).
-cblolz:
+# Only builds data: no SQL executor, no analyst (see lol.gume.AnswersQuestions).
+gume:
   answers-questions: false
 
 ingest:

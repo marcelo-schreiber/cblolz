@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Checks a cblolz image as it runs in production, with Render's restrictions
+# Checks a Gume image as it runs in production, with Render's restrictions
 # (scripts/render-like.sh: the same as there, or looser where they cannot be copied for sure; never
 # stricter), 512 MB, a fake key and the LLM pointed at a dead port (nothing goes out to the
 # internet). Tests the isolation of the worker (which shares the app's user), the key out of its
 # reach, the replacement of a dead worker, the API and memory. Exits with an error if anything fails.
 #
-#   docker build -t cblolz:dev --build-context release=dist .
-#   scripts/docker-check.sh cblolz:dev
+#   docker build -t gume:dev --build-context release=dist .
+#   scripts/docker-check.sh gume:dev
 #
 # Variables: CHECK_MEMORY (default 512m), CHECK_CPUS (empty = no limit; 0.1 mimics Render free).
 set -euo pipefail
@@ -15,15 +15,15 @@ source "$(dirname "$0")/render-like.sh"
 
 IMAGE=${1:?usage: scripts/docker-check.sh <image>}
 MEMORY=${CHECK_MEMORY:-512m}
-CANARY="cblolz-canary-$RANDOM$RANDOM"
-NAME="cblolz-check-$$"
+CANARY="gume-canary-$RANDOM$RANDOM"
+NAME="gume-check-$$"
 failures=0
 
 ok() { echo "  ok    $*"; }
 fail() { echo "  FAIL  $*"; failures=$((failures + 1)); }
 check() { local label=$1; shift; if "$@" >/dev/null 2>&1; then ok "$label"; else fail "$label"; fi; }
 refused() { local label=$1; shift; if "$@" >/dev/null 2>&1; then fail "$label"; else ok "$label"; fi; }
-in_app() { docker exec -u cblolz "$NAME" "$@"; }
+in_app() { docker exec -u gume "$NAME" "$@"; }
 # The image (JRE 25) has neither curl nor wget: requests use bash's /dev/tcp, a minimal HTTP/1.0
 # client. Prints the body and, at the end, " HTTP<code>"; fails if it cannot connect.
 # shellcheck disable=SC2016
@@ -48,10 +48,10 @@ as_root() { docker exec -u 0 "$NAME" "$@"; }
 # A process with the worker's credentials (the app's user, no capabilities): mimics native code
 # running inside it after a DuckDB flaw. Without the sandbox, to prove the key stays protected even
 # if the filter failed.
-as_worker() { docker exec -u cblolz:cblolz "$NAME" "$@"; }
+as_worker() { docker exec -u gume:gume "$NAME" "$@"; }
 # The same, under the seccomp filter the real worker runs with.
-SANDBOX=/usr/local/bin/cblolz-sandbox
-in_sandbox() { docker exec -u cblolz:cblolz "$NAME" "$SANDBOX" -- "$@"; }
+SANDBOX=/usr/local/bin/gume-sandbox
+in_sandbox() { docker exec -u gume:gume "$NAME" "$SANDBOX" -- "$@"; }
 status() { as_root grep -E "^$2:" "/proc/$1/status" | cut -f2- | tr -s '\t ' ' '; }
 worker_pid() { as_root pgrep -f '^/opt/java/openjdk/bin/java .*QueryWorker' || true; }
 # Non-dumpable: the kernel hands the process's /proc to root, and no other process of the same user
@@ -98,8 +98,8 @@ APP=$(as_root pgrep -P 1 -x java)
 WORKER=$(worker_pid)
 echo "Processes (app $APP, worker $WORKER)"
 check "PID 1 is tini" sh -c "docker exec $NAME cat /proc/1/cmdline | tr '\0' ' ' | grep -q '^/usr/bin/tini'"
-check "app as cblolz (10001)" test "$(status "$APP" Uid)" = "10001 10001 10001 10001"
-check "worker as cblolz, child of the app" test "$(status "$WORKER" Uid) $(status "$WORKER" PPid)" = "10001 10001 10001 10001 $APP"
+check "app as gume (10001)" test "$(status "$APP" Uid)" = "10001 10001 10001 10001"
+check "worker as gume, child of the app" test "$(status "$WORKER" Uid) $(status "$WORKER" PPid)" = "10001 10001 10001 10001 $APP"
 for pid in "$APP" "$WORKER"; do
   for cap in CapInh CapPrm CapEff CapAmb; do
     check "$cap empty ($pid)" test "$(status "$pid" "$cap")" = "0000000000000000"
@@ -108,7 +108,7 @@ for pid in "$APP" "$WORKER"; do
   check "no_new_privs as on Render ($pid)" test "$(status "$pid" NoNewPrivs)" = "1"
 done
 check "app without seccomp, as on Render" test "$(status "$APP" Seccomp)" = "0"
-check "worker under the cblolz-sandbox seccomp filter" test "$(status "$WORKER" Seccomp)" = "2"
+check "worker under the gume-sandbox seccomp filter" test "$(status "$WORKER" Seccomp)" = "2"
 check "log says the worker runs with seccomp" sh -c \
   "docker logs $NAME 2>&1 | grep -q 'Query worker .* ready in .* seccomp true'"
 check "worker with a 320 MB RLIMIT_DATA" sh -c \
@@ -122,7 +122,7 @@ check "worker uses the AOT cache (worker.aot)" sh -c \
   "docker logs $NAME 2>&1 | grep -q 'Query worker .* ready in .* cds [^)]*/app/cds/worker.aot'"
 check "app non-dumpable (java execute-only)" non_dumpable "$APP"
 check "worker non-dumpable" non_dumpable "$WORKER"
-check "key files deleted by the app" test -z "$(as_root sh -c 'ls -d /tmp/cblolz-secrets.* 2>/dev/null' || true)"
+check "key files deleted by the app" test -z "$(as_root sh -c 'ls -d /tmp/gume-secrets.* 2>/dev/null' || true)"
 
 echo "Compromised worker (worker credentials, even without the sandbox) trying to reach the key"
 refused "find the key in the environment of PID 1 (tini)" worker_sees_key 1
@@ -131,11 +131,11 @@ refused "read /proc/<app>/environ" as_worker cat "/proc/$APP/environ"
 refused "read /proc/<app>/mem" as_worker head -c 1 "/proc/$APP/mem"
 refused "read /proc/<app>/maps" as_worker head -c 1 "/proc/$APP/maps"
 refused "find the key in any readable file" sh -c \
-  "docker exec -u cblolz $NAME grep -rqs --exclude-dir=proc --exclude-dir=sys $CANARY / "
-refused "write to the database" as_worker sh -c 'echo x >> /app/data/cblolz.duckdb'
-refused "write to the jar" as_worker sh -c 'echo x >> /app/cblolz.jar'
+  "docker exec -u gume $NAME grep -rqs --exclude-dir=proc --exclude-dir=sys $CANARY / "
+refused "write to the database" as_worker sh -c 'echo x >> /app/data/gume.duckdb'
+refused "write to the jar" as_worker sh -c 'echo x >> /app/gume.jar'
 refused "create a file in /app/lib" as_worker touch /app/lib/x.jar
-refused "create <database>.tmp (DuckDB spill)" as_worker mkdir /app/data/cblolz.duckdb.tmp
+refused "create <database>.tmp (DuckDB spill)" as_worker mkdir /app/data/gume.duckdb.tmp
 refused "become root (su)" as_worker sh -c 'su -c true root </dev/null'
 check "no setuid or setgid program" test -z "$(as_root find / -xdev -type f -perm /6000 2>/dev/null)"
 refused "extracted DuckDB library left in /tmp" sh -c \
@@ -146,11 +146,11 @@ refused "extracted DuckDB library left in /tmp" sh -c \
 echo "Compromised worker, under the sandbox"
 check "control: bash runs under the filter" in_sandbox /bin/bash -c 'exit 0'
 check "control: without the filter, connects to the API on localhost" \
-  timeout 10 docker exec -u cblolz:cblolz "$NAME" /bin/bash -c "$CONNECT_API"
+  timeout 10 docker exec -u gume:gume "$NAME" /bin/bash -c "$CONNECT_API"
 refused "connect to the API on localhost" \
-  timeout 10 docker exec -u cblolz:cblolz "$NAME" "$SANDBOX" -- /bin/bash -c "$CONNECT_API"
+  timeout 10 docker exec -u gume:gume "$NAME" "$SANDBOX" -- /bin/bash -c "$CONNECT_API"
 refused "connect to the internet" \
-  timeout 10 docker exec -u cblolz:cblolz "$NAME" "$SANDBOX" -- /bin/bash -c 'exec 3<>/dev/tcp/1.1.1.1/80'
+  timeout 10 docker exec -u gume:gume "$NAME" "$SANDBOX" -- /bin/bash -c 'exec 3<>/dev/tcp/1.1.1.1/80'
 check "control: sh runs under the filter" in_sandbox /bin/sh -c 'exit 0'
 check "control: without the filter, creates a process" as_worker /bin/sh -c '/bin/true & wait'
 refused "create a process (fork)" in_sandbox /bin/sh -c '/bin/true & wait'
@@ -169,7 +169,7 @@ check "control: unshare runs under the filter" in_sandbox /usr/bin/unshare --ver
 refused "new namespace (unshare)" in_sandbox /usr/bin/unshare -U /bin/true
 check "control: the JVM runs under the filter" in_sandbox /opt/java/openjdk/bin/java -Xmx32m -version
 refused "process left behind by the compromised worker" \
-  sh -c "docker exec -u 0 $NAME ps -u cblolz -o comm= | grep -vx -e java -e tini"
+  sh -c "docker exec -u 0 $NAME ps -u gume -o comm= | grep -vx -e java -e tini"
 
 echo "Worker killed by the app (deadline or memory)"
 ready_before=$(docker logs "$NAME" 2>&1 | grep -c 'Query worker .* ready in')
