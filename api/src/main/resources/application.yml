@@ -242,10 +242,9 @@ api:
   # SHARE_KEY in both. Never in the repository. Empty: the site offers no sharing.
   share-key: ${SHARE_KEY:}
   cors:
-    # Sites that may call the API from a browser, comma-separated (the front-end on Netlify: its own
-    # domain, and the address it had before, until the move to gume.lol ends). Exact origins only,
-    # never *.
-    allowed-origins: ${API_CORS_ORIGINS:https://gume.lol,https://cblolz.netlify.app}
+    # Sites that may call the API from a browser, comma-separated (the front-end on Netlify). Exact
+    # origins only, never *.
+    allowed-origins: ${API_CORS_ORIGINS:https://gume.lol}
 
 # The MCP server (lol.gume.mcp): POST /mcp, where a visitor's own assistant (Claude, ChatGPT)
 # writes the SQL and the answer. No LLM of ours and no cost per question.

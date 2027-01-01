@@ -14,8 +14,7 @@
 	"vars": {
 		// Exact origins, comma-separated (like the API's API_CORS_ORIGINS). A request without Origin
 		// (curl, the Vite dev proxy) passes; CORS only stops other sites' visitors' browsers.
-		// The old address leaves when the move to gume.lol ends.
-		"ALLOWED_ORIGINS": "https://gume.lol, https://cblolz.netlify.app",
+		"ALLOWED_ORIGINS": "https://gume.lol",
 		// Feedback rows accepted per UTC day, across everyone: bounds the storage an attacker with many
 		// IPs can fill (5 GB free; a row is at most ~32 KB).
 		"DAILY_LIMIT": "500",
