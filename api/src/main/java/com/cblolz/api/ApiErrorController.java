@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 class ApiErrorController implements ErrorController {
 
   private static final String MCP_ONLY =
-      "This is the MCP server of cblolz. Add this address as a connector in your assistant"
+      "This is the MCP server of Gume. Add this address as a connector in your assistant"
           + " (Claude, ChatGPT).";
 
   @RequestMapping("/error")

@@ -154,7 +154,7 @@ class AnalystTest {
 
     llm.then("{\"cannot_answer\": \"x\", \"sql\": null}");
     assertThat(analyst().ask("Who won Worlds?", List.of(), Language.ENGLISH, true).answer())
-        .isEqualTo("cblolz's data cannot answer that question.");
+        .isEqualTo("Gume's data cannot answer that question.");
   }
 
   @Test

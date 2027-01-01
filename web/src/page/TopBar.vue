@@ -11,7 +11,7 @@ defineProps<{ page: Page }>();
 <template>
   <header class="topbar">
     <nav class="nav" :aria-label="t('page.main')">
-      <a class="wordmark" :href="home()">cblolz</a>
+      <a class="wordmark" :href="home()">gume</a>
       <span class="nav-links">
         <a :href="home()">{{ t("footer.ask") }}</a>
         <LanguageLink :page />

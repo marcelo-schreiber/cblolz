@@ -60,7 +60,7 @@ management:
 
 leaguepedia:
   api-url: https://lol.fandom.com/api.php
-  user-agent: "cblolz/0.1 (portfolio project; Leaguepedia Cargo API client)"
+  user-agent: "gume/0.1 (portfolio project; Leaguepedia Cargo API client)"
   # Bot password from Special:BotPasswords (bot user is "User@BotName"). Empty = anonymous.
   bot-user: ${LEAGUEPEDIA_BOT_USER:}
   bot-password: ${LEAGUEPEDIA_BOT_PASSWORD:}
@@ -252,7 +252,7 @@ api:
 mcp:
   enabled: ${MCP_ENABLED:false}
   # Where the replay links go.
-  site-url: https://cblolz.netlify.app
+  site-url: https://gume.lol
   # Of any kind, per address, Claude's shared ones included: only a flood gets here. An assistant
   # makes about 4 for each call to a tool, so this is 150 calls, more than work-per-minute allows.
   requests-per-minute: 600

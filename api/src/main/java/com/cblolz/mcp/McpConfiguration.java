@@ -132,7 +132,7 @@ class McpConfiguration {
             .httpHeaderValidator(DefaultServerTransportSecurityValidator.builder().build())
             .build();
     McpServer.sync(transport)
-        .serverInfo("cblolz", "1")
+        .serverInfo("gume", "1")
         .instructions(INSTRUCTIONS)
         // On the request's own thread, not on Reactor's pool.
         .immediateExecution(true)

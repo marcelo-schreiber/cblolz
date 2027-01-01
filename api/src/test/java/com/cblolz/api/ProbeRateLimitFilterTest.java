@@ -93,7 +93,7 @@ class ProbeRateLimitFilterTest {
     mvc.perform(
             get("/api/status")
                 .header("Sec-Fetch-Site", "cross-site")
-                .header("Origin", "https://cblolz.netlify.app"))
+                .header("Origin", "https://gume.lol"))
         .andExpect(status().isOk());
   }
 

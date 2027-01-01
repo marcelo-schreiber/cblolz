@@ -1,5 +1,5 @@
 /**
- * cblolz feedback: POST /feedback stores a visitor's "right/wrong" on an answer in D1, as a
+ * Gume feedback: POST /feedback stores a visitor's "right/wrong" on an answer in D1, as a
  * candidate for the eval dataset. POST /share stores a conversation to share, changes who sees it or
  * removes it, and GET /share/{id} gives it to who opens the link. It runs on Cloudflare, apart from the API, so Render does no work
  * for it. On a schedule, it also keeps the API awake. Errors use the API's {error, message} shape
@@ -42,7 +42,7 @@ type Headers = Record<string, string>;
 const FEEDBACK = "/feedback";
 const SHARE = "/share";
 
-const STATUS_URL = "https://cblolz.onrender.com/api/status";
+const STATUS_URL = "https://api.gume.lol/api/status";
 
 // Inserts only while the day and the client are under their caps. The counters come after it and
 // only count a row that went in: a refused request writes nothing. All of them run in one

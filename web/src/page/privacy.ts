@@ -13,7 +13,7 @@ interface Words {
 export const PRIVACY: Record<Locale, Words> = {
   "pt-BR": {
     title: "Privacidade",
-    lead: "O cblolz não tem cadastro, cookies nem anúncios, e não vende dados. Esta página diz o que fica guardado e quem mais recebe algo.",
+    lead: "O Gume não tem cadastro, cookies nem anúncios, e não vende dados. Esta página diz o que fica guardado e quem mais recebe algo.",
     updated: "Atualizada em 1º de janeiro de 2027.",
     sections: [
       {
@@ -88,7 +88,7 @@ export const PRIVACY: Record<Locale, Words> = {
   },
   en: {
     title: "Privacy",
-    lead: "cblolz has no accounts, cookies or ads, and sells no data. This page says what is stored and who else gets something.",
+    lead: "Gume has no accounts, cookies or ads, and sells no data. This page says what is stored and who else gets something.",
     updated: "Updated on January 1, 2027.",
     sections: [
       {

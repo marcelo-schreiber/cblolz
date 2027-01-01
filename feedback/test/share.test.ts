@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { handle, type Env } from "../src/index";
 import { fakeEnv, fakeLimiter } from "./fakes";
 
-const SITE = "https://cblolz.netlify.app";
+const SITE = "https://gume.lol";
 const NOW = new Date("2026-12-29T21:30:00Z");
 const SHARED = { question: "Quantos jogos?", response: { answer: "Não foram 194: 195 à noite." } };
 

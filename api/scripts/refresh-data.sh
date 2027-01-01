@@ -160,7 +160,7 @@ number_added=$(grep -c . <<<"$added" || true)
   echo
   echo "Para baixar e conferir: \`scripts/fetch-data.sh $tag\`. Gerado com \`scripts/refresh-data.sh\` (commit $(git rev-parse --short HEAD))."
   echo
-  echo "**Licença dos dados:** CC BY-SA 3.0, derivados do [Leaguepedia](https://lol.fandom.com). Nomes de campeões e itens: Data Dragon (Riot Games). cblolz isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties."
+  echo "**Licença dos dados:** CC BY-SA 3.0, derivados do [Leaguepedia](https://lol.fandom.com). Nomes de campeões e itens: Data Dragon (Riot Games). Gume isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties."
 } > "$OUT/release-notes.md"
 echo "$tag" > "$OUT/tag"
 echo ready > "$OUT/status"

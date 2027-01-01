@@ -18,11 +18,11 @@ import org.springframework.web.filter.CorsFilter;
 /** The CORS filter of /api/*: only the configured origins, refusals in the API's format. */
 class ApiCorsTest {
 
-  private static final String SITE = "https://cblolz.netlify.app";
+  private static final String SITE = "https://gume.lol";
   private static final ObjectMapper JSON = new ObjectMapper();
 
   private final CorsFilter filter =
-      ApiCors.filter(new CorsProperties(List.of(SITE, "https://cblolz.com")), JSON);
+      ApiCors.filter(new CorsProperties(List.of(SITE, "https://www.gume.lol")), JSON);
 
   private record Result(MockHttpServletResponse response, boolean passed) {}
 
@@ -35,7 +35,7 @@ class ApiCorsTest {
 
   private static MockHttpServletRequest request(String method, String origin) {
     MockHttpServletRequest request = new MockHttpServletRequest(method, "/api/ask");
-    request.setServerName("cblolz.onrender.com");
+    request.setServerName("api.gume.lol");
     request.setScheme("https");
     request.setServerPort(443);
     if (origin != null) {
@@ -67,11 +67,11 @@ class ApiCorsTest {
 
   @Test
   void aRequestOfTheSiteSeesRetryAfter() throws Exception {
-    Result result = run(request("POST", "https://cblolz.com"));
+    Result result = run(request("POST", "https://www.gume.lol"));
 
     assertThat(result.passed()).isTrue();
     assertThat(result.response().getHeader("Access-Control-Allow-Origin"))
-        .isEqualTo("https://cblolz.com");
+        .isEqualTo("https://www.gume.lol");
     assertThat(result.response().getHeader("Access-Control-Expose-Headers"))
         .isEqualTo("Retry-After");
   }
@@ -80,8 +80,8 @@ class ApiCorsTest {
   @ValueSource(
       strings = {
         "https://evil.example",
-        "https://cblolz.netlify.app.evil.example",
-        "http://cblolz.netlify.app",
+        "https://gume.lol.evil.example",
+        "http://gume.lol",
         "null"
       })
   void anyOtherOriginIsRefusedBeforeTheApi(String origin) throws Exception {
@@ -130,8 +130,8 @@ class ApiCorsTest {
 
   @Test
   void blankEntriesAreIgnored() {
-    assertThat(new CorsProperties(List.of(" https://cblolz.com ", "")).allowedOrigins())
-        .containsExactly("https://cblolz.com");
+    assertThat(new CorsProperties(List.of(" https://www.gume.lol ", "")).allowedOrigins())
+        .containsExactly("https://www.gume.lol");
   }
 
   @ParameterizedTest
@@ -139,10 +139,10 @@ class ApiCorsTest {
       strings = {
         "*",
         "https://*.netlify.app",
-        "https://cblolz.netlify.app/",
-        "https://cblolz.netlify.app/path",
-        "http://cblolz.netlify.app",
-        "cblolz.netlify.app",
+        "https://gume.lol/",
+        "https://gume.lol/path",
+        "http://gume.lol",
+        "gume.lol",
         "https://"
       })
   void wildcardsPathsAndPlainHttpAreRefusedAtStartup(String origin) {

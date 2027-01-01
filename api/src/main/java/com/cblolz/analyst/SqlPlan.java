@@ -24,8 +24,8 @@ record SqlPlan(String sql, List<String> assumptions, String cannotAnswer) {
    */
   static String refusal(Language language) {
     return language.pick(
-        "Os dados do cblolz não respondem a essa pergunta.",
-        "cblolz's data cannot answer that question.");
+        "Os dados do Gume não respondem a essa pergunta.",
+        "Gume's data cannot answer that question.");
   }
 
   /**

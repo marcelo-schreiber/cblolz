@@ -84,7 +84,7 @@ export function fakeEnv(overrides: Partial<Env> = {}): Env & { DB: FakeD1 } {
     DB: fakeD1(),
     LIMITER: fakeLimiter(),
     READ_LIMITER: fakeLimiter(60),
-    ALLOWED_ORIGINS: "https://cblolz.netlify.app, http://localhost:5173",
+    ALLOWED_ORIGINS: "https://gume.lol, http://localhost:5173",
     DAILY_LIMIT: "500",
     CLIENT_DAILY_LIMIT: "20",
     CLIENT_KEY: "test key",

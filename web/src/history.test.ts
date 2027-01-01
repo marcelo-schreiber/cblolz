@@ -23,7 +23,7 @@ beforeEach(() => localStorage.clear());
 describe("history", () => {
   it("reads what anything else wrote there as untrusted", () => {
     localStorage.setItem(
-      "cblolz:history",
+      "gume:history",
       JSON.stringify([
         // As it was until 2026-12-31: one answer on its own.
         { question: "ok", response: answer("fine") },
@@ -39,7 +39,7 @@ describe("history", () => {
     expect(questions()).toEqual([["ok"], ["um", "dois"]]);
     expect(loadHistory()[0]!.id).toBe(loadHistory()[0]!.id);
 
-    localStorage.setItem("cblolz:history", "{not json");
+    localStorage.setItem("gume:history", "{not json");
     expect(loadHistory()).toEqual([]);
   });
 
