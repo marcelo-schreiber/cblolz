@@ -10,7 +10,7 @@
 #
 # Leaves in OUT (default: build/refresh/out): status (ready | unchanged | waiting | held) and, when
 # ready, tag, SHA256SUMS, the two archives, summary.md (the PR's text), changes.txt (what Leaguepedia
-# changed in the data that was already there) and release-notes.md. Exits with 0 for ready and
+# changed in the data that was already there), new-names.txt and release-notes.md. Exits with 0 for ready and
 # unchanged, 3 for waiting (games played that Leaguepedia does not have yet), 4 for held: it changed
 # the results of a tournament that ended long ago (scripts/held-changes.sh). held.md then lists the
 # changes and gives the code that accepts exactly those: ACCEPT_CHANGES=<code>.
@@ -79,6 +79,9 @@ tables > "$WORK/tables-after.json"
 jq -rn --slurpfile before "$WORK/tables-before.json" --slurpfile after "$WORK/tables-after.json" \
   -f scripts/data-changes.jq > "$OUT/changes.txt"
 number_changed=$(wc -l < "$OUT/changes.txt")
+# The names it has now and had nowhere before, those of the new games too.
+jq -rn --slurpfile before "$WORK/tables-before.json" --slurpfile after "$WORK/tables-after.json" \
+  -f scripts/new-names.jq > "$OUT/new-names.txt"
 
 # Old results do not change by themselves: a person reads those changes before anything is built.
 scripts/held-changes.sh "$OUT/changes.txt" "$WORK/tables-before.json" "$(date -u +%F)" > "$WORK/held.txt"
@@ -128,6 +131,16 @@ number_added=$(grep -c . <<<"$added" || true)
   if [[ -n $new_pages ]]; then
     echo "**First games of a tournament** (listed below). Before merging, update the site copy (title and description in \`web/index.html\`, the line under the title and the FAQ in \`web/src/page/\`), \`README.md\` and \`CLAUDE.md\`. After merging, run the Evals workflow by hand."
     block "$new_pages"
+    echo
+  fi
+  if [[ -s $OUT/new-names.txt ]]; then
+    echo "**New names, all of them.** They go as they are to the page and to the assistants of the visitors: each one must be a name, not a sentence or an address."
+    # All or none: a list cut short would hide the rest.
+    if (($(wc -c < "$OUT/new-names.txt") > 20000)); then
+      echo "**Too many to show here: read \`new-names.txt\`, in the \`data\` artifact of the workflow run, before merging.**"
+    else
+      block "$(cat "$OUT/new-names.txt")"
+    fi
     echo
   fi
   if ((number_changed > 0)); then

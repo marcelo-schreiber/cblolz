@@ -39,6 +39,15 @@ final class DuckDbWriter implements AutoCloseable {
   /** Line breaks, control characters and what shows nothing or turns the text around. */
   private static final Pattern INVISIBLE = Pattern.compile("[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]");
 
+  /**
+   * What a name is made of. A name also reaches the assistants that use the MCP server: without
+   * colons, brackets, quotes and the like it can be no link, markup or role ("system:") for them.
+   */
+  private static final Pattern NAME = Pattern.compile("[\\p{L}\\p{N} .'’&!()/+_-]*");
+
+  /** An address to open: "site.com/page". A dot alone is fine ("Pentanet.GG"). */
+  private static final Pattern ADDRESS = Pattern.compile("\\.\\p{L}{2,}/");
+
   private final Connection connection;
 
   DuckDbWriter(String jdbcPath) throws SQLException {
@@ -93,8 +102,7 @@ final class DuckDbWriter implements AutoCloseable {
         appender.beginRow();
         for (int i = 0; i < values.length; i++) {
           Object value = values[i];
-          // Items are Riot's own names, some with markup.
-          if (value instanceof String text && table != Tables.Items.TABLE) {
+          if (value instanceof String text && !isSafeSource(table, columns.get(i))) {
             value = text(text, table, columns.get(i));
           }
           append(appender, value, columns.get(i));
@@ -108,6 +116,17 @@ final class DuckDbWriter implements AutoCloseable {
     }
   }
 
+  /**
+   * Not the wiki's: Data Dragon's names (items have markup, a keystone is "Prototype: Omnistone")
+   * and the links {@link VodLinks} writes.
+   */
+  private static boolean isSafeSource(Table table, Column<?> column) {
+    return table == Tables.Items.TABLE
+        || table == Tables.Champions.TABLE
+        || table == Tables.GameVods.TABLE
+        || column == Tables.PlayerGameStats.KEYSTONE;
+  }
+
   private static String text(String text, Table table, Column<?> column) {
     String visible = INVISIBLE.matcher(text).replaceAll("");
     if (visible.length() > MAX_TEXT) {
@@ -119,6 +138,11 @@ final class DuckDbWriter implements AutoCloseable {
                   visible.length(),
                   MAX_TEXT,
                   visible.substring(0, MAX_TEXT)));
+    }
+    if (!NAME.matcher(visible).matches() || ADDRESS.matcher(visible).find()) {
+      throw new IllegalStateException(
+          "%s.%s has a text that is not a name: '%s'. Correct it on Leaguepedia, or allow it in DuckDbWriter"
+              .formatted(table.name(), column.name(), visible));
     }
     return visible;
   }

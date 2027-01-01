@@ -154,8 +154,10 @@ The data comes from Leaguepedia, a wiki anyone can edit. Before a new version of
 
 - every game is cross-checked between the wiki, Riot's match file and its timeline, and any
   disagreement stops the build; Riot's files only come from the pages the wiki reserves for them;
-- names over 80 characters stop the build, and invisible characters are removed;
-- the pull request lists what changed in the data that was already there, and only a person merges it;
+- names over 80 characters, or with what no name has (links, markup, quotes), stop the build, and
+  invisible characters are removed;
+- the pull request shows every new name whole and lists what changed in the data that was already
+  there, and only a person merges it;
 - the image only takes the data file whose SHA-256 is in the `Dockerfile`.
 
 ## Image and dependencies
