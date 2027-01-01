@@ -145,7 +145,7 @@ watch(asking, async (now) => {
         <ControlIcon name="back" :size="20" /> {{ t("page.back")
         }}<span class="word">&nbsp;{{ t("page.toStart") }}</span>
       </button>
-      <a class="wordmark" :href="home()" @click.exact.prevent="places.home()">cblolz</a>
+      <a class="wordmark" :href="home()" @click.exact.prevent="places.home()">gume</a>
       <span v-if="!talk" class="nav-links">
         <a :href="pageLink('about')">{{ t("page.about") }}</a>
         <a class="nav-connect" :href="pageLink('connect')">{{ t("page.connect") }}</a>

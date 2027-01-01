@@ -20,7 +20,7 @@ export const EXAMPLES: Record<Locale, readonly Example[]> = {
     ],
     ["Onde o Robo mais morre?", "Onde o Robo mais morreu no mapa em 2024?", "map"],
     [
-      "Quem fecha o Gume mais rápido?",
+      "Quem fecha o Gume do Infinito mais rápido?",
       "Quem comprou o Gume do Infinito mais rápido em 2024?",
       "replay",
     ],

@@ -1,4 +1,4 @@
-# DESIGN.md: cblolz, the HUD look
+# DESIGN.md: Gume, the HUD look
 
 The site looks like the League of Legends client's own panels: dark navy surfaces, thin gold frames
 with corner brackets, gold titles and one teal action color. It was chosen among ten prototypes

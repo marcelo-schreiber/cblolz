@@ -4,7 +4,7 @@
  * (api.cors.allowed-origins). VITE_API_URL, set at build time on Netlify, overrides it.
  */
 export const API_URL: string = (
-  import.meta.env.VITE_API_URL ?? (import.meta.env.PROD ? "https://cblolz.onrender.com" : "")
+  import.meta.env.VITE_API_URL ?? (import.meta.env.PROD ? "https://api.gume.lol" : "")
 ).replace(/\/+$/, "");
 
 /**
@@ -24,7 +24,7 @@ export const MAX_QUESTION_LENGTH = 500;
 export const GITHUB_URL = "https://github.com/marcelo-schreiber/cblolz";
 
 /** The MCP server, which people add to their own assistant. Always the live one. */
-export const MCP_URL = "https://cblolz.onrender.com/mcp";
+export const MCP_URL = "https://api.gume.lol/mcp";
 
 /**
  * Riot's Data Dragon art, straight from its CDN: the replay takes the game's own patch, whose

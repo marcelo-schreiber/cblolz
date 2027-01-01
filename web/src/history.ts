@@ -41,7 +41,7 @@ const Alone = v.pipe(
 );
 const Stored = v.pipe(v.string(), v.parseJson(), listOf(v.union([Conversation, Alone])));
 
-const KEY = "cblolz:history";
+const KEY = "gume:history";
 /** Conversations kept, newest first (an answer is a few KB, up to ~30 KB with 50 rows). */
 export const MAX_SAVED = 12;
 

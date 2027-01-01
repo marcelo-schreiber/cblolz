@@ -4,7 +4,7 @@ import { MAX_BODY_BYTES } from "../src/payload";
 import { fakeEnv, fakeLimiter } from "./fakes";
 import { VALID } from "./sample";
 
-const SITE = "https://cblolz.netlify.app";
+const SITE = "https://gume.lol";
 const NOW = new Date("2026-12-12T21:30:00Z");
 
 function post(body: unknown, headers: Record<string, string> = {}, path = "/feedback"): Request {
@@ -243,7 +243,7 @@ describe("the schedule", () => {
       vi.restoreAllMocks();
     }
 
-    expect(fetch).toHaveBeenCalledWith("https://cblolz.onrender.com/api/status", expect.anything());
+    expect(fetch).toHaveBeenCalledWith("https://api.gume.lol/api/status", expect.anything());
     expect(cancel).toHaveBeenCalledOnce();
     expect(env.DB.sqlite.prepare("SELECT * FROM feedback_clients").all()).toEqual([]);
   });

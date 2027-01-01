@@ -1,4 +1,4 @@
-<!-- /conectar and /connect: how to use cblolz from Claude or ChatGPT (the MCP server). Written into its
+<!-- /conectar and /connect: how to use Gume from Claude or ChatGPT (the MCP server). Written into its
      HTML by the build and never run in the browser, like About.vue. The words are in connect.ts. -->
 <script setup lang="ts">
 import { MCP_URL } from "../config";
@@ -8,7 +8,7 @@ import { CONNECT } from "./connect";
 import TopBar from "./TopBar.vue";
 
 const words = CONNECT[locale.value];
-const command = `claude mcp add --transport http cblolz ${MCP_URL}`;
+const command = `claude mcp add --transport http gume ${MCP_URL}`;
 </script>
 
 <template>

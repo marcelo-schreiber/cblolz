@@ -66,7 +66,7 @@ onMounted(async () => {
         >{{ label.includes(" · ") ? label.split(" · ").slice(1).join(" · ") : label }}
       </p>
       <ShareButton :link :title="label" />
-      <span class="wordmark" aria-hidden="true">cblolz</span>
+      <span class="wordmark" aria-hidden="true">gume</span>
     </div>
     <component :is="loaded.Replay" v-if="loaded" :replay="loaded.replay" :game />
     <ErrorState v-else-if="error" class="replay-wait" :error />

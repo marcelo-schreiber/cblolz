@@ -30,7 +30,7 @@ QUALIFY rank() OVER (ORDER BY ip.game_time_seconds ASC) = 1`;
   <TopBar page="about" />
   <main class="about">
     <header>
-      <h1 class="hero-title">About cblolz</h1>
+      <h1 class="hero-title">About Gume</h1>
       <p class="hero-lead">
         CBLOL is Brazil's top League of Legends league. You ask about it in plain English and get a
         short answer, with the data behind it.

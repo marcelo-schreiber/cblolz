@@ -126,8 +126,7 @@ class McpServerIT {
     JsonNode replay = body.path("replays").get(0);
     assertThat(replay.path("game").asText()).contains(" vs ");
     assertThat(replay.path("time").asText()).isEqualTo("1:05");
-    assertThat(replay.path("url").asText())
-        .isEqualTo("https://cblolz.netlify.app/?jogo=" + id + "&t=65");
+    assertThat(replay.path("url").asText()).isEqualTo("https://gume.lol/?jogo=" + id + "&t=65");
   }
 
   /** An assistant copies them: one that does not run teaches it wrong SQL. */

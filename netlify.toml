@@ -11,9 +11,16 @@
   NODE_VERSION = "26.15.0"
   PNPM_VERSION = "12.28.0"
   # Where the site sends the questions; change here (or in Netlify's UI) if the API moves.
-  VITE_API_URL = "https://cblolz.onrender.com"
+  VITE_API_URL = "https://api.gume.lol"
   # Where "right/wrong" on an answer goes: the Cloudflare Worker in feedback/ (also in the CSP below).
   VITE_FEEDBACK_URL = "https://cblolz-feedback.marcelorissette15.workers.dev"
+
+# The address before gume.lol: links keep what comes after it.
+[[redirects]]
+  from = "https://cblolz.netlify.app/*"
+  to = "https://gume.lol/:splat"
+  status = 301
+  force = true
 
 [[headers]]
   for = "/*"
@@ -21,7 +28,7 @@
     # Everything the page loads is its own; it only talks to the API and the feedback Worker.
     # The exception is Cloudflare Web Analytics, which counts visits (visitCounter in
     # web/vite.config.ts). Nothing inline, no frames.
-    Content-Security-Policy = "default-src 'none'; script-src 'self' https://static.cloudflareinsights.com/beacon.min.js; style-src 'self'; font-src 'self'; img-src 'self' https://ddragon.leagueoflegends.com; connect-src 'self' https://cblolz.onrender.com https://ddragon.leagueoflegends.com https://cblolz-feedback.marcelorissette15.workers.dev https://cloudflareinsights.com/cdn-cgi/rum; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    Content-Security-Policy = "default-src 'none'; script-src 'self' https://static.cloudflareinsights.com/beacon.min.js; style-src 'self'; font-src 'self'; img-src 'self' https://ddragon.leagueoflegends.com; connect-src 'self' https://api.gume.lol https://ddragon.leagueoflegends.com https://cblolz-feedback.marcelorissette15.workers.dev https://cloudflareinsights.com/cdn-cgi/rum; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
     Referrer-Policy = "no-referrer"
     X-Content-Type-Options = "nosniff"
     Permissions-Policy = "camera=(), microphone=(), geolocation=(), interest-cohort=()"

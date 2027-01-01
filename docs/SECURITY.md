@@ -1,6 +1,6 @@
-# cblolz security
+# Gume security
 
-cblolz takes a question in Portuguese, asks an LLM for an SQL query, runs that query on a read-only
+Gume takes a question in Portuguese, asks an LLM for an SQL query, runs that query on a read-only
 DuckDB database and returns the answer. The premise behind everything here: **the LLM is not a
 defense**. Everything it returns (the SQL, the assumptions, the refusal, the answer text) may be
 whatever an attacker wants, so only what the code, DuckDB and the operating system enforce counts.
@@ -105,7 +105,7 @@ other processes of the same user.
 
 ## What is stored
 
-cblolz has no user account, cookie or session. The API has no writable database and only writes to
+Gume has no user account, cookie or session. The API has no writable database and only writes to
 the server log:
 
 - the start of each question (up to 200 characters), the outcome (answered, refused, error), the

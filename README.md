@@ -1,8 +1,8 @@
-# cblolz
+# Gume
 
 A site that answers questions about CBLOL, the Brazilian League of Legends league. Ask a question and it writes a short answer with the data behind it. It answers in English and in Portuguese. Comparisons come with a chart, questions about places come with a heat map, and answers about one game come with a replay.
 
-**[cblolz.netlify.app/en](https://cblolz.netlify.app/en)** in English, **[cblolz.netlify.app](https://cblolz.netlify.app/)** in Portuguese
+**[gume.lol/en](https://gume.lol/en)** in English, **[gume.lol](https://gume.lol/)** in Portuguese
 
 ![Three questions asked on the site. The first is titles per team since 2022, answered with a bar chart. The second is where Robo died the most in 2024, answered with a heat map. The third is the longest game, whose replay opens on the draft, plays on a map with the gold lead below and lists what a player bought](docs/demo.gif)
 
@@ -19,13 +19,13 @@ It gets about 91% of its 70 eval questions right, and 91% of the 32 that never s
 
 ## Use it from Claude or ChatGPT
 
-cblolz is also an MCP server, so your own assistant can query the same games. It is free, read-only and needs no account. Add this address as a custom connector.
+Gume is also an MCP server, so your own assistant can query the same games. It is free, read-only and needs no account. Add this address as a custom connector.
 
 ```
-https://cblolz.onrender.com/mcp
+https://api.gume.lol/mcp
 ```
 
-The steps for each assistant are at [cblolz.netlify.app/connect](https://cblolz.netlify.app/connect). Ask about what happened inside the games, such as where a player dies the most or who has killed them the most. In a test with 30 questions of that kind, asked twice, GPT-6 Luna got 53 of 60 answers right. The server's instructions were tuned on 20 of those questions. On the other 10 it got 14 of 20. What is stored is at [cblolz.netlify.app/privacy](https://cblolz.netlify.app/privacy).
+The steps for each assistant are at [gume.lol/connect](https://gume.lol/connect). Ask about what happened inside the games, such as where a player dies the most or who has killed them the most. In a test with 30 questions of that kind, asked twice, GPT-6 Luna got 53 of 60 answers right. The server's instructions were tuned on 20 of those questions. On the other 10 it got 14 of 20. What is stored is at [gume.lol/privacy](https://gume.lol/privacy).
 
 ## How it works
 
@@ -196,4 +196,4 @@ scripts/docker-check.sh cblolz:dev
 
 Code is under [MIT](LICENSE), and [NOTICE](NOTICE) says what is not. Data is derived from [Leaguepedia](https://lol.fandom.com) under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Champion and item names come from Riot's Data Dragon. The game icons in `web/src/replay/icons/` are Riot Games' art, outside the MIT license.
 
-cblolz isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
+Gume isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.

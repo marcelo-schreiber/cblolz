@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """How often an assistant answers right with the MCP server, on evals/mcp.toml.
 
-Codex (signed in with ChatGPT) asks the questions with the two tools of cblolz and nothing else: no
+Codex (signed in with ChatGPT) asks the questions with the two tools of Gume and nothing else: no
 shell, no web, no settings of this machine. It spends the subscription's use, not API credit. Point
 it at a local server, never at the live site, whose limits on everyone it would use up:
 
@@ -118,8 +118,8 @@ def ask(url, model, effort, question):
         command += ["--no-read-memories", "-s", "read-only", "-C", empty, "-m", model]
         command += ["--effort", effort]
         command += [part for feature in OFF for part in ("--disable", feature)]
-        command += ["-c", f'mcp_servers.cblolz.url="{url}"']
-        command += ["-c", 'mcp_servers.cblolz.default_tools_approval_mode="approve"', question]
+        command += ["-c", f'mcp_servers.gume.url="{url}"']
+        command += ["-c", 'mcp_servers.gume.default_tools_approval_mode="approve"', question]
         run = subprocess.run(
             command, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=600
         )

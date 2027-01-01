@@ -20,7 +20,7 @@ const ask = (question: string) => `/?q=${encodeURIComponent(question)}`;
   <TopBar page="about" />
   <main class="about">
     <header>
-      <h1 class="hero-title">Sobre o cblolz</h1>
+      <h1 class="hero-title">Sobre o Gume</h1>
       <p class="hero-lead">
         Você pergunta sobre o CBLOL em português e recebe uma resposta curta, com os dados que a
         sustentam.

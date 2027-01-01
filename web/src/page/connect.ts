@@ -12,7 +12,7 @@ interface Words {
   lead: string;
   address: string;
   /** Checked with SQL (api/evals/mcp.toml): what happened inside the games, which the web does not
-      answer. Assistants answer records and totals without calling cblolz. */
+      answer. Assistants answer records and totals without calling Gume. */
   asking: { title: string; lead: string; questions: readonly string[] };
   /** One real answer, of the evals of 2027-01-01, and its game. */
   example: { question: string; answer: string; from: string; replay: string; href: string };
@@ -30,12 +30,12 @@ const CHATGPT = "https://chatgpt.com/plugins";
     2027-01-01: support.claude.com (11175166) and developers.openai.com (guides/developer-mode). */
 export const CONNECT: Record<Locale, Words> = {
   "pt-BR": {
-    title: "cblolz no Claude e no ChatGPT",
-    lead: "Conecte o cblolz ao assistente que você já usa e pergunte o que aconteceu dentro dos jogos do CBLOL. É grátis e não pede conta.",
+    title: "Gume no Claude e no ChatGPT",
+    lead: "Conecte o Gume ao assistente que você já usa e pergunte o que aconteceu dentro dos jogos do CBLOL. É grátis e não pede conta.",
     address: "Endereço do servidor",
     asking: {
       title: "O que perguntar",
-      lead: "O cblolz tem cada abate e item comprado, no segundo exato, e a posição dos dez jogadores a cada minuto. Pergunte o que os sites de estatística não mostram.",
+      lead: "O Gume tem cada abate e item comprado, no segundo exato, e a posição dos dez jogadores a cada minuto. Pergunte o que os sites de estatística não mostram.",
       questions: [
         "Onde no mapa o tinowns mais morre?",
         "Quem mais matou o brTT desde 2018, e quantas vezes?",
@@ -48,7 +48,7 @@ export const CONNECT: Record<Locale, Words> = {
       question: "Qual foi a maior virada em ouro de 2025?",
       answer:
         "Vivo Keyd Stars contra a RED Canids: a Keyd venceu depois de ficar 8.773 de ouro atrás aos 25 minutos.",
-      from: "Resposta do GPT-6 Luna com o cblolz conectado.",
+      from: "Resposta do GPT-6 Luna com o Gume conectado.",
       replay: "Assistir ao jogo",
       href: "/?jogo=LOLTMNT01_246503",
     },
@@ -66,7 +66,7 @@ export const CONNECT: Record<Locale, Words> = {
         },
         {
           title: "Ligue na conversa",
-          text: "No botão “+” da conversa, abra “Connectors” e ative o cblolz.",
+          text: "No botão “+” da conversa, abra “Connectors” e ative o Gume.",
         },
       ],
       note: "O plano gratuito aceita um conector personalizado. Depois de adicionado, ele também funciona no app do celular.",
@@ -85,7 +85,7 @@ export const CONNECT: Record<Locale, Words> = {
         },
         {
           title: "Chame na conversa",
-          text: "Instale o cblolz na sua lista de plugins. Depois digite “@” na conversa e escolha o cblolz.",
+          text: "Instale o Gume na sua lista de plugins. Depois digite “@” na conversa e escolha o Gume.",
         },
       ],
       note: "Se a opção não aparecer, seu plano ou sua empresa pode não permitir servidores personalizados.",
@@ -96,11 +96,11 @@ export const CONNECT: Record<Locale, Words> = {
       items: [
         {
           term: "Pode errar",
-          text: "Quem escreve a consulta e a resposta é o seu assistente. Num teste com perguntas desse tipo, o GPT-6 Luna acertou 53 de 60. Nas que não usamos para ajustar o cblolz, acertou 14 de 20.",
+          text: "Quem escreve a consulta e a resposta é o seu assistente. Num teste com perguntas desse tipo, o GPT-6 Luna acertou 53 de 60. Nas que não usamos para ajustar o Gume, acertou 14 de 20.",
         },
         {
           term: "Só leitura",
-          text: "O cblolz lê a base de jogos e mais nada. Não vê seus arquivos nem suas conversas.",
+          text: "O Gume lê a base de jogos e mais nada. Não vê seus arquivos nem suas conversas.",
         },
         {
           term: "Limite",
@@ -108,19 +108,19 @@ export const CONNECT: Record<Locale, Words> = {
         },
         {
           term: "Independente",
-          text: "O cblolz não é feito nem aprovado pela Riot Games, pela Anthropic ou pela OpenAI.",
+          text: "O Gume não é feito nem aprovado pela Riot Games, pela Anthropic ou pela OpenAI.",
         },
       ],
     },
     privacy: "O que fica guardado",
   },
   en: {
-    title: "cblolz in Claude and ChatGPT",
-    lead: "Connect cblolz to the assistant you already use and ask what happened inside the games of CBLOL, Brazil's top League of Legends league. It is free and needs no account.",
+    title: "Gume in Claude and ChatGPT",
+    lead: "Connect Gume to the assistant you already use and ask what happened inside the games of CBLOL, Brazil's top League of Legends league. It is free and needs no account.",
     address: "Server address",
     asking: {
       title: "What to ask",
-      lead: "cblolz has every kill and item bought, to the second, and where the ten players stood each minute. Ask what stats sites do not show.",
+      lead: "Gume has every kill and item bought, to the second, and where the ten players stood each minute. Ask what stats sites do not show.",
       questions: [
         "Where on the map does tinowns die the most?",
         "Who has killed brTT the most since 2018, and how many times?",
@@ -133,7 +133,7 @@ export const CONNECT: Record<Locale, Words> = {
       question: "What was the biggest gold comeback of 2025?",
       answer:
         "Vivo Keyd Stars against RED Canids: Keyd won after being 8,773 gold behind at 25 minutes.",
-      from: "Answer by GPT-6 Luna with cblolz connected, translated from Portuguese.",
+      from: "Answer by GPT-6 Luna with Gume connected, translated from Portuguese.",
       replay: "Watch the game",
       href: "/en?jogo=LOLTMNT01_246503",
     },
@@ -151,7 +151,7 @@ export const CONNECT: Record<Locale, Words> = {
         },
         {
           title: "Turn it on in the chat",
-          text: "In the chat's “+” button, open “Connectors” and turn cblolz on.",
+          text: "In the chat's “+” button, open “Connectors” and turn Gume on.",
         },
       ],
       note: "The free plan takes one custom connector. Once added, it also works in the phone app.",
@@ -170,7 +170,7 @@ export const CONNECT: Record<Locale, Words> = {
         },
         {
           title: "Call it in the chat",
-          text: "Install cblolz from your list of plugins. Then type “@” in the chat and pick cblolz.",
+          text: "Install Gume from your list of plugins. Then type “@” in the chat and pick Gume.",
         },
       ],
       note: "If the option is missing, your plan or your company may not allow custom servers.",
@@ -181,11 +181,11 @@ export const CONNECT: Record<Locale, Words> = {
       items: [
         {
           term: "It can be wrong",
-          text: "Your assistant writes the query and the answer. In a test with questions of this kind, GPT-6 Luna got 53 of 60 right. On those we did not tune cblolz with, it got 14 of 20.",
+          text: "Your assistant writes the query and the answer. In a test with questions of this kind, GPT-6 Luna got 53 of 60 right. On those we did not tune Gume with, it got 14 of 20.",
         },
         {
           term: "Read only",
-          text: "cblolz reads the database of games and nothing else. It does not see your files or your chats.",
+          text: "Gume reads the database of games and nothing else. It does not see your files or your chats.",
         },
         {
           term: "Limits",
@@ -193,7 +193,7 @@ export const CONNECT: Record<Locale, Words> = {
         },
         {
           term: "Independent",
-          text: "cblolz is not made or approved by Riot Games, Anthropic or OpenAI.",
+          text: "Gume is not made or approved by Riot Games, Anthropic or OpenAI.",
         },
       ],
     },
