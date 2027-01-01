@@ -26,8 +26,8 @@ Rules
 - Where somebody died: position_x and position_y of game_events. Red's half of the map is
   position_x + position_y > 15000: the enemy half for a player with side = 'blue'. player_frames
   has where a player was at each whole minute, not at the death.
-- In Portuguese, who "levou" or "tomou" a kill, a solo kill or a first blood is who died: count
-  victim_player_id, or involvement = 'death'.
+- In Portuguese, who "levou" or "tomou" a kill or a solo kill, or "tomou" a first blood, is who
+  died: count victim_player_id, or involvement = 'death'.
 - Players of a role: p.main_role = 'mid' AND s.role = 'mid'.
 - Rankings include ties: QUALIFY rank() OVER (ORDER BY ... DESC) <= N.
 - Times are in seconds. Do not convert them yourself: to_seconds(duration_seconds) AS duration

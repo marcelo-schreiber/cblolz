@@ -11,8 +11,8 @@ it at a local server, never at the live site, whose limits on everyone it would 
   scripts/mcp-eval.py                       # the guide of that server
   scripts/mcp-eval.py --guide my-guide.md   # another one, to compare; an empty file is no guide
 
-Writes each answer and its SQL to evals/report/ (not in git). Read the failures: a right answer in
-words the check does not know counts as wrong.
+Writes each answer and its SQL to evals/report/ (not in git). Read them all: a right answer in words
+the check does not know counts as wrong, and one that swaps two names it looks for can count as right.
 """
 
 import argparse
@@ -35,7 +35,7 @@ OFF += ["image_generation", "hooks", "goals"]
 
 
 def plain(text):
-    text = unicodedata.normalize("NFD", text.lower().replace("ø", "o"))
+    text = unicodedata.normalize("NFD", text.lower().replace("ø", "o").replace("*", ""))
     return "".join(c for c in text if unicodedata.category(c) != "Mn")
 
 
@@ -64,7 +64,7 @@ def says(answer, wanted):
     if isinstance(wanted, list):
         return any(says(answer, choice) for choice in wanted)
     if isinstance(wanted, str):
-        return plain(wanted) in answer
+        return re.search(rf"\b{re.escape(plain(wanted))}\b", answer) is not None
     if isinstance(wanted, int):
         return wanted in numbers(answer)
     found = times(answer) if "time" in wanted else numbers(answer)

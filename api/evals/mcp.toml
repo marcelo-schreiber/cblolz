@@ -3,7 +3,8 @@
 # those from the web. Run with scripts/mcp-eval.py.
 #
 # expect: what a right answer says; every entry must be in it. A text is found whatever its case and
-# accents, and a list is a choice. A number may be off by a tolerance: { number = 61.1, tolerance = 0.6 }.
+# accents, as whole words, and a list is a choice. Where two sides can be swapped, the text says who
+# did what. A number may be off by a tolerance: { number = 61.1, tolerance = 0.6 }.
 # { time = 1525, tolerance = 20 } is a time in seconds, however written ("25:25", "25min25s", "25,4
 # minutos"). The values come from the reference SQL, run on data-cblol-v6 before any assistant
 # answered. They hold with and without the promotion games, within the tolerances.
@@ -21,7 +22,7 @@ GROUP BY k.id, k.nickname QUALIFY rank() OVER (ORDER BY count(*) DESC) <= 3 ORDE
 [[questions]]
 id = "duel-robo-wizer"
 question = "No confronto direto, quantas vezes o Robo matou o Wizer e quantas vezes o Wizer matou o Robo?"
-expect = [80, 59]
+expect = [["Robo matou o Wizer 59", "Robo matou Wizer 59"], ["Wizer matou o Robo 80", "Wizer matou Robo 80"]]
 reference_sql = '''
 SELECT k.nickname, count(*) AS n FROM game_events e JOIN players k ON k.id = e.player_id
 JOIN players v ON v.id = e.victim_player_id WHERE e.event_type = 'kill'
@@ -53,7 +54,7 @@ GROUP BY t.organization ORDER BY n DESC LIMIT 3
 [[questions]]
 id = "biggest-comeback-2025"
 question = "Qual foi a maior virada em ouro de 2025? Quem virou contra quem e qual era a desvantagem?"
-expect = ["Keyd", "RED", [8773, "8,8 mil"]]
+expect = [["Keyd venceu", "Keyd virou", "Keyd ganhou", "Keyd Stars contra"], "RED", [8773, "8,8 mil"]]
 reference_sql = '''
 SELECT g.id, w.name, l.name AS loser, min(f.gold_diff) AS d FROM games g JOIN team_frames f ON f.game_id = g.id
 AND f.team_id = g.winner_team_id JOIN teams w ON w.id = g.winner_team_id
@@ -199,7 +200,7 @@ JOIN games g ON g.id = s.game_id WHERE s.dragon_soul IS NOT NULL AND g.year >= 2
 [[questions]]
 id = "last-game-of-the-final"
 question = "No último jogo da final do split 2 do CBLOL de 2026, como estava o ouro aos 10 e aos 20 minutos, e quem ganhou?"
-expect = ["FURIA", "LØS", [680, 17034], [689, 35308]]
+expect = [["LØS venceu", "LØS ganhou", "vitória da LØS"], "FURIA", [680, 17034], [689, 35308]]
 reference_sql = '''
 SELECT g.id, g.game_in_series, f.minute, t.name, f.gold_diff, g.winner_team_id = t.id AS won FROM games g
 JOIN team_frames f ON f.game_id = g.id JOIN teams t ON t.id = f.team_id WHERE g.year = 2026 AND g.split = 2
