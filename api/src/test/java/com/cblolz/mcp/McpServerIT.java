@@ -211,13 +211,17 @@ class McpServerIT {
     assertThat(tooLarge.body()).contains("The request is too large");
   }
 
-  /** What an assistant tries first, to open a stream this server does not have. */
+  /**
+   * What an assistant tries first, to open a stream this server does not have. A person who clicks
+   * a link to the address gets the same answer.
+   */
   @Test
   void aStreamIsRefusedWithoutAnErrorInTheLog(CapturedOutput log) throws Exception {
     HttpResponse<String> response =
         http.send(
             HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/mcp"))
                 .header("Accept", "text/event-stream")
+                .header("Sec-Fetch-Site", "cross-site")
                 .build(),
             HttpResponse.BodyHandlers.ofString());
 
