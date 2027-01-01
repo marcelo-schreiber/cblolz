@@ -5,7 +5,7 @@
 import { GITHUB_URL } from "../config";
 import { ABOUT_FAQ } from "./faq";
 import FaqList from "./FaqList.vue";
-import LanguageLink from "./LanguageLink.vue";
+import TopBar from "./TopBar.vue";
 
 /** All three are examples or have their own link, so a tap opens what the page shows. */
 const TRACED_QUESTION = "Who bought Infinity Edge the fastest in 2024?";
@@ -27,16 +27,7 @@ QUALIFY rank() OVER (ORDER BY ip.game_time_seconds ASC) = 1`;
 </script>
 
 <template>
-  <header class="topbar">
-    <nav class="nav" aria-label="Main">
-      <a class="wordmark" href="/en">cblolz</a>
-      <span class="nav-links">
-        <a href="/en">Ask</a>
-        <LanguageLink about />
-        <a class="nav-github" :href="GITHUB_URL" rel="noopener">GitHub</a>
-      </span>
-    </nav>
-  </header>
+  <TopBar page="about" />
   <main class="about">
     <header>
       <h1 class="hero-title">About cblolz</h1>

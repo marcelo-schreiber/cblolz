@@ -17,7 +17,7 @@ import ReplayScreen from "./ReplayScreen.vue";
 import StatusBadge from "./StatusBadge.vue";
 import WhatWorks from "./WhatWorks.vue";
 import Suggestions from "./Suggestions.vue";
-import { aboutPage, home } from "../links";
+import { home, pageLink } from "../links";
 import LanguageLink from "./LanguageLink.vue";
 import { useAsking, type PageOptions } from "./use-asking";
 import { resultOf } from "./use-places";
@@ -147,7 +147,8 @@ watch(asking, async (now) => {
       </button>
       <a class="wordmark" :href="home()" @click.exact.prevent="places.home()">cblolz</a>
       <span v-if="!talk" class="nav-links">
-        <a :href="aboutPage()">{{ t("page.about") }}</a>
+        <a :href="pageLink('about')">{{ t("page.about") }}</a>
+        <a class="nav-connect" :href="pageLink('connect')">{{ t("page.connect") }}</a>
         <LanguageLink />
         <a class="nav-github" :href="GITHUB_URL" rel="noopener">GitHub</a>
       </span>

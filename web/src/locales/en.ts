@@ -11,6 +11,7 @@ const en: typeof pt = {
     toAnswer: "to answer",
     newQuestion: "New conversation",
     about: "About",
+    connect: "Claude and ChatGPT",
     conversation: "Conversation",
     examples: "Examples",
     yours: "Your conversations",
@@ -24,6 +25,7 @@ const en: typeof pt = {
   },
   footer: {
     ask: "Ask",
+    privacy: "Privacy",
     code: "Code on GitHub",
     data: "Data from",
     under: "under",

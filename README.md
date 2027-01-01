@@ -17,6 +17,16 @@ Here are some questions it can answer.
 
 It gets about 91% of its 70 eval questions right, and 91% of the 32 that never shaped the prompt. A question costs about US$ 0.0001, and the API runs on Render's free plan, with 512 MB of RAM and a tenth of a CPU.
 
+## Use it from Claude or ChatGPT
+
+cblolz is also an MCP server, so your own assistant can query the same games. It is free, read-only and needs no account. Add this address as a custom connector.
+
+```
+https://cblolz.onrender.com/mcp
+```
+
+The steps for each assistant are at [cblolz.netlify.app/connect](https://cblolz.netlify.app/connect). Ask about what happened inside the games, such as where a player dies the most or who has killed them the most. In a test with 30 questions of that kind, asked twice, GPT-6 Luna got 53 of 60 answers right. What is stored is at [cblolz.netlify.app/privacy](https://cblolz.netlify.app/privacy).
+
 ## How it works
 
 ```mermaid
