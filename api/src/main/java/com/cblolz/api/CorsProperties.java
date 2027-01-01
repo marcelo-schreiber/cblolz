@@ -7,10 +7,10 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
  * Origins that may call the API from a browser, under {@code api.cors} in application.yml: the
- * front-end's site (Netlify, later its own domain). Each one exact, with scheme and host and no
- * path; never {@code *}. An empty list refuses every cross-origin request.
+ * front-end's site. Each one exact, with scheme and host and no path; never {@code *}. An empty
+ * list refuses every cross-origin request.
  *
- * @param allowedOrigins e.g. {@code https://cblolz.netlify.app}
+ * @param allowedOrigins e.g. {@code https://gume.lol}
  */
 @ConfigurationProperties(prefix = "api.cors")
 public record CorsProperties(List<String> allowedOrigins) {
