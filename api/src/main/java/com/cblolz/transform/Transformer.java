@@ -6,6 +6,7 @@ import static com.cblolz.transform.Values.parseIntOrNull;
 import static com.cblolz.transform.Values.required;
 import static com.cblolz.transform.Values.requiredInt;
 import static com.cblolz.transform.Values.utcTime;
+import static com.cblolz.transform.Values.versionOrNull;
 import static java.nio.file.StandardCopyOption.ATOMIC_MOVE;
 import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
 
@@ -322,8 +323,9 @@ public final class Transformer {
       row.set(Games.PLAYOFFS, stages.isPlayoffs(tournament, tab));
       row.set(Games.ROUND_NAME, tab);
       row.set(Games.START_TIME_UTC, utcTime(game.get("DateTimeUTC")));
-      row.set(Games.PATCH, blankToNull(game.get("Patch")));
-      row.set(Games.GAME_VERSION, riot.path("gameVersion").asText(null));
+      row.set(Games.PATCH, versionOrNull(game.get("Patch"), "Patch"));
+      row.set(
+          Games.GAME_VERSION, versionOrNull(riot.path("gameVersion").asText(null), "gameVersion"));
       row.set(Games.DURATION_SECONDS, requiredInt(riot, "gameDuration"));
       row.set(Games.BLUE_TEAM_ID, blue);
       row.set(Games.RED_TEAM_ID, red);

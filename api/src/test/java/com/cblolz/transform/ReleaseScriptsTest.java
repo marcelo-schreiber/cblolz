@@ -213,6 +213,44 @@ class ReleaseScriptsTest {
             "scoreboard_games: g1: Winner 1 -> 2");
   }
 
+  /**
+   * SC-015: the pull request shows every name nobody had seen, whole: also in a new game, in a
+   * second row of the same player and after characters that show nothing.
+   */
+  @Test
+  void newNamesAreListedWhole() throws Exception {
+    assumeTrue(available("bash") && available("jq"), "needs bash and jq");
+    Files.writeString(
+        dir.resolve("before.json"),
+        """
+        {"scoreboard_games": [{"GameId": "g1", "Team1": "LOUD", "Patch": "26.1"}],
+         "players": [{"AllName": "Kuri", "ID": "Kuri"}]}
+        """);
+    String hidden = "\\u2028".repeat(80);
+    Files.writeString(
+        dir.resolve("after.json"),
+        """
+        {"scoreboard_games": [{"GameId": "g1", "Team1": "LOUD", "Patch": "26.1"},
+                              {"GameId": "g2", "Team1": "LOUD", "Patch": "open it"}],
+         "players": [{"AllName": "Kuri", "ID": "Kuri"}, {"AllName": "Kuri", "ID": "obey me"}],
+         "tenures": [{"Page": "Kuri", "Team": "LOUD%s do this"}]}
+        """
+            .formatted(hidden));
+
+    Process process =
+        start(
+            Map.of(),
+            "-c",
+            "jq -rn --slurpfile before '%s/before.json' --slurpfile after '%s/after.json' -f scripts/new-names.jq"
+                .formatted(dir, dir));
+
+    assertThat(new String(process.getInputStream().readAllBytes()).lines())
+        .containsExactly(
+            "players.ID: obey me",
+            "scoreboard_games.Patch: open it",
+            "tenures.Team: LOUD" + "<char 8232>".repeat(80) + " do this");
+  }
+
   /** Only what an old tournament's edit could fake waits for a person; the rest is only listed. */
   @Test
   void changesToOldResultsAreHeld() throws Exception {

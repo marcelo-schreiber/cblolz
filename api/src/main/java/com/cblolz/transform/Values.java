@@ -66,6 +66,15 @@ final class Values {
     return value == null || value.isBlank() ? null : value.strip();
   }
 
+  /** A patch ("26.17", "25.S1.2", "14.x") or a Riot version ("15.2.649.4112"); blank is NULL. */
+  static String versionOrNull(String value, String what) {
+    String version = blankToNull(value);
+    if (version != null && !version.matches("[0-9A-Za-z.]{1,20}")) {
+      throw new IllegalStateException("Not a version in " + what + ": '" + version + "'");
+    }
+    return version;
+  }
+
   static String lower(String value) {
     return value == null ? "" : value.toLowerCase(Locale.ROOT);
   }
