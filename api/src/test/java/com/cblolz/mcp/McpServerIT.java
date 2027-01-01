@@ -218,8 +218,7 @@ class McpServerIT {
             HttpResponse.BodyHandlers.ofString());
 
     assertThat(response.statusCode()).isEqualTo(405);
-    assertThat(JSON.readTree(response.body()).path("error").asText())
-        .isEqualTo("METHOD_NOT_ALLOWED");
+    assertThat(response.body()).contains("METHOD_NOT_ALLOWED", "Add this address as a connector");
     assertThat(log.getAll()).doesNotContain("No acceptable representation");
   }
 
@@ -275,7 +274,6 @@ class McpServerIT {
             "https://evil.example");
 
     assertThat(response.statusCode()).isEqualTo(403);
-    assertThat(JSON.readTree(response.body()).path("error").asText())
-        .isEqualTo("ORIGIN_NOT_ALLOWED");
+    assertThat(response.body()).contains("ORIGIN_NOT_ALLOWED", "Web pages cannot call");
   }
 }

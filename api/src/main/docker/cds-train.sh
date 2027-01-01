@@ -19,9 +19,10 @@ out=/app/cds
 mkdir -p "$out"
 cd "$(mktemp -d)"
 
-# The app: up to a refreshed context (beans, web server), then out. No worker here.
+# The app: up to a refreshed context (beans, web server, the MCP server as in production), then out.
+# No worker here.
 java "$@" -XX:AOTCacheOutput="$out/app.aot" -Dspring.context.exit=onRefresh \
-  -jar /app/cblolz.jar --query.worker.eager-start=false --logging.level.root=warn
+  -jar /app/cblolz.jar --mcp.enabled=true --query.worker.eager-start=false --logging.level.root=warn
 
 # The worker: its config, one query with a join, an aggregate and an ORDER BY, then end of input.
 # Its parent must not be PID 1 (it would stop at once): run this script under tini -s. The protocol

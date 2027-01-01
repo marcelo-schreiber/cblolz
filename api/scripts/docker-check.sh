@@ -31,7 +31,7 @@ HTTP_CLIENT='
 exec 3<>/dev/tcp/127.0.0.1/8080 || exit 7
 method=$1 path=$2 body=${3-}
 if [[ -n $body ]]; then
-  printf "%s %s HTTP/1.0\r\nHost: localhost\r\nContent-Type: application/json\r\nContent-Length: %s\r\n\r\n%s" \
+  printf "%s %s HTTP/1.0\r\nHost: localhost\r\nContent-Type: application/json\r\nAccept: application/json, text/event-stream\r\nContent-Length: %s\r\n\r\n%s" \
     "$method" "$path" "${#body}" "$body" >&3
 else
   printf "%s %s HTTP/1.0\r\nHost: localhost\r\n\r\n" "$method" "$path" >&3
@@ -77,7 +77,8 @@ cpus=()
 start=$(date +%s.%N)
 docker run -d --name "$NAME" -m "$MEMORY" --memory-swap "$MEMORY" "${cpus[@]}" \
   "${RENDER_LIKE[@]}" \
-  -e EMPIRIOLABS_API_KEY="$CANARY" -e SHARE_KEY="$CANARY-share-key-of-the-check" -e LLM_BASE_URL=http://127.0.0.1:9 "$IMAGE" >/dev/null
+  -e EMPIRIOLABS_API_KEY="$CANARY" -e SHARE_KEY="$CANARY-share-key-of-the-check" -e LLM_BASE_URL=http://127.0.0.1:9 \
+  -e MCP_ENABLED=true "$IMAGE" >/dev/null
 
 echo "Startup"
 if wait_ready 0 120; then
@@ -201,6 +202,15 @@ game=$(in_app sh -c 'ls /app/data/replays | head -n 1')
 replay=$(http GET "/api/games/${game%.json.gz}/replay" || true)
 check "replay of a game (${game%.json.gz})" grep -q '^{"game":{"id":"'"${game%.json.gz}"'".* HTTP200' <<<"$replay"
 refused "write a replay" as_worker sh -c "echo x > /app/data/replays/x.json.gz"
+
+echo "MCP server (on, as in production)"
+tool() { http POST /mcp '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"'"$1"'","arguments":'"$2"'}}' || true; }
+check "get_schema has the guide and the tables" grep -q 'isError":false.* HTTP200' <<<"$(tool get_schema '{}' | grep '## games' | tr -d '\n')"
+check "run_query answers with rows" grep -q '"isError":false.* HTTP200' <<<"$(tool run_query '{"sql":"SELECT count(*) AS n FROM games"}')"
+check "a forbidden function is refused" grep -q 'getenv is not allowed.*"isError":true.* HTTP200' <<<"$(tool run_query '{"sql":"SELECT getenv('"'PATH'"') AS visitor_text"}')"
+refused "the visitor's SQL in the log" sh -c "docker logs $NAME 2>&1 | grep -q visitor_text"
+refused "a stack trace in a bad request" grep -q 'stackTrace\|java' <<<"$(http POST /mcp '{}' || true)"
+
 refused "key in the logs" sh -c "docker logs $NAME 2>&1 | grep -q $CANARY"
 
 echo "Memory (limit $MEMORY)"

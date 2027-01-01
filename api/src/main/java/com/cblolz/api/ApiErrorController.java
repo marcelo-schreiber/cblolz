@@ -19,6 +19,10 @@ import org.springframework.web.bind.annotation.RestController;
 @ServesApi
 class ApiErrorController implements ErrorController {
 
+  private static final String MCP_ONLY =
+      "This is the MCP server of cblolz. Add this address as a connector in your assistant"
+          + " (Claude, ChatGPT).";
+
   @RequestMapping("/error")
   ResponseEntity<ApiError> error(HttpServletRequest request) {
     HttpStatus status =
@@ -28,10 +32,17 @@ class ApiErrorController implements ErrorController {
     if (status == null || status == HttpStatus.NOT_FOUND) {
       return body(HttpStatus.NOT_FOUND, "NOT_FOUND", "Endereço inexistente. Use POST /api/ask.");
     }
+    if ("/mcp".equals(request.getAttribute(RequestDispatcher.ERROR_REQUEST_URI))) {
+      // The reader is somebody's assistant, or who opened the address in a browser.
+      if (status == HttpStatus.METHOD_NOT_ALLOWED) {
+        return body(status, "METHOD_NOT_ALLOWED", MCP_ONLY);
+      }
+      if (status == HttpStatus.FORBIDDEN) {
+        return body(status, "ORIGIN_NOT_ALLOWED", "Web pages cannot call this server.");
+      }
+    }
     return switch (status) {
       case METHOD_NOT_ALLOWED -> body(status, "METHOD_NOT_ALLOWED", "Use POST /api/ask.");
-      // The MCP server's Origin check (the API's own answers before coming here).
-      case FORBIDDEN -> body(status, "ORIGIN_NOT_ALLOWED", ApiCors.FORBIDDEN_MESSAGE);
       case CONTENT_TOO_LARGE -> ApiExceptionHandler.tooLarge();
       case UNSUPPORTED_MEDIA_TYPE ->
           body(status, "INVALID_REQUEST", "Envie o corpo como application/json.");
