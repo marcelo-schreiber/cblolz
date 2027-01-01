@@ -14,12 +14,20 @@ Rules
 - Player and champion names: regexp_replace(strip_accents(lower(p.nickname)), '[^a-z0-9]', '', 'g')
   LIKE '%tinowns%'. Teams: t.all_names LIKE '%intz%' (lower case).
 - A club is teams.organization (it changed names over the years): group by it, not by team_id.
-- Tournaments: filter by year, split, competition and playoffs, never by the tournament's name.
+- Tournaments: filter by year (the season, as in "2026"), split, competition and playoffs, never by
+  the tournament's name.
 - Titles and placings: tournament_results (champion, qualified). MVPs and all-pro teams: awards.
 - KDA of a period: (sum(kills) + sum(assists)) / greatest(sum(deaths), 1) over player_game_stats.
 - player_game_stats and team_game_stats are the end of the game. "Before/at N minutes": events with
   game_time_seconds < N * 60 (game_events, kill_participants) or minute in player_frames and
   team_frames.
+- Who killed or assisted whom: game_events, as in the example below. Never join kill_participants to
+  itself: two kills can share a second.
+- Where somebody died: position_x and position_y of game_events. Red's half of the map is
+  position_x + position_y > 15000: the enemy half for a player with side = 'blue'. player_frames
+  has where a player was at each whole minute, not at the death.
+- In Portuguese, who "levou" or "tomou" a kill, a solo kill or a first blood is who died: count
+  victim_player_id, or involvement = 'death'.
 - Players of a role: p.main_role = 'mid' AND s.role = 'mid'.
 - Rankings include ties: QUALIFY rank() OVER (ORDER BY ... DESC) <= N.
 - Times are in seconds. Do not convert them yourself: to_seconds(duration_seconds) AS duration
@@ -30,6 +38,14 @@ Rules
 Example: most pentakills
 SELECT p.nickname, sum(s.penta_kills) AS pentakills FROM player_game_stats s JOIN players p
 ON p.id = s.player_id GROUP BY p.id, p.nickname QUALIFY rank() OVER (ORDER BY sum(s.penta_kills) DESC) = 1
+
+Example: who assisted most in a player's kills. In game_events, player_id killed victim_player_id with
+the help of assisting_player_ids. For the champion of any of them, join player_game_stats on game_id
+and that player's id.
+SELECT a.nickname, count(*) AS assists FROM game_events e JOIN players k ON k.id = e.player_id
+JOIN players a ON list_contains(e.assisting_player_ids, a.id) WHERE e.event_type = 'kill'
+AND regexp_replace(strip_accents(lower(k.nickname)), '[^a-z0-9]', '', 'g') LIKE '%brtt%'
+GROUP BY a.id, a.nickname ORDER BY assists DESC LIMIT 5
 
 Example: where on the map a player dies. The map goes from 0 to 15000 on both axes: blue base at the
 bottom left (0, 0), red base at the top right, top lane along the left and top edges, bot lane along
