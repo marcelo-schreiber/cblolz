@@ -27,6 +27,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
@@ -36,7 +37,13 @@ import org.springframework.test.context.DynamicPropertySource;
  */
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = {"mcp.enabled=true", "llm.api-key="})
+    properties = {
+      "mcp.enabled=true",
+      "llm.api-key=",
+      "api.client-ip=x-forwarded-for-last",
+      "mcp.requests-per-minute=120",
+      "mcp.max-response-bytes=2KB"
+    })
 @ExtendWith(OutputCaptureExtension.class)
 class McpServerIT {
 
@@ -214,6 +221,46 @@ class McpServerIT {
     assertThat(JSON.readTree(response.body()).path("error").asText())
         .isEqualTo("METHOD_NOT_ALLOWED");
     assertThat(log.getAll()).doesNotContain("No acceptable representation");
+  }
+
+  @Test
+  void aLongAnswerIsCutAndSaysSo() throws Exception {
+    client.initialize();
+
+    JsonNode body = JSON.readTree(text(run("SELECT * FROM game_events")));
+
+    assertThat(body.path("rows").size()).isBetween(1, 49);
+    assertThat(body.path("rows").toString()).hasSizeLessThan(2100);
+    assertThat(body.path("notes").toString()).contains("too large");
+  }
+
+  /** The limit per client is on, and counts the client behind the proxy. */
+  @Test
+  void aFloodGetsA429() throws Exception {
+    String flooder = "203.0.113.7";
+    int status = 0;
+    for (int i = 0; i <= 120; i++) {
+      status = post("{}", "X-Forwarded-For", flooder).statusCode();
+    }
+
+    assertThat(status).isEqualTo(429);
+    assertThat(post("{}", "X-Forwarded-For", "203.0.113.8").statusCode()).isEqualTo(400);
+  }
+
+  /** The tools have the limits too: McpLimitsTest has each of them. */
+  @Test
+  @DirtiesContext // it uses up everyone's time
+  void aQueryThatRanOutOfTimeIsNotTriedAgain() {
+    client.initialize();
+    String slow =
+        "WITH t AS MATERIALIZED (SELECT unnest(string_split(s, ',')) AS x FROM (SELECT"
+            + " string_agg(a.role, ',') AS s FROM player_frames a, player_frames b"
+            + " WHERE a.minute + b.minute >= 0))"
+            + " SELECT count(*) FROM t a, t b WHERE length(a.x || b.x) < 0";
+
+    assertThat(text(run(slow))).contains("passed 5 s");
+    assertThat(text(run(slow))).contains("This same query");
+    assertThat(text(run("SELECT 1 AS n"))).contains("at its limit for everyone");
   }
 
   /** A page of another site must not query through its visitor's browser. */

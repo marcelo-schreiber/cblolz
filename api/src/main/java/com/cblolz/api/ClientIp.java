@@ -16,7 +16,7 @@ import javax.crypto.SecretKey;
 /**
  * The client's IP for the rate limit, and a short hash of it for the logs (never the IP itself).
  */
-final class ClientIp {
+public final class ClientIp {
 
   private static final String HMAC = "HmacSHA256";
 
@@ -33,7 +33,7 @@ final class ClientIp {
    * IPv6 subscriber gets at least a /64, so one person can rotate through 2^64 addresses; an
    * IPv4-mapped IPv6 address counts as the IPv4 one).
    */
-  static String of(HttpServletRequest request, ClientIpSource source) {
+  public static String of(HttpServletRequest request, ClientIpSource source) {
     if (source == ClientIpSource.X_FORWARDED_FOR_LAST) {
       String header = request.getHeader("X-Forwarded-For");
       if (header != null && !header.isBlank()) {
@@ -83,7 +83,7 @@ final class ClientIp {
    * 8 hex characters of the IP's HMAC-SHA256 under the run's key: enough to follow one client in
    * the logs of one run. A keyed MAC, not a salted digest, is the construction meant for this.
    */
-  static String hash(String ip) {
+  public static String hash(String ip) {
     try {
       Mac mac = Mac.getInstance(HMAC); // not thread-safe, and cheap to create
       mac.init(KEY);

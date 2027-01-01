@@ -7,6 +7,7 @@ import com.cblolz.query.QueryProperties;
 import com.cblolz.replay.ReplayFiles;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.tomcat.servlet.TomcatServletWebServerFactory;
@@ -85,6 +86,23 @@ class ApiConfiguration {
             new ProbeRateLimitFilter(
                 properties, properties.replayPerMinute(), json, System::nanoTime));
     registration.addUrlPatterns("/api/games/*");
+    registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 1);
+    return registration;
+  }
+
+  /**
+   * A flood of requests that run no query; the queries have limits of their own (mcp.McpLimits).
+   */
+  @Bean
+  @ConditionalOnBooleanProperty("mcp.enabled")
+  FilterRegistrationBean<ProbeRateLimitFilter> mcpRateLimitFilter(
+      ApiProperties properties,
+      @Value("${mcp.requests-per-minute}") int perMinute,
+      ObjectMapper json) {
+    FilterRegistrationBean<ProbeRateLimitFilter> registration =
+        new FilterRegistrationBean<>(
+            new ProbeRateLimitFilter(properties, perMinute, json, System::nanoTime));
+    registration.addUrlPatterns("/mcp");
     registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 1);
     return registration;
   }

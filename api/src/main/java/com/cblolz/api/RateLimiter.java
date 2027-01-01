@@ -31,12 +31,12 @@ import java.util.concurrent.ConcurrentHashMap;
  * is not held back (in backoff, out of its daily share or with a question running) is forgotten, so
  * flooding the table with new addresses does not erase a penalty.
  */
-final class RateLimiter {
+public final class RateLimiter {
 
   /** Why a question may not go ahead, and when to try again. */
-  record Refusal(Reason reason, Duration retryAfter) {}
+  public record Refusal(Reason reason, Duration retryAfter) {}
 
-  enum Reason {
+  public enum Reason {
     /** The client used its questions. */
     LIMIT,
     /** The client already has a question running. */
@@ -79,7 +79,7 @@ final class RateLimiter {
    * @param time for the buckets and backoffs
    * @param clock for the UTC day of the spending shares
    */
-  RateLimiter(ApiProperties limits, TimeMeter time, Clock clock) {
+  public RateLimiter(ApiProperties limits, TimeMeter time, Clock clock) {
     this.limits = limits;
     this.time = time;
     this.clock = clock;
@@ -98,7 +98,7 @@ final class RateLimiter {
    *
    * @return null if the question may go ahead
    */
-  Refusal start(String ip) {
+  public Refusal start(String ip) {
     long now = time.currentTimeNanos();
     LocalDate today = today();
     synchronized (clients) {
@@ -152,7 +152,7 @@ final class RateLimiter {
    * @param costUsd what the question's LLM calls cost (failed ones included)
    * @return how long the client waits now because of heavy queries (zero if it does not)
    */
-  Duration finish(String ip, int heavyQueries, BigDecimal costUsd) {
+  public Duration finish(String ip, int heavyQueries, BigDecimal costUsd) {
     long now = time.currentTimeNanos();
     LocalDate today = today();
     boolean underAttack = heavyQueries > 0 && !heavy.tryConsume(1);

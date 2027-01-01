@@ -74,6 +74,24 @@ public record ApiProperties(
     }
   }
 
+  /** These limits with other rates, for the queries of the MCP server. */
+  public ApiProperties withQuestions(int perMinute, int perHour) {
+    return new ApiProperties(
+        clientIp,
+        perMinute,
+        perHour,
+        perIpDailyUsd,
+        heavyBackoff,
+        heavyBackoffMax,
+        maxTrackedIps,
+        heavyPerMinute,
+        maxBodyBytes,
+        maxConcurrentQuestions,
+        questionWait,
+        probePerMinute,
+        replayPerMinute);
+  }
+
   /** Where the client's IP comes from. */
   public enum ClientIpSource {
     /** The TCP peer: right when nothing sits in front of the app (local runs). */
