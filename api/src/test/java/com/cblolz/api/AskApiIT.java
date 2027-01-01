@@ -196,7 +196,7 @@ class AskApiIT {
 
   @Test
   void theSiteReadsEveryAnswerOfTheApiAndOtherSitesNone() throws Exception {
-    String site = "https://cblolz.netlify.app";
+    String site = "https://gume.lol";
     HttpResponse<String> status = fromOrigin(site, "/api/status", null);
     HttpResponse<String> tooLarge =
         fromOrigin(site, "/api/ask", "{\"question\": \"" + "x".repeat(9000) + "\"}");
