@@ -72,6 +72,7 @@ final class McpLimits {
   private static final int MAX_REMEMBERED = 1000;
 
   private final McpProperties limits;
+  private final Duration longestQuery;
   private final TimeMeter time;
   private final RateLimiter clients;
   private final List<NetMask> shared;
@@ -91,12 +92,16 @@ final class McpLimits {
         }
       };
 
-  McpLimits(McpProperties limits, ApiProperties api) {
-    this(limits, api, TimeMeter.SYSTEM_NANOTIME);
+  /**
+   * @param longestQuery how long a query can run before its worker is killed
+   */
+  McpLimits(McpProperties limits, ApiProperties api, Duration longestQuery) {
+    this(limits, api, longestQuery, TimeMeter.SYSTEM_NANOTIME);
   }
 
-  McpLimits(McpProperties limits, ApiProperties api, TimeMeter time) {
+  McpLimits(McpProperties limits, ApiProperties api, Duration longestQuery, TimeMeter time) {
     this.limits = limits;
+    this.longestQuery = longestQuery;
     this.time = time;
     this.clients =
         new RateLimiter(
@@ -151,7 +156,9 @@ final class McpLimits {
         throw e;
       } finally {
         long now = time.currentTimeNanos();
-        long cost = Math.max(1, Duration.ofNanos(now - start).toMillis());
+        // The rest was waiting for a worker to start (25 s at Render's 0.1 CPU), not using one.
+        long cost =
+            Math.clamp(Duration.ofNanos(now - start).toMillis(), 1, longestQuery.toMillis());
         if (wasHeavy) {
           cost += limits.heavyCharge().toMillis();
           heavy.put(hash, now);

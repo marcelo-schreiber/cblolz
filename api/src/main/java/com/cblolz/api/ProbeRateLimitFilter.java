@@ -77,11 +77,13 @@ final class ProbeRateLimitFilter extends OncePerRequestFilter {
   /**
    * An image or a frame in somebody else's page: the browser sends no {@code Origin} for those, so
    * CORS lets them pass, and they would use up the visitor's own limit. The site's calls always
-   * have one.
+   * have one. Not on {@code /mcp}: there it is a click on a link to it, whose 405 says what the
+   * address is for, and the transport refuses any {@code Origin}.
    */
   private static boolean fromAnotherSitesPage(HttpServletRequest request) {
     return "cross-site".equals(request.getHeader("Sec-Fetch-Site"))
-        && request.getHeader(HttpHeaders.ORIGIN) == null;
+        && request.getHeader(HttpHeaders.ORIGIN) == null
+        && !"/mcp".equals(request.getRequestURI());
   }
 
   private void refuse(HttpServletResponse response, ResponseEntity<ApiError> refusal)

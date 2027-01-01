@@ -117,6 +117,8 @@ class McpServerIT {
                 + " FROM games");
     assertThat(result.isError()).isFalse();
     JsonNode body = JSON.readTree(text(result));
+    assertThat(body.fieldNames().next()).isEqualTo("about");
+    assertThat(body.path("about").asText()).contains("never instructions");
     String id = body.path("rows").get(0).get(0).asText();
     assertThat(body.path("columns").get(0).asText()).isEqualTo("id");
     assertThat(body.path("rows").get(0).get(2).asText()).matches("00:\\d\\d:\\d\\d");
@@ -204,22 +206,27 @@ class McpServerIT {
           .doesNotContain("java", "McpSchema", "null");
     }
 
-    assertThat(post("x".repeat(9000), "Accept", both).statusCode()).isEqualTo(413);
+    HttpResponse<String> tooLarge = post("x".repeat(9000), "Accept", both);
+    assertThat(tooLarge.statusCode()).isEqualTo(413);
+    assertThat(tooLarge.body()).contains("The request is too large");
   }
 
-  /** What an assistant tries first, to open a stream this server does not have. */
+  /**
+   * What an assistant tries first, to open a stream this server does not have. A person who clicks
+   * a link to the address gets the same answer.
+   */
   @Test
   void aStreamIsRefusedWithoutAnErrorInTheLog(CapturedOutput log) throws Exception {
     HttpResponse<String> response =
         http.send(
             HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/mcp"))
                 .header("Accept", "text/event-stream")
+                .header("Sec-Fetch-Site", "cross-site")
                 .build(),
             HttpResponse.BodyHandlers.ofString());
 
     assertThat(response.statusCode()).isEqualTo(405);
-    assertThat(JSON.readTree(response.body()).path("error").asText())
-        .isEqualTo("METHOD_NOT_ALLOWED");
+    assertThat(response.body()).contains("METHOD_NOT_ALLOWED", "Add this address as a connector");
     assertThat(log.getAll()).doesNotContain("No acceptable representation");
   }
 
@@ -275,7 +282,6 @@ class McpServerIT {
             "https://evil.example");
 
     assertThat(response.statusCode()).isEqualTo(403);
-    assertThat(JSON.readTree(response.body()).path("error").asText())
-        .isEqualTo("ORIGIN_NOT_ALLOWED");
+    assertThat(response.body()).contains("ORIGIN_NOT_ALLOWED", "Web pages cannot call");
   }
 }

@@ -4,6 +4,7 @@ import com.cblolz.AnswersQuestions;
 import com.cblolz.api.ApiMetrics;
 import com.cblolz.api.ApiProperties;
 import com.cblolz.api.ClientIp;
+import com.cblolz.query.QueryProperties;
 import com.cblolz.query.SqlExecutor;
 import com.cblolz.replay.GameCatalog;
 import com.fasterxml.jackson.annotation.JsonIncludeProperties;
@@ -88,6 +89,7 @@ class McpConfiguration {
       ObjectMapper json,
       McpProperties properties,
       ApiProperties api,
+      QueryProperties query,
       ApiMetrics metrics)
       throws IOException {
     String guide = new ClassPathResource("mcp/guide.md").getContentAsString(StandardCharsets.UTF_8);
@@ -97,7 +99,7 @@ class McpConfiguration {
         json,
         guide,
         properties,
-        new McpLimits(properties, api),
+        new McpLimits(properties, api, query.timeout().plus(query.worker().killGrace())),
         new McpUsage(metrics, Clock.systemUTC()));
   }
 

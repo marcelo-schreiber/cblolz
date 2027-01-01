@@ -81,7 +81,7 @@ class McpLimitsTest {
           20);
 
   private final FakeTime time = new FakeTime();
-  private final McpLimits limits = new McpLimits(LIMITS, API, time);
+  private final McpLimits limits = new McpLimits(LIMITS, API, Duration.ofSeconds(7), time);
   private int queries;
 
   private Supplier<QueryResult> taking(Duration duration) {
@@ -126,6 +126,13 @@ class McpLimitsTest {
 
     time.advance(other.retryAfter());
     assertThat(ask("10.0.0.1", null)).isNull();
+  }
+
+  /** After a deploy the first query waits for the worker: the next ones must not pay for it. */
+  @Test
+  void waitingForAWorkerToStartIsNotCharged() {
+    assertThat(ask(CLAUDE, null, "SELECT 1", taking(Duration.ofSeconds(25)))).isNull();
+    assertThat(ask(CLAUDE, null)).isNull();
   }
 
   @Test
