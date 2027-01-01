@@ -252,8 +252,9 @@ mcp:
   enabled: ${MCP_ENABLED:false}
   # Where the replay links go.
   site-url: https://cblolz.netlify.app
-  # Of any kind, per client: an assistant makes about 4 for each call to a tool.
-  requests-per-minute: 120
+  # Of any kind, per address, Claude's shared ones included: only a flood gets here. An assistant
+  # makes about 4 for each call to a tool, so this is 150 calls, more than work-per-minute allows.
+  requests-per-minute: 600
   # Queries per client: an address, and the anonymous id ChatGPT sends of its user.
   per-minute: 20
   per-hour: 200

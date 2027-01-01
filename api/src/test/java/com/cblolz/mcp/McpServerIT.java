@@ -41,6 +41,7 @@ import org.springframework.test.context.DynamicPropertySource;
       "mcp.enabled=true",
       "llm.api-key=",
       "api.client-ip=x-forwarded-for-last",
+      "mcp.requests-per-minute=120",
       "mcp.max-response-bytes=2KB"
     })
 @ExtendWith(OutputCaptureExtension.class)

@@ -55,7 +55,6 @@ class McpLimitsTest {
       new McpProperties(
           true,
           "https://site.example",
-          120,
           3,
           200,
           Duration.ofMillis(50),

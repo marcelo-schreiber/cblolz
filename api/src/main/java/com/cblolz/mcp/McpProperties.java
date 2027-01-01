@@ -10,7 +10,6 @@ import org.springframework.util.unit.DataSize;
  *
  * @param enabled off: {@code /mcp} is an unknown address
  * @param siteUrl the site that plays the replays, without a slash at the end
- * @param requestsPerMinute requests of any kind per client per minute, past which it gets a 429
  * @param perMinute queries per client per minute
  * @param perHour queries per client per hour
  * @param slotWait how long a query waits for the one before it
@@ -26,7 +25,6 @@ import org.springframework.util.unit.DataSize;
 public record McpProperties(
     boolean enabled,
     String siteUrl,
-    int requestsPerMinute,
     int perMinute,
     int perHour,
     Duration slotWait,

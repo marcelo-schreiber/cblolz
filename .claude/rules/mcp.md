@@ -18,11 +18,12 @@ paths:
 - **Origin**: any is refused (403). Assistants call from their servers, without one (checked with ChatGPT and Claude Code).
 - **Guide**: models convert seconds wrong ("22min07s" for 1,367 s), so `to_seconds(...)` does it in the SQL, and a replay link carries its `time`. The examples run in `McpServerIT`. It names no years or tournaments: the COMMENT of `games` has them, and the data refresh updates it.
 - **No login** (2027-01-01): public data, and OAuth needs an authorization server, accounts and tokens to keep.
-- **Limits** (`McpLimits`, `mcp.*` in `application.yml`; first values, to measure in 19.3). If capacity runs out, the MCP stops before the site does (user decision), so the main ones are on everyone together:
+- **Limits** (`McpLimits`, `mcp.*` in `application.yml`; first values, to measure in 19.3, with what a query pays today for waiting on a worker that is starting). If capacity runs out, the MCP stops before the site does (user decision), so the main ones are on everyone together:
   - one query at a time, so one of the executor's two slots is always the site's. The next waits 5 s: an assistant's parallel calls queue instead of being refused.
   - 12 s of the worker's time per minute, charged after each query; one that runs out of time or memory costs 15 s more, and the same SQL is refused for 1 h.
   - 32 KB of rows per answer and 100 MB a day for all of `/mcp` (`McpBytesFilter`): Render's 5 GB a month suspend the site too.
-  - Per client, only so that one does not use up everyone's: 120 requests/min (HTTP 429, `ApiConfiguration`), 20 queries/min and 200/h with the site's backoff (`RateLimiter`, in an instance of its own). A client is an address, except Claude's, which all its users share, and ChatGPT's `openai/subject`, hashed. Anyone can write a subject, so it only adds a limit; so OpenAI's list of addresses is not needed.
+  - Requests of any kind: 600/min per address (HTTP 429, `ApiConfiguration`), Claude's included. It is for floods, which cost the site CPU: 150 tool calls, more than the worker's share allows.
+  - Per client, only so that one does not use up everyone's: 20 queries/min and 200/h with the site's backoff (`RateLimiter`, in an instance of its own). A client is an address, except Claude's, which all its users share, and ChatGPT's `openai/subject`, hashed. Anyone can write a subject, so it only adds a limit, and OpenAI's list of addresses is not needed. Accepted: two ChatGPT users behind one address share its limit and its backoff (one person's 13 calls came from 15 addresses).
   - A refused query is an `isError` in English that says how long to wait.
 - **Usage** (`McpUsage`, in `API_STATS`): `MCP_CHAT_CLAUDE|CHATGPT|OTHER` (calls to `get_schema`, about one per conversation), `MCP_CHATGPT_PERSON` (people of the day; a restart counts them again) and `MCP_QUERY_<outcome>`. No address, id or SQL.
 - **Charts in the chat** (MCP Apps) only after v1 (user decision).
