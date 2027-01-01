@@ -25,7 +25,7 @@ cblolz is also an MCP server, so your own assistant can query the same games. It
 https://cblolz.onrender.com/mcp
 ```
 
-The steps for each assistant are at [cblolz.netlify.app/connect](https://cblolz.netlify.app/connect). Ask about what happened inside the games, such as where a player dies the most or who has killed them the most. In a test with 30 questions of that kind, asked twice, GPT-6 Luna got 53 of 60 answers right. What is stored is at [cblolz.netlify.app/privacy](https://cblolz.netlify.app/privacy).
+The steps for each assistant are at [cblolz.netlify.app/connect](https://cblolz.netlify.app/connect). Ask about what happened inside the games, such as where a player dies the most or who has killed them the most. In a test with 30 questions of that kind, asked twice, GPT-6 Luna got 53 of 60 answers right. The server's instructions were tuned on 20 of those questions. On the other 10 it got 14 of 20. What is stored is at [cblolz.netlify.app/privacy](https://cblolz.netlify.app/privacy).
 
 ## How it works
 

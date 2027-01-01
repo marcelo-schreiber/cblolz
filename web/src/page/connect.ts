@@ -96,7 +96,7 @@ export const CONNECT: Record<Locale, Words> = {
       items: [
         {
           term: "Pode errar",
-          text: "Quem escreve a consulta e a resposta é o seu assistente. Num teste com perguntas como as de cima, o GPT-6 Luna acertou 53 de 60.",
+          text: "Quem escreve a consulta e a resposta é o seu assistente. Num teste com perguntas desse tipo, o GPT-6 Luna acertou 53 de 60. Nas que não usamos para ajustar o cblolz, acertou 14 de 20.",
         },
         {
           term: "Só leitura",
@@ -181,7 +181,7 @@ export const CONNECT: Record<Locale, Words> = {
       items: [
         {
           term: "It can be wrong",
-          text: "Your assistant writes the query and the answer. In a test with questions like the ones above, GPT-6 Luna got 53 of 60 right.",
+          text: "Your assistant writes the query and the answer. In a test with questions of this kind, GPT-6 Luna got 53 of 60 right. On those we did not tune cblolz with, it got 14 of 20.",
         },
         {
           term: "Read only",

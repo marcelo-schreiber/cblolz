@@ -22,7 +22,7 @@ export const PRIVACY: Record<Locale, Words> = {
         items: [
           [
             "Perguntas",
-            "O servidor registra o começo da pergunta, a consulta gerada, o resultado, o horário e o custo. No lugar do seu IP fica um código que não permite recuperá-lo. O registro dura cerca de 7 dias.",
+            "O servidor registra o começo da pergunta, se ela foi respondida, o horário e o custo. Se algo dá errado, registra também a consulta ou o trecho da resposta que falhou. No lugar do seu IP fica um código que não permite recuperá-lo. O registro dura cerca de 7 dias.",
           ],
           [
             "Inteligência artificial",
@@ -48,13 +48,16 @@ export const PRIVACY: Record<Locale, Words> = {
         items: [
           [
             "O que chega aqui",
-            "Só a consulta que o assistente escreveu, não a sua conversa. Ela roda e não fica guardada. Se falhar, registramos apenas o tipo do erro.",
+            "A consulta que o assistente escreveu, não a sua conversa. Ela roda e não fica guardada. Se falhar, registramos apenas o tipo do erro. O assistente pode mandar junto dados como idioma e cidade aproximada, que não usamos nem guardamos.",
           ],
           [
             "Limite de uso",
             "Para aplicar o limite, o endereço de quem chama fica só na memória do servidor, por um tempo. O ChatGPT também envia um código anônimo seu, que trocamos por outro e também fica só na memória.",
           ],
-          ["Contagem", "Contamos quantas conversas e consultas houve, sem dizer de quem."],
+          [
+            "Contagem",
+            "Contamos quantas conversas e consultas houve e, no ChatGPT, quantas pessoas no dia, sem saber quem são.",
+          ],
           [
             "Seu assistente",
             "A conversa em si segue as regras da Anthropic, da OpenAI ou de quem faz o assistente que você usa.",
@@ -94,7 +97,7 @@ export const PRIVACY: Record<Locale, Words> = {
         items: [
           [
             "Questions",
-            "The server logs the start of the question, the query it became, the outcome, the time and the cost. In place of your IP there is a code that cannot be turned back into it. The log lasts about 7 days.",
+            "The server logs the start of the question, whether it was answered, the time and the cost. If something goes wrong, it also logs the query or the part of the answer that failed. In place of your IP there is a code that cannot be turned back into it. The log lasts about 7 days.",
           ],
           [
             "Artificial intelligence",
@@ -117,13 +120,16 @@ export const PRIVACY: Record<Locale, Words> = {
         items: [
           [
             "What gets here",
-            "Only the query your assistant wrote, not your chat. It runs and is not kept. If it fails, we log only the kind of error.",
+            "The query your assistant wrote, not your chat. It runs and is not kept. If it fails, we log only the kind of error. The assistant may send details along, such as language and approximate city, which we neither use nor keep.",
           ],
           [
             "Limits",
             "To apply the limits, the caller's address stays only in the server's memory, for a while. ChatGPT also sends an anonymous code of yours, which we swap for another and also keep only in memory.",
           ],
-          ["Counts", "We count how many chats and queries there were, not whose."],
+          [
+            "Counts",
+            "We count how many chats and queries there were and, on ChatGPT, how many people a day, without knowing who they are.",
+          ],
           [
             "Your assistant",
             "The chat itself follows the rules of Anthropic, OpenAI or whoever makes the assistant you use.",
