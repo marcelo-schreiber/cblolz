@@ -54,7 +54,7 @@ flowchart LR
   Riot[Riot match and timeline JSON] --> Ingest
   Ingest --> Raw[(Raw snapshot)]
   Raw --> Transform[Transform and cross-check]
-  Transform --> DB[(cblolz.duckdb)]
+  Transform --> DB[(gume.duckdb)]
   Raw --> Release[GitHub Release]
   Release --> Image[Docker image]
   DB --> Image
@@ -171,15 +171,15 @@ To try the whole app without an LLM key, use the fake LLM. It returns your quest
 ```bash
 python3 -I scripts/fake-llm.py 18089 &
 ./mvnw -q package -DskipTests
-LLM_BASE_URL=http://localhost:18089 LLM_API_KEY=x java -jar target/cblolz-*.jar
+LLM_BASE_URL=http://localhost:18089 LLM_API_KEY=x java -jar target/gume-*.jar
 ```
 
 To build the Docker image and check its sandbox, build the database first and run this from `api/`.
 
 ```bash
 scripts/package-data.sh
-docker build -t cblolz:dev --build-context release=dist .
-scripts/docker-check.sh cblolz:dev
+docker build -t gume:dev --build-context release=dist .
+scripts/docker-check.sh gume:dev
 ```
 
 ## Repository

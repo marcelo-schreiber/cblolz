@@ -100,9 +100,9 @@ jobs:
         if: steps.refresh.outputs.status == 'ready'
         run: |
           sha=$(sha256sum build/refresh/out/raw-cblol.tar.zst | cut -d' ' -f1)
-          docker build -t cblolz:data --build-context release=build/refresh/out \
+          docker build -t gume:data --build-context release=build/refresh/out \
             --build-arg "DATA_SHA256=$sha" .
-          scripts/docker-check.sh cblolz:data
+          scripts/docker-check.sh gume:data
 
       - name: Keep the packages
         if: steps.refresh.outputs.status == 'ready'

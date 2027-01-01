@@ -7,7 +7,7 @@ in full, it returns the follow-up as it came; on the one that writes the answer,
 
     scripts/fake-llm.py [port] [address]       # default: 18089 0.0.0.0
     docker run ... --add-host host.docker.internal:host-gateway \\
-      -e LLM_BASE_URL=http://host.docker.internal:18089 -e LLM_API_KEY=fake cblolz:dev
+      -e LLM_BASE_URL=http://host.docker.internal:18089 -e LLM_API_KEY=fake gume:dev
     curl -H 'Content-Type: application/json' -d '{"question":"SELECT 1"}' localhost:8080/api/ask
 """
 

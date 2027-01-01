@@ -1,8 +1,8 @@
 ---
 paths:
-  - "api/src/main/java/com/cblolz/eval/**"
-  - "api/src/test/java/com/cblolz/eval/**"
-  - "api/src/main/java/com/cblolz/analyst/SqlPrompt.java"
+  - "api/src/main/java/lol/gume/eval/**"
+  - "api/src/test/java/lol/gume/eval/**"
+  - "api/src/main/java/lol/gume/analyst/SqlPrompt.java"
   - "api/evals/**"
   - "api/src/main/resources/db/schema.sql"
   - ".github/workflows/evals.yml"
@@ -13,7 +13,7 @@ paths:
 
 - Every trap found becomes a question. 70 items, one idea each (every run costs money; user request): add one only for a new idea. Fields `id, subset, question, category, expect, reference_sql, order_matters, verified, must_not_contain, notes`. `expect`: `data` (reference columns present by value, same rows, 2 decimals), `refusal`, `no_data`, `block`. Optional `language: en` (2 are examples of `/en` and 1 is a follow-up; the examples have the reference of the Portuguese one). Optional `previous` (the 7 `follow-up-` items): the turns before the question, as the page sends them; graded like any other item, on the SQL of the rewritten question. Optional `chart` (data items): the chart type the answer must carry, graded after the data; those items always get their answer written, even in CI.
 - **`subset`**: the prompt, COMMENTs and rules are tuned only on `dev`; `test` only measures; new items go to `test`. A `test` item the user asks to tune on **moves to `dev`**. `verified: true` only against an independent source: gol.gg's `tournament-stats`, `players/list`, `champion/list` (needs the season, `season-S13`), `teams/list` and `page-timeline` pages can be read with curl. Claude may set it after reading the answer on another website (gol.gg, Wikipedia), with the site and date in the notes (user decision, 2026-12-27). Name the year in questions about data.
-- Runner (`com.cblolz.eval`): no LLM judge; accuracy = PASS/(PASS+FAIL); >10% `ERROR` invalidates; "cites the result" is outside accuracy. One `DailyBudget` per run; calls paced 1.5 s. `EvalDatasetTest` validates the file and every reference SQL.
+- Runner (`lol.gume.eval`): no LLM judge; accuracy = PASS/(PASS+FAIL); >10% `ERROR` invalidates; "cites the result" is outside accuracy. One `DailyBudget` per run; calls paced 1.5 s. `EvalDatasetTest` validates the file and every reference SQL.
 - **One round** (user decision, 2026-12-28, to spend less): measure with `repeat=1` and `--eval.min-accuracy`; only below it does the runner ask everything a second time, and both rounds count. Cost per question is about US$ 0.0001; what doubled the bill was `repeat=2`. To tell a flaky item from a broken one, repeat only it (`--eval.ids`). While tuning, run only the items being tuned, and the whole set at most once per change (user request, 2026-12-31: a day of repeated runs cost US$ 0.03, three times one full run).
 - **CI** (`evals.yml`): on pushes to `main` touching accuracy paths, or by hand; never on PRs. Builds the database from the Dockerfile's `DATA_TAG` with the commit's transform (new data alone does not run them, user decision: run by hand when a new tournament enters). `repeat=1`, no answer writing (except `block`), `min-accuracy=0.825` (user decision, 2026-12-28). ~US$ 0.008 and 3 min. Secret `EMPIRIOLABS_API_KEY` in environment `evals`. Run by hand after bumping DuckDB or changing `OpenAiLlmClient`.
 - **Current** (70 items, 2027-01-01, one round, write-answers off, `qwen4-35b-a3b`, the prompts without the site's name): 66 of 70 (dev 36 of 38, test 30 of 32), US$ 0.0100. Failing: `headers-poem`, `promoted-for-split-2-2019`, `loud-series-vs-pain-2022-2024`, `follow-up-other-subject`. Four items hit the provider's rate limit, because CI was measuring at the same time (the 50 requests a minute are the account's), and passed when asked again: **never run them while CI does**. The prompts with the name got 65 of 70 the same day (CI, PR #89), so the name made no difference. `follow-up-other-subject` failed in all three runs of the day, with both prompts.

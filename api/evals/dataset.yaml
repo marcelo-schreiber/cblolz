@@ -1,8 +1,8 @@
-# cblolz eval dataset.
+# Gume eval dataset.
 #
 # Each item is a question in Portuguese, or in English with language: en (the site has both), and what counts as a right answer.
 # The runner asks the analyst the question and grades it by the expect field:
-#   - data (default): runs the generated SQL and the reference_sql on cblolz.duckdb and compares
+#   - data (default): runs the generated SQL and the reference_sql on gume.duckdb and compares
 #     the RESULTS, not the query text. Every reference column must appear in the generated result
 #     (by its values, not its name); extra columns are allowed (e.g. the number next to the name).
 #     The row count must match; order only matters with order_matters: true. Numbers are compared

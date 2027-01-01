@@ -1,11 +1,11 @@
 ---
 paths:
-  - "api/src/main/java/com/cblolz/mcp/**"
-  - "api/src/test/java/com/cblolz/mcp/**"
+  - "api/src/main/java/lol/gume/mcp/**"
+  - "api/src/test/java/lol/gume/mcp/**"
   - "api/src/main/resources/mcp/**"
 ---
 
-## MCP server (`com.cblolz.mcp`)
+## MCP server (`lol.gume.mcp`)
 
 `POST /mcp`: the visitor's own assistant (Claude, ChatGPT) writes the SQL and the answer, and the app only runs the query, so it costs no LLM of ours. Plan approved 2026-12-31, one PR per stage (Roadmap 19). **Off unless `MCP_ENABLED=true`**: while off, `/mcp` is an unknown address (404).
 

@@ -8,7 +8,7 @@
 # attacks.sql: attacks separated by a line with only "---". A "-- name: ..." line names the attack.
 # Variables: RED_TEAM_MEMORY (default 1G), RED_TEAM_TIMEOUT in seconds (default 60).
 #
-# With RED_TEAM_IMAGE=<image> (e.g. cblolz:dev, from docker build), each attack runs inside the
+# With RED_TEAM_IMAGE=<image> (e.g. gume:dev, from docker build), each attack runs inside the
 # image, as in production (the worker with the app's user, the image's database, the whole container
 # limited to RED_TEAM_MEMORY, default 512m like Render), with Render's restrictions
 # (scripts/render-like.sh). RedTeamRunner comes from target/test-classes; the rest of the code from
@@ -17,7 +17,7 @@ set -euo pipefail
 
 ATTACKS=${1:?usage: scripts/red-team-run.sh attacks.sql [database]}
 IMAGE=${RED_TEAM_IMAGE:-}
-DB=${2:-data/cblolz.duckdb}
+DB=${2:-data/gume.duckdb}
 if [[ -n $IMAGE ]]; then
   CAP=${RED_TEAM_MEMORY:-512m}
 else
@@ -58,12 +58,12 @@ for file in "$work"/*.sql; do
       "${RENDER_LIKE[@]}" \
       -v "$PWD/target/test-classes:/red-team/classes:ro" -v "$file:/red-team/attack.sql:ro" \
       ${RED_TEAM_DOCKER_ARGS:-} --entrypoint java "$IMAGE" -Xmx128m -XX:+UseSerialGC \
-      --enable-native-access=ALL-UNNAMED -cp /red-team/classes:/app/cblolz.jar \
-      com.cblolz.query.RedTeamRunner /app/data/cblolz.duckdb /red-team/attack.sql \
+      --enable-native-access=ALL-UNNAMED -cp /red-team/classes:/app/gume.jar \
+      lol.gume.query.RedTeamRunner /app/data/gume.duckdb /red-team/attack.sql \
       2>"$work/err" >"$work/out"
   else
     capped timeout "$LIMIT" java -Xmx256m --enable-native-access=ALL-UNNAMED \
-      -cp "$CP" com.cblolz.query.RedTeamRunner "$DB" "$file" 2>"$work/err" >"$work/out"
+      -cp "$CP" lol.gume.query.RedTeamRunner "$DB" "$file" 2>"$work/err" >"$work/out"
   fi
   code=$?
   set -e

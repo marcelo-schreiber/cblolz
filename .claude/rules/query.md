@@ -1,11 +1,11 @@
 ---
 paths:
-  - "api/src/main/java/com/cblolz/query/**"
-  - "api/src/test/java/com/cblolz/query/**"
+  - "api/src/main/java/lol/gume/query/**"
+  - "api/src/test/java/lol/gume/query/**"
   - "api/src/main/docker/**"
 ---
 
-## SQL security (`com.cblolz.query`)
+## SQL security (`lol.gume.query`)
 
 Security never depends on the prompt. SQL runs in a separate **worker** process.
 
@@ -14,7 +14,7 @@ Security never depends on the prompt. SQL runs in a separate **worker** process.
 - **DuckDB** (`ReadOnlyDatabase`): read-only, no external access or extensions, memory/thread/temp limits, `max_expression_depth=100`, `lock_configuration`; settings verified on open. Connection per query; `SELECT 1` after an error.
 - **Validator** (`SqlValidator`): allowlists of expression kinds, FROM and functions over DuckDB's parse tree (unknown = refused; recheck on driver bumps). No `list_aggregate` (RT-019). Free text capped: literal ≤ 50 (200 total), alias ≤ 40 (all made-up names ≤ 200), not applied to the executor's wrapper.
 - **`PlanCost`** (RT-010/BB-002): after validating, `EXPLAIN (FORMAT JSON)`; a step over 500 million estimated rows is refused (`TOO_MANY_ROWS`, the model may fix it). DuckDB's estimates can be far too high: the largest of 1,134 real queries was 118 million and ran in 37 ms. Also refused: a `string_agg`/`list` over more than 100,000 estimated rows (`TOO_MANY_COLLECTED`; real queries reach 6,580, the bombs 425,780, all of `game_events` 90,921). Rechecked with 2018–2021: the same queries reach 49 million rows and 9,307 collected. Recheck with 2016–2017.
-- **Seccomp** (`cblolz-sandbox`, `src/main/docker/sandbox.c`): no network, processes, signals, ptrace or escape syscalls; the worker must report it (`QUERY_WORKER_SANDBOX`).
+- **Seccomp** (`gume-sandbox`, `src/main/docker/sandbox.c`): no network, processes, signals, ptrace or escape syscalls; the worker must report it (`QUERY_WORKER_SANDBOX`).
 - **One behavior everywhere, Render's** (user decision): tests run with Render's restrictions or looser. Render drops all capabilities (`CapEff=0`, `NoNewPrivs=1`, `Seccomp=0`, AppArmor), so no uid switching. Key protection: `java`/`tini` execute-only (app non-dumpable; `QUERY_WORKER_REQUIRE_NON_DUMPABLE_APP`) and the entrypoint moves the key from the environment to a file read and deleted at startup (`SecretFiles`). Outside Docker these protections don't exist.
 - **Worker memory cap 320 MB** (user decision): `ulimit -d` counts `VmData`, which settles ~270 MB and creeps slowly (not a leak); 256 MB killed the worker, 320 MB ran 11,100 queries clean. Worst case on Render: app ~150 MB + worker 320 MB < 512 MB. The eval runner retries a reference that runs out of memory once.
 - **Residual**: native code in the worker could write `/tmp` and read public files, and memory bombs from many IPs can keep the one worker restarting (RT-010, bounded by the per-IP backoff). Measurements in `api/security/open-findings.md` (local).

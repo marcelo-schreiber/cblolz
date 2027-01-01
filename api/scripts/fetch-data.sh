@@ -53,7 +53,8 @@ mkdir -p "$DEST/raw" "$DEST/data"
 while read -r _ name; do
   case $name in
     raw-*.tar.zst) zstd -q -d -c "$work/$name" | tar -C "$DEST/raw" -xf - ;;
-    *.duckdb.zst) zstd -q -d -f "$work/$name" -o "$DEST/data/${name%.zst}" ;;
+    # Up to data-cblol-v6 it is called cblolz.duckdb.zst.
+    *.duckdb.zst) zstd -q -d -f "$work/$name" -o "$DEST/data/gume.duckdb" ;;
     *) echo "Unexpected file in the release: $name" >&2; exit 1 ;;
   esac
   echo "Extracted $name"

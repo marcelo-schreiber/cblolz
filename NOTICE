@@ -1,6 +1,6 @@
 The MIT license in LICENSE covers the source code only.
 
-The data published in the GitHub Releases (raw snapshot and cblolz.duckdb) is
+The data published in the GitHub Releases (raw snapshot and DuckDB file) is
 derived from Leaguepedia (https://lol.fandom.com) and is licensed under
 CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/).
 

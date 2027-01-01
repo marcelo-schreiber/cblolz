@@ -1,6 +1,6 @@
 spring:
   application:
-    name: cblolz
+    name: gume
   config:
     # Local secrets live in the gitignored .env (KEY=value lines); each key becomes a property.
     import: optional:file:.env[.properties]
@@ -77,9 +77,9 @@ leaguepedia:
   page-batch-size: 10
   cache-dir: .cache/leaguepedia
 
-# Limits for the generated SQL (com.cblolz.query). Enforced in code and by DuckDB, never by the prompt.
+# Limits for the generated SQL (lol.gume.query). Enforced in code and by DuckDB, never by the prompt.
 query:
-  database: data/cblolz.duckdb
+  database: data/gume.duckdb
   # The same 50 rows the LLM sees when it writes the answer: the client gets no rows it cannot cite.
   max-rows: 50
   # Text cells and lists are cut inside DuckDB, so a giant value never reaches the JVM.
@@ -115,13 +115,13 @@ query:
     # native code in the worker could not read the key. The image sets it.
     require-non-dumpable-app: ${QUERY_WORKER_REQUIRE_NON_DUMPABLE_APP:false}
     # Seccomp launcher the worker starts through (no network, no new processes, no signals to other
-    # processes...); empty = none. The image sets its cblolz-sandbox.
+    # processes...); empty = none. The image sets its gume-sandbox.
     sandbox: ${QUERY_WORKER_SANDBOX:}
     # Extra JVM options for the worker, comma-separated. The image sets its class data archive
     # and the directory of DuckDB's native library, both made at build time (faster start).
     jvm-options: ${QUERY_WORKER_JVM_OPTIONS:}
 
-# The LLM that writes the SQL and the answer (com.cblolz.analyst). Any OpenAI-compatible provider:
+# The LLM that writes the SQL and the answer (lol.gume.analyst). Any OpenAI-compatible provider:
 # base URL, key and model come from the environment. The code drives the loop and its limits.
 llm:
   base-url: ${LLM_BASE_URL:https://api.empiriolabs.ai}
@@ -204,7 +204,7 @@ llm:
       output-price: 0
       cached-input-price: 0
 
-# The public API (com.cblolz.api): POST /api/ask. Each client IP has a budget: the LLM is the most
+# The public API (lol.gume.api): POST /api/ask. Each client IP has a budget: the LLM is the most
 # expensive resource, and a heavy query can cost a new worker process (RT-010).
 api:
   # remote-addr locally; on Render, x-forwarded-for-last (the hop its proxy appends; the first
@@ -247,7 +247,7 @@ api:
     # never *.
     allowed-origins: ${API_CORS_ORIGINS:https://gume.lol,https://cblolz.netlify.app}
 
-# The MCP server (com.cblolz.mcp): POST /mcp, where a visitor's own assistant (Claude, ChatGPT)
+# The MCP server (lol.gume.mcp): POST /mcp, where a visitor's own assistant (Claude, ChatGPT)
 # writes the SQL and the answer. No LLM of ours and no cost per question.
 mcp:
   enabled: ${MCP_ENABLED:false}
