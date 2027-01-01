@@ -122,6 +122,7 @@ final class DuckDbWriter implements AutoCloseable {
    */
   private static boolean isSafeSource(Table table, Column<?> column) {
     return table == Tables.Items.TABLE
+        || table == Tables.Champions.TABLE
         || table == Tables.GameVods.TABLE
         || column == Tables.PlayerGameStats.KEYSTONE;
   }
