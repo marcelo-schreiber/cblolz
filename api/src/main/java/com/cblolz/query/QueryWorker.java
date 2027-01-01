@@ -204,14 +204,20 @@ public final class QueryWorker {
     QueryResult result = null;
     Failure error = null;
     try {
-      result =
-          request.fixed() == null
-              ? engine.run(request.sql())
-              : engine.runFixed(FixedQuery.valueOf(request.fixed()), request.argument());
+      if (request.fixed() != null) {
+        result = engine.runFixed(FixedQuery.valueOf(request.fixed()), request.argument());
+      } else {
+        result = request.unlogged() ? engine.runUnlogged(request.sql()) : engine.run(request.sql());
+      }
     } catch (QueryException e) {
       error = Failure.of(e);
     } catch (RuntimeException e) {
-      log.error("Unexpected error running a query", e);
+      if (request.unlogged()) {
+        // Its message could quote the SQL.
+        log.error("Unexpected {} running an unlogged query", e.getClass().getName());
+      } else {
+        log.error("Unexpected error running a query", e);
+      }
       error =
           Failure.of(
               new QueryFailedException(

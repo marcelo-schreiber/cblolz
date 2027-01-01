@@ -4,6 +4,7 @@ import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.boot.webmvc.error.ErrorController;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -29,6 +30,8 @@ class ApiErrorController implements ErrorController {
     }
     return switch (status) {
       case METHOD_NOT_ALLOWED -> body(status, "METHOD_NOT_ALLOWED", "Use POST /api/ask.");
+      // The MCP server's Origin check (the API's own answers before coming here).
+      case FORBIDDEN -> body(status, "ORIGIN_NOT_ALLOWED", ApiCors.FORBIDDEN_MESSAGE);
       case CONTENT_TOO_LARGE -> ApiExceptionHandler.tooLarge();
       case UNSUPPORTED_MEDIA_TYPE ->
           body(status, "INVALID_REQUEST", "Envie o corpo como application/json.");
@@ -43,6 +46,10 @@ class ApiErrorController implements ErrorController {
   }
 
   private static ResponseEntity<ApiError> body(HttpStatus status, String code, String message) {
-    return ResponseEntity.status(status).body(new ApiError(code, message));
+    // JSON whatever the Accept says: an MCP client's GET asks only for text/event-stream, and the
+    // error would fail with "No acceptable representation".
+    return ResponseEntity.status(status)
+        .contentType(MediaType.APPLICATION_JSON)
+        .body(new ApiError(code, message));
   }
 }

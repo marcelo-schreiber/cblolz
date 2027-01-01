@@ -79,7 +79,7 @@ class QueryWorkerTest {
         run(
             QueryTestSupport.limits(),
             Request.fixed(1, FixedQuery.GAME_LABELS, null),
-            new Request(2, null, "DROP_EVERYTHING", null));
+            new Request(2, null, "DROP_EVERYTHING", null, false));
 
     List<Response> responses = new ArrayList<>();
     for (String line : run.lines().subList(1, run.lines().size())) {

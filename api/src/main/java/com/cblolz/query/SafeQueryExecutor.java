@@ -33,11 +33,20 @@ public final class SafeQueryExecutor implements SqlExecutor, AutoCloseable {
 
   @Override
   public QueryResult run(String sql) {
+    return run(sql, true);
+  }
+
+  @Override
+  public QueryResult runUnlogged(String sql) {
+    return run(sql, false);
+  }
+
+  private QueryResult run(String sql, boolean logged) {
     // Cheap checks here too, so a huge text never crosses to the worker.
     SqlValidator.checkLength(sql, limits.maxSqlLength());
     acquire();
     try {
-      return worker.query(sql);
+      return worker.query(sql, logged);
     } finally {
       slots.release();
     }

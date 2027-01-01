@@ -245,3 +245,15 @@ api:
     # Sites that may call the API from a browser, comma-separated (the front-end on Netlify; add
     # its own domain here when it has one). Exact origins only, never *.
     allowed-origins: ${API_CORS_ORIGINS:https://cblolz.netlify.app}
+
+# The MCP server (com.cblolz.mcp): POST /mcp, where a visitor's own assistant (Claude, ChatGPT)
+# writes the SQL and the answer. No LLM of ours and no cost per question.
+mcp:
+  enabled: ${MCP_ENABLED:false}
+  # Where the replay links go.
+  site-url: https://cblolz.netlify.app
+
+logging:
+  level:
+    # The SDK logs what the client says about itself, line breaks included.
+    io.modelcontextprotocol: "off"

@@ -95,8 +95,17 @@ final class WorkerProcess implements AutoCloseable {
 
   /** Runs one query in the worker, starting one first if needed. */
   QueryResult query(String sql) {
+    return query(sql, true);
+  }
+
+  /**
+   * @param logged whether the log may quote the SQL ({@link SqlExecutor#runUnlogged})
+   */
+  QueryResult query(String sql, boolean logged) {
     long id = ids.incrementAndGet();
-    return call(new Request(id, sql), sql);
+    return logged
+        ? call(new Request(id, sql), sql)
+        : call(Request.unlogged(id, sql), QueryEngine.NOT_LOGGED);
   }
 
   /** Runs one of the app's own queries in the worker. */

@@ -1,0 +1,77 @@
+package com.cblolz.mcp;
+
+import com.cblolz.AnswersQuestions;
+import com.cblolz.query.SqlExecutor;
+import com.cblolz.replay.GameCatalog;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import io.modelcontextprotocol.json.jackson2.JacksonMcpJsonMapper;
+import io.modelcontextprotocol.server.McpServer;
+import io.modelcontextprotocol.server.transport.DefaultServerTransportSecurityValidator;
+import io.modelcontextprotocol.server.transport.HttpServletStatelessServerTransport;
+import io.modelcontextprotocol.spec.McpError;
+import io.modelcontextprotocol.spec.McpSchema.ServerCapabilities;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.web.servlet.ServletRegistrationBean;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.core.io.ClassPathResource;
+
+/**
+ * The MCP server at {@code /mcp}: the visitor's own assistant (Claude, ChatGPT) writes the SQL and
+ * the answer, and this app only runs the query. The official SDK, stateless: plain JSON answers, no
+ * session and no open connection. The body limits of every path ({@code com.cblolz.api}) apply here
+ * too.
+ */
+@Configuration(proxyBeanMethods = false)
+@AnswersQuestions
+@ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
+@ConditionalOnBooleanProperty("mcp.enabled")
+@EnableConfigurationProperties(McpProperties.class)
+class McpConfiguration {
+
+  static final String PATH = "/mcp";
+
+  private static final String INSTRUCTIONS =
+      "Match data of CBLOL, the Brazilian League of Legends championship, since 2018. Call"
+          + " get_schema once, then run_query with your own SQL.";
+
+  /** The SDK answers a bad request with its exception as JSON, stack trace included. */
+  @JsonIgnoreProperties({"stackTrace", "cause", "suppressed", "localizedMessage"})
+  private interface WithoutTrace {}
+
+  @Bean
+  McpTools mcpTools(
+      SqlExecutor executor, GameCatalog games, ObjectMapper json, McpProperties properties)
+      throws IOException {
+    String guide = new ClassPathResource("mcp/guide.md").getContentAsString(StandardCharsets.UTF_8);
+    return new McpTools(executor, games, json, guide, properties.siteUrl());
+  }
+
+  @Bean
+  ServletRegistrationBean<HttpServletStatelessServerTransport> mcpServlet(
+      McpTools tools, ObjectMapper json) {
+    ObjectMapper safe = json.copy().addMixIn(McpError.class, WithoutTrace.class);
+    HttpServletStatelessServerTransport transport =
+        HttpServletStatelessServerTransport.builder()
+            .messageEndpoint(PATH)
+            .jsonMapper(new JacksonMcpJsonMapper(safe))
+            // No origin is allowed: assistants call from their servers, without one, and a page of
+            // another site must not query through its visitor's browser.
+            .httpHeaderValidator(DefaultServerTransportSecurityValidator.builder().build())
+            .build();
+    McpServer.sync(transport)
+        .serverInfo("cblolz", "1")
+        .instructions(INSTRUCTIONS)
+        // On the request's own thread, not on Reactor's pool.
+        .immediateExecution(true)
+        .capabilities(ServerCapabilities.builder().tools(false).build())
+        .tools(tools.all())
+        .build();
+    return new ServletRegistrationBean<>(transport, PATH);
+  }
+}

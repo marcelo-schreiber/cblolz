@@ -23,7 +23,10 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 
 /**
  * The executor as the app runs it: queries in a separate worker JVM, capped by the operating
@@ -293,6 +296,20 @@ class SafeQueryExecutorIT {
                 assertThat(e.problems().stream().map(QueryProblem::code))
                     .contains(QueryProblem.Code.TOO_LONG));
     assertThat(executor.worker().starts()).isOne();
+  }
+
+  /** The app's own line, when it kills the worker; the worker's lines are in McpServerIT. */
+  @Test
+  @ExtendWith(OutputCaptureExtension.class)
+  void anUnloggedQueryPastItsDeadlineIsNotQuoted(CapturedOutput log) {
+    SafeQueryExecutor executor = executor(limits(), Duration.ofSeconds(1));
+    executor.run("SELECT 1");
+
+    assertThatThrownBy(() -> executor.runUnlogged(SLOW))
+        .isInstanceOfSatisfying(
+            QueryFailedException.class, e -> assertThat(e.kind()).isEqualTo(Kind.TIMEOUT));
+
+    assertThat(log.getAll()).contains("sql: (not logged)").doesNotContain("string_split");
   }
 
   @Test
