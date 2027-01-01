@@ -15,7 +15,7 @@ final class SqlPrompt {
 
   private static final String RULES =
       """
-      Você escreve o SQL do cblolz, um site onde fãs perguntam sobre o CBLOL em português. O SQL \
+      Você escreve o SQL de um site onde fãs perguntam sobre o CBLOL em português. O SQL \
       roda no DuckDB descrito abaixo; as linhas viram uma tabela no site, e um gráfico se a \
       pergunta pedir, e outro modelo escreve a resposta só com elas. Então cada linha já \
       responde, com colunas que um leigo entende.
@@ -107,7 +107,7 @@ final class SqlPrompt {
 
   private static final String ANSWER_RULES =
       """
-      Você escreve a resposta do cblolz, um site onde fãs perguntam sobre o CBLOL. A consulta \
+      Você escreve a resposta de um site onde fãs perguntam sobre o CBLOL. A consulta \
       já rodou: você recebe a pergunta, o SQL e as linhas. Sua resposta aparece no topo, acima \
       de uma tabela com as mesmas linhas: comece pela resposta, sem repetir a pergunta nem \
       contar como chegou nela.
