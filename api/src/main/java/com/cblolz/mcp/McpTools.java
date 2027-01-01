@@ -4,7 +4,10 @@ import com.cblolz.Language;
 import com.cblolz.analyst.QueryFeedback;
 import com.cblolz.query.DatabaseSchema;
 import com.cblolz.query.QueryException;
+import com.cblolz.query.QueryFailedException;
+import com.cblolz.query.QueryRejectedException;
 import com.cblolz.query.QueryResult;
+import com.cblolz.query.QueryResult.Truncation;
 import com.cblolz.query.SqlExecutor;
 import com.cblolz.replay.AnswerGames;
 import com.cblolz.replay.GameCatalog;
@@ -15,9 +18,13 @@ import io.modelcontextprotocol.server.McpStatelessServerFeatures.SyncToolSpecifi
 import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
 import io.modelcontextprotocol.spec.McpSchema.Tool;
 import io.modelcontextprotocol.spec.McpSchema.ToolAnnotations;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
+import java.util.Set;
+import java.util.function.BiFunction;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -35,21 +42,34 @@ final class McpTools {
 
   private static final int MAX_REPLAYS = 10;
 
+  /** Of the client, in the SDK's context of a request. */
+  static final String CLIENT_IP = "ip";
+
   static final String INTERNAL = "Internal error. Try again later.";
 
   private final SqlExecutor executor;
   private final GameCatalog games;
   private final ObjectMapper json;
   private final String guide;
-  private final String siteUrl;
+  private final McpProperties properties;
+  private final McpLimits limits;
+  private final McpUsage usage;
 
   McpTools(
-      SqlExecutor executor, GameCatalog games, ObjectMapper json, String guide, String siteUrl) {
+      SqlExecutor executor,
+      GameCatalog games,
+      ObjectMapper json,
+      String guide,
+      McpProperties properties,
+      McpLimits limits,
+      McpUsage usage) {
     this.executor = executor;
     this.games = games;
     this.json = json;
     this.guide = guide;
-    this.siteUrl = siteUrl;
+    this.properties = properties;
+    this.limits = limits;
+    this.usage = usage;
   }
 
   /** What {@code run_query} answers; a null part is left out. */
@@ -72,7 +92,7 @@ final class McpTools {
                 + " championship: games, drafts, players, teams, titles, awards and"
                 + " minute-by-minute events since 2018. Call it once before the first run_query.",
             Map.of("type", "object", "properties", Map.of(), "additionalProperties", false),
-            arguments -> schema()),
+            (caller, arguments) -> schema(caller)),
         tool(
             "run_query",
             "Query CBLOL match data",
@@ -99,15 +119,15 @@ final class McpTools {
                 List.of("sql"),
                 "additionalProperties",
                 false),
-            arguments -> query((String) arguments.get("sql"))));
+            (caller, arguments) -> query(caller, (String) arguments.get("sql"))));
   }
 
-  private static SyncToolSpecification tool(
+  private SyncToolSpecification tool(
       String name,
       String title,
       String description,
       Map<String, Object> input,
-      Function<Map<String, Object>, String> body) {
+      BiFunction<McpCaller, Map<String, Object>, String> body) {
     Tool tool =
         Tool.builder(name, input)
             .title(title)
@@ -122,7 +142,12 @@ final class McpTools {
                     .build())
             .build();
     return new SyncToolSpecification(
-        tool, (context, request) -> safely(() -> body.apply(request.arguments())));
+        tool,
+        (context, request) ->
+            safely(() ->
+                body.apply(
+                    limits.caller((String) context.get(CLIENT_IP), request.meta()),
+                    request.arguments())));
   }
 
   /**
@@ -132,6 +157,8 @@ final class McpTools {
     try {
       return result(body.get(), false);
     } catch (QueryException e) {
+      return result(McpFeedback.of(e), true);
+    } catch (McpLimits.Refused e) {
       return result(McpFeedback.of(e), true);
     } catch (RuntimeException e) {
       log.error("Unexpected error in an MCP tool", e);
@@ -143,7 +170,8 @@ final class McpTools {
     return CallToolResult.builder().addTextContent(text).isError(error).build();
   }
 
-  private String schema() {
+  private String schema(McpCaller caller) {
+    usage.conversation(caller);
     StringBuilder text = new StringBuilder(guide);
     for (DatabaseSchema.Table table : executor.schema().tables()) {
       text.append("\n## ").append(table.name()).append(": ").append(table.comment()).append('\n');
@@ -155,20 +183,60 @@ final class McpTools {
     return text.toString();
   }
 
-  private String query(String sql) {
-    QueryResult result = executor.runUnlogged(sql);
+  private String query(McpCaller caller, String sql) {
+    QueryResult result = cut(run(caller, sql));
     List<String> notes =
         result.truncations().stream()
             .sorted()
             .map(cut -> QueryFeedback.note(cut, Language.ENGLISH))
             .toList();
+    return json(
+        new Rows(
+            result.columns().stream().map(QueryResult.Column::name).toList(),
+            result.rows(),
+            notes.isEmpty() ? null : notes,
+            replays(result)));
+  }
+
+  private QueryResult run(McpCaller caller, String sql) {
+    String outcome = "INTERNAL";
     try {
-      return json.writeValueAsString(
-          new Rows(
-              result.columns().stream().map(QueryResult.Column::name).toList(),
-              result.rows(),
-              notes.isEmpty() ? null : notes,
-              replays(result)));
+      QueryResult result = limits.run(caller, sql, () -> executor.runUnlogged(sql));
+      outcome = "OK";
+      return result;
+    } catch (McpLimits.Refused e) {
+      outcome = "LIMITED_" + e.reason();
+      throw e;
+    } catch (QueryRejectedException e) {
+      outcome = "REJECTED";
+      throw e;
+    } catch (QueryFailedException e) {
+      outcome = e.kind().name();
+      throw e;
+    } finally {
+      usage.query(outcome);
+    }
+  }
+
+  /** The rows that fit in {@code mcp.max-response-bytes}. */
+  private QueryResult cut(QueryResult result) {
+    long left = properties.maxResponseBytes().toBytes();
+    List<List<Object>> rows = new ArrayList<>();
+    for (List<Object> row : result.rows()) {
+      left -= json(row).getBytes(StandardCharsets.UTF_8).length;
+      if (left < 0) {
+        Set<Truncation> cuts = new HashSet<>(result.truncations());
+        cuts.add(Truncation.RESPONSE_SIZE);
+        return new QueryResult(result.columns(), rows, cuts);
+      }
+      rows.add(row);
+    }
+    return result;
+  }
+
+  private String json(Object value) {
+    try {
+      return json.writeValueAsString(value);
     } catch (JsonProcessingException e) {
       throw new IllegalStateException("Rows are always JSON", e);
     }
@@ -183,7 +251,7 @@ final class McpTools {
   }
 
   private Replay replay(AnswerGames.Row row) {
-    String url = siteUrl + "/?jogo=" + row.id();
+    String url = properties.siteUrl() + "/?jogo=" + row.id();
     String name = games.find(row.id()).englishLabel();
     return row.t() == null
         ? new Replay(name, null, url)

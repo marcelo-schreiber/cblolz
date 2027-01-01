@@ -2,6 +2,7 @@ package com.cblolz.mcp;
 
 import com.cblolz.query.QueryException;
 import com.cblolz.query.QueryProblem;
+import java.time.Duration;
 import java.util.stream.Collectors;
 
 /**
@@ -19,6 +20,28 @@ final class McpFeedback {
     String text =
         e.problems().stream().map(McpFeedback::of).distinct().collect(Collectors.joining(" "));
     return text.length() <= MAX_CHARS ? text : text.substring(0, MAX_CHARS) + "…";
+  }
+
+  static String of(McpLimits.Refused refused) {
+    String wait = wait(refused.retryAfter());
+    return switch (refused.reason()) {
+      case BUSY -> "The server is busy with other queries. Try again in %s.".formatted(wait);
+      case EVERYONE ->
+          ("This free server is at its limit for everyone. Try again in %s, or tell the user so if"
+                  + " that is too long.")
+              .formatted(wait);
+      case CLIENT -> "Too many queries. Try again in %s.".formatted(wait);
+      case BACKOFF ->
+          "A recent query used too much time or memory. Try again in %s, with a lighter query."
+              .formatted(wait);
+      case SAME_QUERY ->
+          "This same query used too much time or memory a while ago. Filter or aggregate first.";
+    };
+  }
+
+  private static String wait(Duration time) {
+    long seconds = time.toSeconds() + 1;
+    return seconds < 120 ? seconds + " seconds" : (seconds + 59) / 60 + " minutes";
   }
 
   static String of(QueryProblem p) {

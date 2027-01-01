@@ -252,6 +252,24 @@ mcp:
   enabled: ${MCP_ENABLED:false}
   # Where the replay links go.
   site-url: https://cblolz.netlify.app
+  # Of any kind, per client: an assistant makes about 4 for each call to a tool.
+  requests-per-minute: 120
+  # Queries per client: an address, and the anonymous id ChatGPT sends of its user.
+  per-minute: 20
+  per-hour: 200
+  # One query at a time, so the site always has one of query.max-concurrent; the next waits this.
+  slot-wait: 5s
+  # Time of the SQL worker for everyone together, a fifth of it, saved for up to a minute. One that
+  # runs out of time or memory costs this much more: it may have cost a new worker (RT-010).
+  work-per-minute: 12s
+  heavy-charge: 15s
+  # Render's free plan sends 5 GB a month and then suspends the service, the site included. This is
+  # at most 3.2 GB.
+  max-response-bytes: 32KB
+  bytes-per-day: 100MB
+  # Every user of Claude comes from these addresses, with nothing to tell one from another
+  # (https://platform.claude.com/docs/en/api/ip-addresses, outbound, 2027-01-01).
+  shared-networks: 160.79.104.0/21,153.61.208.0/20
 
 logging:
   level:

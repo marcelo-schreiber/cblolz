@@ -15,11 +15,11 @@ import org.slf4j.LoggerFactory;
 /**
  * Counters of what happened to the questions (answered, refused by the rate limit, busy, heavy
  * queries, answers with a number refused, LLM calls above their reservation, each kind of error)
- * and the day's estimated LLM spending, written to the log as one {@code API_STATS} line per
- * interval when anything happened. Nothing about who asked: no IP, no question. Not exposed over
- * HTTP.
+ * and to the MCP server's queries ({@code mcp.McpUsage}), and the day's estimated LLM spending,
+ * written to the log as one {@code API_STATS} line per interval when anything happened. Nothing
+ * about who asked: no IP, no question. Not exposed over HTTP.
  */
-final class ApiMetrics implements AutoCloseable {
+public final class ApiMetrics implements AutoCloseable {
 
   private static final Logger log = LoggerFactory.getLogger(ApiMetrics.class);
 
@@ -29,7 +29,7 @@ final class ApiMetrics implements AutoCloseable {
   private final DailyBudget budget;
   private final ScheduledExecutorService timer;
 
-  ApiMetrics(DailyBudget budget) {
+  public ApiMetrics(DailyBudget budget) {
     this(budget, true);
   }
 
@@ -46,7 +46,7 @@ final class ApiMetrics implements AutoCloseable {
     }
   }
 
-  void count(String event) {
+  public void count(String event) {
     counts.computeIfAbsent(event, k -> new LongAdder()).increment();
   }
 
@@ -57,7 +57,7 @@ final class ApiMetrics implements AutoCloseable {
   }
 
   /** The counts since the last call, sorted by name, and starts over. */
-  Map<String, Long> drain() {
+  public Map<String, Long> drain() {
     Map<String, Long> drained = new TreeMap<>();
     counts.forEach((event, adder) -> {
       long value = adder.sumThenReset();

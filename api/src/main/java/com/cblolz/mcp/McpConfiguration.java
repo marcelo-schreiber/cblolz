@@ -1,6 +1,9 @@
 package com.cblolz.mcp;
 
 import com.cblolz.AnswersQuestions;
+import com.cblolz.api.ApiMetrics;
+import com.cblolz.api.ApiProperties;
+import com.cblolz.api.ClientIp;
 import com.cblolz.query.SqlExecutor;
 import com.cblolz.replay.GameCatalog;
 import com.fasterxml.jackson.annotation.JsonIncludeProperties;
@@ -9,6 +12,8 @@ import com.fasterxml.jackson.databind.JsonSerializer;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializerProvider;
 import com.fasterxml.jackson.databind.module.SimpleModule;
+import io.github.bucket4j.TimeMeter;
+import io.modelcontextprotocol.common.McpTransportContext;
 import io.modelcontextprotocol.json.jackson2.JacksonMcpJsonMapper;
 import io.modelcontextprotocol.server.McpServer;
 import io.modelcontextprotocol.server.transport.DefaultServerTransportSecurityValidator;
@@ -19,12 +24,16 @@ import io.modelcontextprotocol.spec.McpSchema.JSONRPCResponse.JSONRPCError;
 import io.modelcontextprotocol.spec.McpSchema.ServerCapabilities;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.util.Map;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.boot.web.servlet.ServletRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.Ordered;
 import org.springframework.core.io.ClassPathResource;
 
 /**
@@ -74,15 +83,37 @@ class McpConfiguration {
 
   @Bean
   McpTools mcpTools(
-      SqlExecutor executor, GameCatalog games, ObjectMapper json, McpProperties properties)
+      SqlExecutor executor,
+      GameCatalog games,
+      ObjectMapper json,
+      McpProperties properties,
+      ApiProperties api,
+      ApiMetrics metrics)
       throws IOException {
     String guide = new ClassPathResource("mcp/guide.md").getContentAsString(StandardCharsets.UTF_8);
-    return new McpTools(executor, games, json, guide, properties.siteUrl());
+    return new McpTools(
+        executor,
+        games,
+        json,
+        guide,
+        properties,
+        new McpLimits(properties, api),
+        new McpUsage(metrics, Clock.systemUTC()));
+  }
+
+  /** After the limit per client, which refuses without counting. */
+  @Bean
+  FilterRegistrationBean<McpBytesFilter> mcpBytesFilter(McpProperties properties) {
+    FilterRegistrationBean<McpBytesFilter> registration =
+        new FilterRegistrationBean<>(new McpBytesFilter(properties, TimeMeter.SYSTEM_NANOTIME));
+    registration.addUrlPatterns(PATH);
+    registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 2);
+    return registration;
   }
 
   @Bean
   ServletRegistrationBean<HttpServletStatelessServerTransport> mcpServlet(
-      McpTools tools, ObjectMapper json) {
+      McpTools tools, ObjectMapper json, ApiProperties api) {
     ObjectMapper safe =
         json.copy()
             .addMixIn(McpError.class, OnlyTheError.class)
@@ -90,6 +121,9 @@ class McpConfiguration {
     HttpServletStatelessServerTransport transport =
         HttpServletStatelessServerTransport.builder()
             .messageEndpoint(PATH)
+            .contextExtractor(request ->
+                McpTransportContext.create(
+                    Map.of(McpTools.CLIENT_IP, ClientIp.of(request, api.clientIp()))))
             .jsonMapper(new JacksonMcpJsonMapper(safe))
             // No origin is allowed: assistants call from their servers, without one, and a page of
             // another site must not query through its visitor's browser.
