@@ -206,7 +206,9 @@ class McpServerIT {
           .doesNotContain("java", "McpSchema", "null");
     }
 
-    assertThat(post("x".repeat(9000), "Accept", both).statusCode()).isEqualTo(413);
+    HttpResponse<String> tooLarge = post("x".repeat(9000), "Accept", both);
+    assertThat(tooLarge.statusCode()).isEqualTo(413);
+    assertThat(tooLarge.body()).contains("The request is too large");
   }
 
   /** What an assistant tries first, to open a stream this server does not have. */

@@ -18,6 +18,7 @@ import java.util.HashMap;
 import java.util.Map;
 import org.jspecify.annotations.NonNull;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -71,7 +72,12 @@ final class RequestBodyFilter extends OncePerRequestFilter {
       return;
     }
     if (length > maxBytes) {
-      refuse(request, response, ApiExceptionHandler.tooLarge());
+      refuse(
+          request,
+          response,
+          "/mcp".equals(request.getRequestURI())
+              ? ApiErrorController.mcp(HttpStatus.CONTENT_TOO_LARGE)
+              : ApiExceptionHandler.tooLarge());
       return;
     }
     String client = ClientIp.of(request, clientIp);

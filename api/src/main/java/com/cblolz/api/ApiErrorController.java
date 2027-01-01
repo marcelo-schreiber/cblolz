@@ -33,13 +33,7 @@ class ApiErrorController implements ErrorController {
       return body(HttpStatus.NOT_FOUND, "NOT_FOUND", "Endereço inexistente. Use POST /api/ask.");
     }
     if ("/mcp".equals(request.getAttribute(RequestDispatcher.ERROR_REQUEST_URI))) {
-      // The reader is somebody's assistant, or who opened the address in a browser.
-      if (status == HttpStatus.METHOD_NOT_ALLOWED) {
-        return body(status, "METHOD_NOT_ALLOWED", MCP_ONLY);
-      }
-      if (status == HttpStatus.FORBIDDEN) {
-        return body(status, "ORIGIN_NOT_ALLOWED", "Web pages cannot call this server.");
-      }
+      return mcp(status);
     }
     return switch (status) {
       case METHOD_NOT_ALLOWED -> body(status, "METHOD_NOT_ALLOWED", "Use POST /api/ask.");
@@ -53,6 +47,23 @@ class ApiErrorController implements ErrorController {
                   "INVALID_REQUEST",
                   "Envie um JSON no formato {\"question\": \"...\"}.")
               : body(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL", ApiExceptionHandler.INTERNAL);
+    };
+  }
+
+  /** In English: the reader is somebody's assistant, or who opened the address in a browser. */
+  static ResponseEntity<ApiError> mcp(HttpStatus status) {
+    return switch (status) {
+      case METHOD_NOT_ALLOWED -> body(status, "METHOD_NOT_ALLOWED", MCP_ONLY);
+      case FORBIDDEN -> body(status, "ORIGIN_NOT_ALLOWED", "Web pages cannot call this server.");
+      case CONTENT_TOO_LARGE ->
+          body(status, "PAYLOAD_TOO_LARGE", "The request is too large. Send a shorter query.");
+      case UNSUPPORTED_MEDIA_TYPE ->
+          body(status, "INVALID_REQUEST", "Send the body as application/json.");
+      default ->
+          status.is4xxClientError()
+              ? body(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "Send a JSON-RPC message.")
+              : body(
+                  HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL", "Internal error. Try again later.");
     };
   }
 

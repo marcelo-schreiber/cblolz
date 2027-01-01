@@ -58,6 +58,26 @@ built and again in the browser.
 | CORS | only the site's origin (`API_CORS_ORIGINS`), `GET` and `POST`, no credentials |
 | Requests another site makes the browser send (images, forms) | `403`, and they do not count against the visitor's limits |
 
+### The MCP server
+
+`POST /mcp` lets a visitor's own assistant (Claude, ChatGPT) read the schema and run its own SQL.
+There is no login. The SQL goes through the same validator, worker process and limits as the site's.
+If there is not enough capacity for both, the MCP server stops before the site does.
+
+| Limit | Default |
+| --- | --- |
+| Queries at the same time, across everyone | 1 of the 2; the next one waits up to 5 s |
+| Time of the SQL worker, across everyone | 12 s per minute; a query that ran out of memory or time costs 15 s more, and the same one is refused for 1 h |
+| Data sent, across everyone | 100 MB per day; 32 KB of rows per answer |
+| Queries per client | 20 per minute, 200 per hour, and the same wait as on the site after a heavy one |
+| Requests of any kind per IP | 600 per minute, then `429` until the minute turns |
+| SQL | 4,000 characters |
+| CORS | none: a request with an `Origin` gets `403` |
+
+A client is an IP and, from ChatGPT, also the anonymous id it sends of its user, which can only add a
+limit. All users of Claude share the addresses of its servers, so there the limits per client do not
+apply.
+
 The client IP is the last value of `X-Forwarded-For`, the one Render's proxy appends. The earlier
 ones come from the client and are ignored.
 
@@ -95,6 +115,10 @@ the server log:
 - every 15 minutes, an `API_STATS` line with the counts (answered, refused by the limit, busy,
   heavy queries, answers with something that is not from the rows, LLM calls that cost more than they
   reserved, each kind of error) and the day's estimated spending, with no IP or question.
+
+The MCP server stores nothing of what an assistant sends: a query that fails leaves only the code of
+its problem in the log, never the SQL. The `API_STATS` line also counts its conversations, queries
+and, from ChatGPT, people of the day, who are kept as hashes in memory until the day ends.
 
 The log stays on Render for as long as the plan keeps it. The question also goes to the LLM
 provider (EmpirioLabs AI) to generate the SQL and the answer. Do not put personal data in
@@ -170,6 +194,11 @@ The data comes from Leaguepedia, a wiki anyone can edit. Before a new version of
 
 ## Known risks
 
+- Through the MCP server, names from the wiki reach the visitor's own assistant, which may have
+  other tools connected. Links and markup in a name stop the build and a person reads every new
+  name, but plain words could still pass. Every answer also says that the names are data, never
+  instructions, but that is a request to a model, not a defense.
+- Someone can use up the MCP server's limits for everyone. The site goes on.
 - A false fact on Leaguepedia that agrees with itself passes the checks. In the results, awards,
   series and games (who played and the draft too) of a tournament that ended more than 30 days ago, a change stops the refresh until
   a person accepts exactly that list. Anywhere else (a recent tournament, a stint at a team, a
