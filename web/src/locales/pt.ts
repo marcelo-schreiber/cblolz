@@ -9,6 +9,7 @@ export default {
     toAnswer: "à resposta",
     newQuestion: "Nova conversa",
     about: "Sobre",
+    connect: "Claude e ChatGPT",
     conversation: "Conversa",
     examples: "Exemplos",
     yours: "Suas conversas",
@@ -22,6 +23,7 @@ export default {
   },
   footer: {
     ask: "Perguntar",
+    privacy: "Privacidade",
     code: "Código no GitHub",
     data: "Dados do",
     under: "sob",

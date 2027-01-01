@@ -141,8 +141,11 @@ lives in `src/styles/tokens.css`; `src/styles/main.css` uses only tokens.
   ("Voltar ao início"; "Voltar" on phones), and "Nova conversa", without a frame, as the composer is the one boxed action, at the right edge, after the status (whose label changes width). The wordmark
   moves to the middle, or leaves below 1100 px, and goes to the start too.
 - `/sobre` is one reading column (`--about-max`), sections apart by their titles, no frames; the
-  replay's picture alone takes the content's width, to be read. Its hex button leads to the question box. The home's top bar links to it and to GitHub (on phones GitHub
-  is only in the footer); in a conversation those links leave.
+  replay's picture alone takes the content's width, to be read. Its hex button leads to the question box. The home's top bar links to it, to `/conectar` and to GitHub (on phones these
+  two are only in the footer); in a conversation those links leave.
+- `/conectar` and `/privacidade` (and `/connect`, `/privacy`) are the same column, text only. The
+  questions to ask an assistant are lines with a hairline under each, not chips, as nothing happens on a
+  tap there. What is to be copied (the address, a command) is a code box that one click selects.
 - The replay has no top bar: the way back, the game's name and the wordmark share one line.
 - One column below 1100 px; 44 px targets (`--target-min`) below 760 px.
 - Spacing from `--space-1` (4 px) to `--space-8` (64 px); related things closer than unrelated.

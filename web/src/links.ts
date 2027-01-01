@@ -3,7 +3,7 @@
 import * as v from "valibot";
 import { GameId, type GameRef } from "./answer";
 import { MAX_QUESTION_LENGTH } from "./config";
-import { locale } from "./i18n";
+import { locale, type Locale } from "./i18n";
 
 /** The Worker's id of a shared answer (feedback/src/share.ts). */
 export const ShareId = v.pipe(v.string(), v.regex(/^[A-Za-z0-9_-]{16}$/));
@@ -14,11 +14,20 @@ export interface Address {
   game?: GameRef | null;
 }
 
-/** The start, in the page's language: each one has its own page. */
-export const home = () => (locale.value === "en" ? "/en" : "/");
+/** The pages of the site, each with an address of its own in each language. */
+const PAGES = {
+  home: { "pt-BR": "/", en: "/en" },
+  about: { "pt-BR": "/sobre", en: "/about" },
+  connect: { "pt-BR": "/conectar", en: "/connect" },
+  privacy: { "pt-BR": "/privacidade", en: "/privacy" },
+} satisfies Record<string, Record<Locale, string>>;
+export type Page = keyof typeof PAGES;
 
-/** What the site does, in the page's language. */
-export const aboutPage = () => (locale.value === "en" ? "/about" : "/sobre");
+/** The address of a page, in the language of this one unless told. */
+export const pageLink = (page: Page, language: Locale = locale.value) => PAGES[page][language];
+
+/** The start, in the page's language. */
+export const home = () => pageLink("home");
 
 /** The link to a place: the replay if there is one, over whatever led to it. */
 export function addressOf({ question, shared, game }: Address): URL {

@@ -4,25 +4,30 @@ import { renderToString } from "vue/server-renderer";
 import { createServer, type Plugin } from "vite";
 import { defineConfig } from "vitest/config";
 
-/** The page each HTML file holds. */
-const PAGES: Record<string, string> = {
-  "/index.html": "/src/page/App.vue",
-  "/en.html": "/src/page/App.vue",
-  "/sobre.html": "/src/page/About.vue",
-  "/about.html": "/src/page/AboutEnglish.vue",
+/** What each HTML file holds, and which page of the site it is (links.ts). */
+const PAGES: Record<string, readonly [component: string, page: string]> = {
+  "/index.html": ["App", "home"],
+  "/en.html": ["App", "home"],
+  "/sobre.html": ["About", "about"],
+  "/about.html": ["AboutEnglish", "about"],
+  "/conectar.html": ["Connect", "connect"],
+  "/connect.html": ["Connect", "connect"],
+  "/privacidade.html": ["Privacy", "privacy"],
+  "/privacy.html": ["Privacy", "privacy"],
 };
 
 /**
  * Writes the pages into their HTML: search engines and the first paint do not wait for code. Only
- * App.vue is then taken over by the browser (main.ts); /sobre, /about and the footer stay as written. The
- * language is the one of the file's <html lang>.
+ * App.vue is then taken over by the browser (main.ts); the other pages and the footer stay as written.
+ * The language is the one of the file's <html lang>.
  */
 function prerender(): Plugin {
   return {
     name: "prerender",
     async transformIndexHtml(html, { path }) {
-      const page = PAGES[path];
-      if (!page) throw new Error(`No page for ${path}`);
+      const held = PAGES[path];
+      if (!held) throw new Error(`No page for ${path}`);
+      const [component, page] = held;
       const vite = await createServer({
         configFile: false,
         plugins: [vue()],
@@ -31,16 +36,16 @@ function prerender(): Plugin {
         appType: "custom",
         logLevel: "error",
       });
-      const render = async (file: string, props = {}) => {
-        const { default: component } = await vite.ssrLoadModule(file);
-        return renderToString(createSSRApp(component, props));
+      const render = async (name: string, props = {}) => {
+        const { default: view } = await vite.ssrLoadModule(`/src/page/${name}.vue`);
+        return renderToString(createSSRApp(view, props));
       };
       try {
         const { locale } = await vite.ssrLoadModule("/src/i18n.ts");
         locale.value = /<html lang="([^"]+)"/.exec(html)![1];
-        const props = page.endsWith("App.vue") ? { options: { baseUrl: "" } } : {};
-        const body = await render(page, props);
-        const footer = await render("/src/page/Footer.vue", { about: page.includes("/About") });
+        const props = component === "App" ? { options: { baseUrl: "" } } : {};
+        const body = await render(component, props);
+        const footer = await render("Footer", { page });
         return html.replace("<!--app-->", () => body).replace("<!--footer-->", () => footer);
       } finally {
         await vite.close();
@@ -100,7 +105,7 @@ export default defineConfig({
   },
   build: {
     target: "es2022",
-    rolldownOptions: { input: ["index.html", "en.html", "sobre.html", "about.html"] },
+    rolldownOptions: { input: Object.keys(PAGES).map((path) => path.slice(1)) },
     // Small app: one CSS and one JS file, fonts hashed in assets/.
     assetsInlineLimit: 0,
   },

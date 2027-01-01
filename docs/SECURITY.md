@@ -110,6 +110,8 @@ the server log:
 
 - the start of each question (up to 200 characters), the outcome (answered, refused, error), the
   time, the estimated cost and the tokens;
+- when something fails, the start of what failed: the generated SQL, or the text of the LLM that was
+  refused;
 - an 8-character code instead of the IP (HMAC-SHA256 with a random key that changes on every
   restart and is never stored): it lets one follow a client during one run, not recover the IP;
 - every 15 minutes, an `API_STATS` line with the counts (answered, refused by the limit, busy,
