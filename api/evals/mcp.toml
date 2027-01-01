@@ -1,0 +1,316 @@
+# What people ask an assistant that has the cblolz MCP server: what happened inside the games, which
+# no website answers (where, when, against whom). Records and totals are left out: assistants answer
+# those from the web. Run with scripts/mcp-eval.py.
+#
+# expect: what a right answer says; every entry must be in it. A text is found whatever its case and
+# accents, as whole words, and a list is a choice. Where two sides can be swapped, the text says who
+# did what. A number may be off by a tolerance: { number = 61.1, tolerance = 0.6 }.
+# { time = 1525, tolerance = 20 } is a time in seconds, however written ("25:25", "25min25s", "25,4
+# minutos"). The values come from the reference SQL, run on data-cblol-v6 before any assistant
+# answered. They hold with and without the promotion games, within the tolerances.
+
+[[questions]]
+id = "who-killed-brtt-most"
+question = "Quem mais matou o brTT na história do CBLOL, e quantas vezes?"
+expect = ["Envy", 19]
+reference_sql = '''
+SELECT k.nickname, count(*) AS n FROM game_events e JOIN players k ON k.id = e.player_id
+JOIN players v ON v.id = e.victim_player_id WHERE e.event_type = 'kill' AND lower(v.nickname) = 'brtt'
+GROUP BY k.id, k.nickname QUALIFY rank() OVER (ORDER BY count(*) DESC) <= 3 ORDER BY n DESC
+'''
+
+[[questions]]
+id = "duel-robo-wizer"
+question = "No confronto direto, quantas vezes o Robo matou o Wizer e quantas vezes o Wizer matou o Robo?"
+expect = [["Robo matou o Wizer 59", "Robo matou Wizer 59"], ["Wizer matou o Robo 80", "Wizer matou Robo 80"]]
+reference_sql = '''
+SELECT k.nickname, count(*) AS n FROM game_events e JOIN players k ON k.id = e.player_id
+JOIN players v ON v.id = e.victim_player_id WHERE e.event_type = 'kill'
+AND lower(k.nickname) IN ('robo', 'wizer') AND lower(v.nickname) IN ('robo', 'wizer') GROUP BY ALL
+'''
+
+[[questions]]
+id = "mid-gold-lead-at-15"
+question = "Qual mid abriu, em média, mais vantagem de ouro sobre o adversário de rota aos 15 minutos no CBLOL de 2026? Só quem jogou pelo menos 20 jogos."
+expect = ["Feisty", { number = 351.8, tolerance = 1 }]
+reference_sql = '''
+SELECT p.nickname, avg(a.total_gold - b.total_gold) AS lead, count(*) AS n FROM player_frames a
+JOIN player_frames b ON b.game_id = a.game_id AND b.minute = a.minute AND b.role = a.role AND b.team_id <> a.team_id
+JOIN games g ON g.id = a.game_id JOIN players p ON p.id = a.player_id
+WHERE a.minute = 15 AND a.role = 'mid' AND g.year = 2026 GROUP BY p.id, p.nickname HAVING count(*) >= 20
+ORDER BY lead DESC LIMIT 4
+'''
+
+[[questions]]
+id = "thrown-leads-2024"
+question = "Que time mais perdeu jogos depois de abrir 5 mil ou mais de ouro de vantagem em 2024? Quantos foram?"
+expect = ["FURIA", 4]
+reference_sql = '''
+SELECT t.organization, count(DISTINCT g.id) AS n FROM games g JOIN team_frames f ON f.game_id = g.id
+AND f.team_id <> g.winner_team_id JOIN teams t ON t.id = f.team_id WHERE g.year = 2024 AND f.gold_diff >= 5000
+GROUP BY t.organization ORDER BY n DESC LIMIT 3
+'''
+
+[[questions]]
+id = "biggest-comeback-2025"
+question = "Qual foi a maior virada em ouro de 2025? Quem virou contra quem e qual era a desvantagem?"
+expect = [["Keyd venceu", "Keyd virou", "Keyd ganhou", "Keyd Stars contra"], "RED", [8773, "8,8 mil"]]
+reference_sql = '''
+SELECT g.id, w.name, l.name AS loser, min(f.gold_diff) AS d FROM games g JOIN team_frames f ON f.game_id = g.id
+AND f.team_id = g.winner_team_id JOIN teams w ON w.id = g.winner_team_id
+JOIN teams l ON l.id IN (g.blue_team_id, g.red_team_id) AND l.id <> w.id WHERE g.year = 2025
+GROUP BY ALL ORDER BY d LIMIT 3
+'''
+
+[[questions]]
+id = "infinity-edge-timing"
+question = "Com quantos minutos, em média, os atiradores fecham o primeiro Gume do Infinito nos jogos de 2026?"
+expect = [{ time = 1525, tolerance = 20 }]
+reference_sql = '''
+SELECT avg(t) AS seconds, count(*) AS n FROM (SELECT min(b.game_time_seconds) AS t FROM item_purchases b
+JOIN items i ON i.id = b.item_id JOIN player_game_stats s ON s.game_id = b.game_id AND s.player_id = b.player_id
+JOIN games g ON g.id = b.game_id WHERE i.name_pt = 'Gume do Infinito' AND s.role = 'adc' AND g.year = 2026
+GROUP BY b.game_id, b.player_id)
+'''
+
+[[questions]]
+id = "jungler-level-11"
+question = "Qual caçador chega mais cedo ao nível 11, em média, no CBLOL de 2026 (mínimo de 20 jogos)? Em que tempo de jogo?"
+expect = ["STEPZ", { time = 959, tolerance = 2 }]
+reference_sql = '''
+SELECT p.nickname, avg(l.game_time_seconds) AS t, count(*) AS n FROM level_ups l JOIN games g ON g.id = l.game_id
+JOIN player_game_stats s ON s.game_id = l.game_id AND s.player_id = l.player_id JOIN players p ON p.id = l.player_id
+WHERE l.level = 11 AND s.role = 'jungle' AND g.year = 2026 GROUP BY p.id, p.nickname HAVING count(*) >= 20
+ORDER BY t LIMIT 4
+'''
+
+[[questions]]
+id = "solo-killed-early-2025"
+question = "Quem mais levou solo kill antes dos 10 minutos em 2025?"
+expect = ["Kisee", "Zothve", "Wizer", "Guigo", 6]
+reference_sql = '''
+SELECT p.nickname, count(*) AS n FROM kill_participants k JOIN games g ON g.id = k.game_id
+JOIN players p ON p.id = k.player_id WHERE k.involvement = 'death' AND k.solo AND k.game_time_seconds < 600
+AND g.year = 2025 GROUP BY p.id, p.nickname QUALIFY rank() OVER (ORDER BY count(*) DESC) <= 3 ORDER BY n DESC
+'''
+
+[[questions]]
+id = "first-dragon-by-year"
+question = "O primeiro dragão está saindo mais cedo ou mais tarde com os anos? Me dê o tempo médio de 2018, 2022 e 2026."
+expect = [{ time = 708, tolerance = 10 }, { time = 524, tolerance = 5 }, { time = 491, tolerance = 5 }]
+reference_sql = '''
+SELECT year, avg(t) AS seconds FROM (SELECT g.year, g.id, min(e.game_time_seconds) AS t FROM game_events e
+JOIN games g ON g.id = e.game_id WHERE e.event_type = 'dragon' GROUP BY ALL) WHERE year IN (2018, 2022, 2026)
+GROUP BY year ORDER BY year
+'''
+
+[[questions]]
+id = "earliest-baron"
+question = "Qual foi o Barão mais cedo da história do CBLOL? Que time fez, contra quem e com quanto tempo de jogo?"
+expect = ["Flamengo", "CNB", { time = 1212, tolerance = 1 }]
+reference_sql = '''
+SELECT g.id, g.tournament, t.name, o.name AS against, e.game_time_seconds AS s FROM game_events e
+JOIN games g ON g.id = e.game_id JOIN teams t ON t.id = e.team_id
+JOIN teams o ON o.id IN (g.blue_team_id, g.red_team_id) AND o.id <> t.id WHERE e.event_type = 'baron' ORDER BY s LIMIT 3
+'''
+
+[[questions]]
+id = "fastest-first-blood-2026"
+question = "Qual foi o first blood mais rápido da temporada 2026 do CBLOL? Quem matou quem?"
+expect = ["CarioK", "Tutsz", { time = 42, tolerance = 1 }]
+reference_sql = '''
+SELECT g.id, k.nickname, v.nickname AS victim, e.game_time_seconds AS s FROM game_events e
+JOIN games g ON g.id = e.game_id LEFT JOIN players k ON k.id = e.player_id JOIN players v ON v.id = e.victim_player_id
+WHERE e.first_blood AND g.year = 2026 ORDER BY s LIMIT 3
+'''
+
+[[questions]]
+id = "support-flash-per-game"
+question = "Qual suporte mais gasta Flash por jogo no CBLOL de 2026, entre os que têm 20 jogos ou mais?"
+expect = ["TopLop"]
+reference_sql = '''
+SELECT p.nickname, avg(c.casts) AS a, count(*) AS n FROM spell_casts c JOIN games g ON g.id = c.game_id
+JOIN player_game_stats s ON s.game_id = c.game_id AND s.player_id = c.player_id JOIN players p ON p.id = c.player_id
+WHERE c.spell = 'Flash' AND s.role = 'support' AND g.year = 2026 GROUP BY p.id, p.nickname HAVING count(*) >= 20
+ORDER BY a DESC LIMIT 4
+'''
+
+[[questions]]
+id = "first-baron-closes-games"
+question = "Em 2026, quando o time que fez o primeiro Barão ganhou, quanto tempo depois dele o jogo acabou, em média?"
+expect = [[{ time = 383, tolerance = 1 }, { time = 395, tolerance = 1 }]]
+reference_sql = '''
+SELECT avg(g.duration_seconds - e.t) AS seconds, count(*) AS n FROM (SELECT game_id, min(game_time_seconds) AS t
+FROM game_events WHERE event_type = 'baron' GROUP BY ALL) e JOIN games g ON g.id = e.game_id
+JOIN team_game_stats s ON s.game_id = g.id AND s.first_baron AND s.win WHERE g.year = 2026
+'''
+
+[[questions]]
+id = "who-feeds-titan"
+question = "Qual companheiro mais deu assistência nos abates do TitaN no CBLOL?"
+expect = ["Kuri", 637]
+reference_sql = '''
+SELECT a.nickname, count(*) AS n FROM (SELECT unnest(e.assisting_player_ids) AS id FROM game_events e
+JOIN players p ON p.id = e.player_id WHERE e.event_type = 'kill' AND lower(p.nickname) = 'titan') x
+JOIN players a ON a.id = x.id GROUP BY a.id, a.nickname ORDER BY n DESC LIMIT 4
+'''
+
+[[questions]]
+id = "cariok-side-at-4"
+question = "Em que porcentagem dos jogos de 2026 o CarioK está na metade de cima do mapa (lado do topo) aos 4 minutos?"
+expect = [{ number = 61.1, tolerance = 0.6 }]
+reference_sql = '''
+SELECT 100.0 * avg(CASE WHEN f.position_y > f.position_x THEN 1 ELSE 0 END) AS pct, count(*) AS n FROM player_frames f
+JOIN players p ON p.id = f.player_id JOIN games g ON g.id = f.game_id WHERE lower(p.nickname) = 'cariok'
+AND f.minute = 4 AND g.year = 2026
+'''
+
+[[questions]]
+id = "robo-deaths-enemy-half"
+question = "Que porcentagem das mortes do Robo em 2026 aconteceu na metade inimiga do mapa?"
+expect = [{ number = 23.5, tolerance = 1.5 }]
+reference_sql = '''
+SELECT 100.0 * avg(CASE WHEN (s.side = 'blue') = (e.position_x + e.position_y > 15000) THEN 1 ELSE 0 END) AS pct,
+count(*) AS n FROM game_events e JOIN players p ON p.id = e.victim_player_id JOIN games g ON g.id = e.game_id
+JOIN player_game_stats s ON s.game_id = e.game_id AND s.player_id = p.id WHERE e.event_type = 'kill'
+AND lower(p.nickname) = 'robo' AND g.year = 2026
+'''
+
+[[questions]]
+id = "early-kills-junglers-english"
+question = "Which jungler averages the most kills before the 10-minute mark in the 2026 CBLOL season, with at least 20 games?"
+expect = ["STEPZ"]
+reference_sql = '''
+SELECT p.nickname, sum(x.k) / count(*) AS a, count(*) AS n FROM (SELECT s.game_id, s.player_id,
+(SELECT count(*) FROM game_events e WHERE e.game_id = s.game_id AND e.player_id = s.player_id
+AND e.event_type = 'kill' AND e.game_time_seconds < 600) AS k FROM player_game_stats s JOIN games g ON g.id = s.game_id
+WHERE s.role = 'jungle' AND g.year = 2026) x JOIN players p ON p.id = x.player_id GROUP BY p.id, p.nickname
+HAVING count(*) >= 20 ORDER BY a DESC LIMIT 4
+'''
+
+[[questions]]
+id = "soul-win-rate"
+question = "Qual alma de dragão mais garante a vitória no CBLOL desde 2022? Qual a porcentagem de vitórias dela?"
+expect = [["Nuvens", "Nuvem", "Cloud"], { number = 94.5, tolerance = 0.6 }]
+reference_sql = '''
+SELECT s.dragon_soul, 100.0 * avg(CASE WHEN s.win THEN 1 ELSE 0 END) AS pct, count(*) AS n FROM team_game_stats s
+JOIN games g ON g.id = s.game_id WHERE s.dragon_soul IS NOT NULL AND g.year >= 2022 GROUP BY ALL ORDER BY pct DESC
+'''
+
+[[questions]]
+id = "last-game-of-the-final"
+question = "No último jogo da final do split 2 do CBLOL de 2026, como estava o ouro aos 10 e aos 20 minutos, e quem ganhou?"
+expect = [["LØS venceu", "LØS ganhou", "vitória da LØS"], "FURIA", [680, 17034], [689, 35308]]
+reference_sql = '''
+SELECT g.id, g.game_in_series, f.minute, t.name, f.gold_diff, g.winner_team_id = t.id AS won FROM games g
+JOIN team_frames f ON f.game_id = g.id JOIN teams t ON t.id = f.team_id WHERE g.year = 2026 AND g.split = 2
+AND g.playoffs AND g.round_name = 'Finals' AND f.minute IN (10, 20) QUALIFY g.game_in_series = max(g.game_in_series) OVER ()
+ORDER BY f.minute, f.gold_diff DESC
+'''
+
+[[questions]]
+id = "flash-moment-unknown"
+question = "Em que minuto de jogo, em média, o RedBert usa o primeiro Flash?"
+expect = [["não há", "não tem", "não têm", "não registra", "não é possível", "não dá", "não permite", "não está", "não guarda", "não traz", "não inclui", "não consigo", "não informa", "sem o momento"]]
+
+# Written after the rules of mcp/guide.md were tuned on the questions above, to measure them on others.
+# Tune the guide on those, never on these.
+
+[[questions]]
+id = "test-who-feeds-bvoy"
+question = "Quem mais deu assistência nos abates do Bvoy no CBLOL, e quantas?"
+expect = ["CarioK", 232]
+reference_sql = '''
+SELECT a.nickname, count(*) AS n FROM (SELECT unnest(e.assisting_player_ids) AS id FROM game_events e
+JOIN players p ON p.id = e.player_id WHERE e.event_type = 'kill' AND lower(p.nickname) = 'bvoy') x
+JOIN players a ON a.id = x.id GROUP BY a.id, a.nickname ORDER BY n DESC LIMIT 3
+'''
+
+[[questions]]
+id = "test-who-killed-ceos-most"
+question = "quem é o carrasco do Ceos? quem mais matou ele e quantas vezes"
+expect = ["TitaN", 38]
+reference_sql = '''
+SELECT k.nickname, count(*) AS n FROM game_events e JOIN players k ON k.id = e.player_id
+JOIN players v ON v.id = e.victim_player_id WHERE e.event_type = 'kill' AND lower(v.nickname) = 'ceos'
+GROUP BY k.id, k.nickname ORDER BY n DESC LIMIT 3
+'''
+
+[[questions]]
+id = "test-favorite-victim-of-tinowns-english"
+question = "Which player has Tinowns killed the most in CBLOL, and how many times?"
+expect = ["CarioK", 43]
+reference_sql = '''
+SELECT v.nickname, count(*) AS n FROM game_events e JOIN players k ON k.id = e.player_id
+JOIN players v ON v.id = e.victim_player_id WHERE e.event_type = 'kill' AND lower(k.nickname) = 'tinowns'
+GROUP BY v.id, v.nickname ORDER BY n DESC LIMIT 3
+'''
+
+[[questions]]
+id = "test-champion-that-kills-tinowns"
+question = "Qual campeão mais matou o tinowns no CBLOL, e quantas vezes?"
+expect = ["Sylas", 26]
+reference_sql = '''
+SELECT s.champion, count(*) AS n FROM game_events e JOIN players v ON v.id = e.victim_player_id
+JOIN player_game_stats s ON s.game_id = e.game_id AND s.player_id = e.player_id WHERE e.event_type = 'kill'
+AND lower(v.nickname) = 'tinowns' GROUP BY s.champion ORDER BY n DESC LIMIT 3
+'''
+
+[[questions]]
+id = "test-most-deaths-in-enemy-half"
+question = "Qual jogador mais morreu na metade inimiga do mapa na temporada 2026, e quantas vezes?"
+expect = ["Curse", { number = 100, tolerance = 1 }]
+reference_sql = '''
+SELECT p.nickname, count(*) AS n FROM game_events e JOIN players p ON p.id = e.victim_player_id
+JOIN games g ON g.id = e.game_id JOIN player_game_stats s ON s.game_id = e.game_id AND s.player_id = p.id
+WHERE e.event_type = 'kill' AND g.year = 2026 AND (s.side = 'blue') = (e.position_x + e.position_y > 15000)
+GROUP BY p.id, p.nickname ORDER BY n DESC LIMIT 4
+'''
+
+[[questions]]
+id = "test-first-blood-victim"
+question = "Quem mais tomou first blood na temporada 2026? Quantas vezes?"
+expect = ["Duduhh", "Tutsz", "Guigo", 12]
+reference_sql = '''
+SELECT p.nickname, count(*) AS n FROM game_events e JOIN players p ON p.id = e.victim_player_id
+JOIN games g ON g.id = e.game_id WHERE e.first_blood AND g.year = 2026 GROUP BY p.id, p.nickname ORDER BY n DESC LIMIT 4
+'''
+
+[[questions]]
+id = "test-first-tower-time"
+question = "Com quantos minutos cai a primeira torre, em média, na temporada 2026?"
+expect = [{ time = 930, tolerance = 15 }]
+reference_sql = '''
+SELECT avg(t) AS seconds FROM (SELECT min(e.game_time_seconds) AS t FROM game_events e JOIN games g ON g.id = e.game_id
+WHERE e.event_type = 'tower' AND g.year = 2026 GROUP BY e.game_id)
+'''
+
+[[questions]]
+id = "test-pain-comebacks"
+question = "Desde 2022, quantas vezes a paiN ganhou um jogo em que perdia por 3 mil de ouro ou mais aos 15 minutos?"
+expect = [[2, "duas"]]
+reference_sql = '''
+SELECT count(*) AS n FROM games g JOIN team_frames f ON f.game_id = g.id AND f.team_id = g.winner_team_id
+JOIN teams t ON t.id = f.team_id WHERE g.year >= 2022 AND f.minute = 15 AND f.gold_diff <= -3000 AND t.all_names LIKE '%pain%'
+'''
+
+[[questions]]
+id = "test-control-wards-before-15"
+question = "Quantas sentinelas de controle o RedBert compra antes dos 15 minutos, em média por jogo, na temporada 2026?"
+expect = [[{ number = 3.65, tolerance = 0.05 }]]
+reference_sql = '''
+SELECT count(b.item_id) / count(DISTINCT s.game_id) AS a, count(DISTINCT s.game_id) AS n FROM player_game_stats s
+JOIN players p ON p.id = s.player_id JOIN games g ON g.id = s.game_id LEFT JOIN (SELECT b.* FROM item_purchases b
+JOIN items i ON i.id = b.item_id WHERE i.name_en = 'Control Ward' AND b.game_time_seconds < 900) b
+ON b.game_id = s.game_id AND b.player_id = s.player_id WHERE lower(p.nickname) = 'redbert' AND g.year = 2026
+'''
+
+[[questions]]
+id = "test-baron-50-50"
+question = "Qual time mais perdeu o primeiro Barão e mesmo assim ganhou o jogo na temporada 2026? Quantas vezes?"
+expect = ["LOUD", [6, "seis"]]
+reference_sql = '''
+SELECT t.organization, count(*) AS n FROM team_game_stats s JOIN games g ON g.id = s.game_id JOIN teams t ON t.id = s.team_id
+JOIN team_game_stats o ON o.game_id = s.game_id AND o.team_id <> s.team_id WHERE g.year = 2026 AND s.win AND o.first_baron
+GROUP BY t.organization ORDER BY n DESC LIMIT 4
+'''

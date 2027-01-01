@@ -143,7 +143,7 @@ class McpServerIT {
             .map(match -> match.group(1))
             .toList();
 
-    assertThat(examples).hasSize(2);
+    assertThat(examples).hasSize(3);
     assertThat(examples).allSatisfy(sql -> assertThat(run(sql).isError()).as(sql).isFalse());
   }
 
