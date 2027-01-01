@@ -40,7 +40,7 @@ public final class FollowUp {
 
   private static final String RULES =
       """
-      Você recebe uma conversa do cblolz, um site onde fãs perguntam sobre o CBLOL, e a nova \
+      Você recebe uma conversa de um site onde fãs perguntam sobre o CBLOL, e a nova \
       pergunta dela. Reescreva a nova pergunta em %s, para que se entenda sem ler a conversa.
       - Copie a pergunta anterior e troque só o que a nova muda (ano, split, jogador, time, o que se \
       conta): o resto fica igual. Depois de "Quem mais deu assistências na fase regular do split 2 de \
