@@ -922,6 +922,13 @@ a.btn-hex {
   border: var(--line-width) solid var(--color-gold-4);
 }
 /* One click takes it all: these pages run no code, so there is no button to copy. */
+.connect-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-5);
+  margin: 0 0 var(--space-6);
+}
 .copyable code {
   user-select: all;
 }

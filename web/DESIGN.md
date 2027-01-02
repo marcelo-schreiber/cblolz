@@ -143,7 +143,8 @@ lives in `src/styles/tokens.css`; `src/styles/main.css` uses only tokens.
 - `/sobre` is one reading column (`--about-max`), sections apart by their titles, no frames; the
   replay's picture alone takes the content's width, to be read. Its hex button leads to the question box. The home's top bar links to it, to `/conectar` and to GitHub (on phones these
   two are only in the footer); in a conversation those links leave.
-- `/conectar` and `/privacidade` (and `/connect`, `/privacy`) are the same column, text only. The
+- `/conectar` and `/privacidade` (and `/connect`, `/privacy`) are the same column, text only. The hex
+  button of `/conectar` opens Claude with the connector filled in, with a link to ChatGPT's steps beside it. The
   questions to ask an assistant are lines with a hairline under each, not chips, as nothing happens on a
   tap there. What is to be copied (the address, a command) is a code box that one click selects.
 - The replay has no top bar: the way back, the game's name and the wordmark share one line.

@@ -26,6 +26,14 @@ export const GITHUB_URL = "https://github.com/marcelo-schreiber/gume.lol";
 /** The MCP server, which people add to their own assistant. Always the live one. */
 export const MCP_URL = "https://api.gume.lol/mcp";
 
+/** Opens Claude's "Add custom connector" filled in, for the visitor to confirm
+    (claude.com/docs/connectors/building/directory-vs-custom). ChatGPT has no such link. */
+export const ADD_TO_CLAUDE = `https://claude.ai/customize/connectors?${new URLSearchParams({
+  modal: "add-custom-connector",
+  connectorName: "Gume",
+  connectorUrl: MCP_URL,
+})}`;
+
 /**
  * Riot's Data Dragon art, straight from its CDN: the replay takes the game's own patch, whose
  * version and keys parseReplay checked.
