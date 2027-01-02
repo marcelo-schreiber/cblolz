@@ -19,7 +19,7 @@ It gets about 91% of its 70 eval questions right, and 91% of the 32 that never s
 
 ## Use it from Claude or ChatGPT
 
-Gume is also an MCP server, so your own assistant can query the same games. It is free, read-only and needs no account. Add this address as a custom connector.
+Gume is also an MCP server, so your own assistant can query the same games. It is free, read-only and needs no account. [Add it to Claude](https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Gume&connectorUrl=https%3A%2F%2Fapi.gume.lol%2Fmcp) with the form filled in, or add this address as a custom connector.
 
 ```
 https://api.gume.lol/mcp

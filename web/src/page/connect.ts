@@ -1,3 +1,4 @@
+import { ADD_TO_CLAUDE } from "../config";
 import type { Locale } from "../i18n";
 
 export interface Step {
@@ -10,6 +11,9 @@ export interface Step {
 interface Words {
   title: string;
   lead: string;
+  /** The button that opens Claude filled in, and the way to ChatGPT's steps. */
+  add: string;
+  toChatgpt: string;
   address: string;
   /** Checked with SQL (api/evals/mcp.toml): what happened inside the games, which the web does not
       answer. Assistants answer records and totals without calling Gume. */
@@ -23,7 +27,6 @@ interface Words {
   privacy: string;
 }
 
-const CLAUDE = "https://claude.ai/customize/connectors";
 const CHATGPT = "https://chatgpt.com/plugins";
 
 /** /conectar and /connect. The names of the buttons are those of the official guides, read on
@@ -32,6 +35,8 @@ export const CONNECT: Record<Locale, Words> = {
   "pt-BR": {
     title: "Gume no Claude e no ChatGPT",
     lead: "Conecte o Gume ao assistente que você já usa e pergunte o que aconteceu dentro dos jogos do CBLOL. É grátis e não pede conta.",
+    add: "Adicionar ao Claude",
+    toChatgpt: "Usar no ChatGPT",
     address: "Endereço do servidor",
     asking: {
       title: "O que perguntar",
@@ -56,20 +61,20 @@ export const CONNECT: Record<Locale, Words> = {
       title: "No Claude",
       steps: [
         {
-          title: "Adicione o conector",
-          text: "No navegador, clique em “+ Add” e em “Add custom connector”.",
-          link: { text: "Abrir os conectores do Claude", href: CLAUDE },
+          title: "Abra o conector",
+          text: "O link abre o Claude com o nome e o endereço do Gume já preenchidos.",
+          link: { text: "Adicionar ao Claude", href: ADD_TO_CLAUDE },
         },
         {
-          title: "Cole o endereço",
-          text: "Clique em “Continue”, deixe “No sign-in” em “Sign-in method” e clique em “Add”.",
+          title: "Confirme",
+          text: "Confira o endereço, clique em “Continue”, deixe “No sign-in” em “Sign-in method” e clique em “Add”.",
         },
         {
           title: "Ligue na conversa",
           text: "No botão “+” da conversa, abra “Connectors” e ative o Gume.",
         },
       ],
-      note: "O plano gratuito aceita um conector personalizado. Depois de adicionado, ele também funciona no app do celular.",
+      note: "Se a tela não abrir preenchida, clique em “+ Add” e em “Add custom connector” e cole o endereço do servidor. O plano gratuito aceita um conector personalizado. Depois de adicionado, ele também funciona no app do celular.",
     },
     chatgpt: {
       title: "No ChatGPT",
@@ -117,6 +122,8 @@ export const CONNECT: Record<Locale, Words> = {
   en: {
     title: "Gume in Claude and ChatGPT",
     lead: "Connect Gume to the assistant you already use and ask what happened inside the games of CBLOL, Brazil's top League of Legends league. It is free and needs no account.",
+    add: "Add to Claude",
+    toChatgpt: "Use it in ChatGPT",
     address: "Server address",
     asking: {
       title: "What to ask",
@@ -141,20 +148,20 @@ export const CONNECT: Record<Locale, Words> = {
       title: "In Claude",
       steps: [
         {
-          title: "Add the connector",
-          text: "In the browser, click “+ Add”, then “Add custom connector”.",
-          link: { text: "Open Claude's connectors", href: CLAUDE },
+          title: "Open the connector",
+          text: "The link opens Claude with Gume's name and address already filled in.",
+          link: { text: "Add to Claude", href: ADD_TO_CLAUDE },
         },
         {
-          title: "Paste the address",
-          text: "Click “Continue”, leave “No sign-in” under “Sign-in method” and click “Add”.",
+          title: "Confirm",
+          text: "Check the address, click “Continue”, leave “No sign-in” under “Sign-in method” and click “Add”.",
         },
         {
           title: "Turn it on in the chat",
           text: "In the chat's “+” button, open “Connectors” and turn Gume on.",
         },
       ],
-      note: "The free plan takes one custom connector. Once added, it also works in the phone app.",
+      note: "If the form does not open filled in, click “+ Add”, then “Add custom connector”, and paste the server address. The free plan takes one custom connector. Once added, it also works in the phone app.",
     },
     chatgpt: {
       title: "In ChatGPT",

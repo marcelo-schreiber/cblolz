@@ -1,7 +1,7 @@
 <!-- /conectar and /connect: how to use Gume from Claude or ChatGPT (the MCP server). Written into its
      HTML by the build and never run in the browser, like About.vue. The words are in connect.ts. -->
 <script setup lang="ts">
-import { MCP_URL } from "../config";
+import { ADD_TO_CLAUDE, MCP_URL } from "../config";
 import { locale } from "../i18n";
 import { pageLink } from "../links";
 import { CONNECT } from "./connect";
@@ -17,6 +17,10 @@ const command = `claude mcp add --transport http gume ${MCP_URL}`;
     <header>
       <h1 class="hero-title">{{ words.title }}</h1>
       <p class="hero-lead">{{ words.lead }}</p>
+      <p class="connect-actions">
+        <a class="btn-hex" :href="ADD_TO_CLAUDE" rel="noopener">{{ words.add }}</a>
+        <a href="#chatgpt">{{ words.toChatgpt }}</a>
+      </p>
       <h2 id="address" class="result-sub">{{ words.address }}</h2>
       <pre
         class="about-sql copyable"

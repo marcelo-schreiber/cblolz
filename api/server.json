@@ -1,0 +1,16 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "lol.gume/gume",
+  "title": "Gume",
+  "description": "Ask what happened inside CBLOL games: kills, gold, items, positions. Unofficial, read-only.",
+  "version": "1.0.0",
+  "websiteUrl": "https://gume.lol/connect",
+  "icons": [{ "src": "https://gume.lol/favicon.svg", "mimeType": "image/svg+xml", "sizes": ["any"] }],
+  "repository": {
+    "url": "https://github.com/marcelo-schreiber/gume.lol",
+    "source": "github",
+    "id": "1488752912",
+    "subfolder": "api"
+  },
+  "remotes": [{ "type": "streamable-http", "url": "https://api.gume.lol/mcp" }]
+}
